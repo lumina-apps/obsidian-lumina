@@ -21,6 +21,10 @@ import type {
 import { normalizeError } from '../../../shared/utils/errorUtils';
 import { requestProUpgrade } from '../../../shared/utils/proUpgradeModal';
 import { resolveSourceCapturePreferences } from '../capturePreferences';
+import {
+	formatBatchSavedSummary,
+	resolveEffectiveCaptureFolder,
+} from '../captureDirtyState';
 import { applyMocBacklinksWithApproval } from '../../../core/vault/backlinkAppender';
 import {
 	saveCaptureNote,
@@ -33,6 +37,24 @@ export interface CapturePersistenceServiceDeps {
 	plugin: LuminaPlugin;
 	app: App;
 	isDestroyed: () => boolean;
+}
+
+/**
+ * 배치 모드에서 현재 탭 최초 저장 후 자동 이동할 다음 미저장 초안 인덱스를 찾습니다.
+ * 현재 인덱스 뒤쪽을 먼저 탐색하고, 없으면 앞쪽에서 순환 탐색합니다.
+ */
+function findNextUnsavedBatchIndex(
+	batchDrafts: readonly CaptureDraftResult[],
+	currentIndex: number,
+): number {
+	if (batchDrafts.length <= 1) return -1;
+	for (let i = currentIndex + 1; i < batchDrafts.length; i++) {
+		if (!batchDrafts[i]?.savedRecord) return i;
+	}
+	for (let i = 0; i < currentIndex; i++) {
+		if (!batchDrafts[i]?.savedRecord) return i;
+	}
+	return -1;
 }
 
 /**
@@ -60,10 +82,11 @@ export class CapturePersistenceService {
 
 		const draftToSave = state.draft;
 		// 사용자가 UI에서 폴더를 기본값과 다르게 직접 수정하지 않은 경우에만 템플릿의 lumina_folder 오버라이드 적용
-		const effectiveFolder =
-			draftToSave.templateFolderOverride && state.targetFolder === prefs.defaultFolder
-				? draftToSave.templateFolderOverride
-				: state.targetFolder;
+		const effectiveFolder = resolveEffectiveCaptureFolder(
+			draftToSave,
+			state.targetFolder,
+			prefs.defaultFolder,
+		);
 		const effectiveFilenamePattern =
 			draftToSave.templateFilenamePatternOverride || prefs.filenamePattern;
 
@@ -108,6 +131,7 @@ export class CapturePersistenceService {
 			const savedRecord: CaptureSavedRecord = {
 				...record,
 				savedTitle: draftToSave.title,
+				savedBodyMarkdown: draftToSave.bodyMarkdown,
 				savedFullMarkdown: draftToSave.fullMarkdown,
 			};
 			const updatedDraft: CaptureDraftResult = {
@@ -118,17 +142,28 @@ export class CapturePersistenceService {
 			const nextBatchDrafts = latestState.batchDrafts.map((d, idx) =>
 				idx === latestState.activeBatchIndex ? updatedDraft : d,
 			);
+			const nextUnsavedIndex =
+				!didUpdateExisting && !draftToSave.savedRecord
+					? findNextUnsavedBatchIndex(nextBatchDrafts, latestState.activeBatchIndex)
+					: -1;
+			const nextActiveIndex =
+				nextUnsavedIndex >= 0 ? nextUnsavedIndex : latestState.activeBatchIndex;
+			const nextActiveDraft =
+				nextUnsavedIndex >= 0 ? (nextBatchDrafts[nextUnsavedIndex] ?? updatedDraft) : updatedDraft;
 
 			patchCaptureState({
 				phase: 'review',
-				draft: updatedDraft,
+				draft: nextActiveDraft,
 				batchDrafts: nextBatchDrafts,
+				activeBatchIndex: nextActiveIndex,
 				lastSaved: savedRecord,
 				mocApplyStatus: null,
 			});
 
 			if (didUpdateExisting) {
 				new Notice(t('sourceCapture.notices.updated', { path: record.filePath }), 5000);
+			} else if (!record.createdNewFile && record.outputMode === 'daily-note') {
+				new Notice(t('sourceCapture.notices.appendedDailyNote', { path: record.filePath }), 5000);
 			} else {
 				new Notice(t('sourceCapture.notices.saved', { path: record.filePath }), 5000);
 			}
@@ -183,6 +218,7 @@ export class CapturePersistenceService {
 			const activeSaved = nextBatchDrafts[state.activeBatchIndex]?.savedRecord;
 			if (activeSaved) {
 				base.savedTitle = activeSaved.savedTitle;
+				base.savedBodyMarkdown = activeSaved.savedBodyMarkdown;
 				base.savedFullMarkdown = activeSaved.savedFullMarkdown;
 			}
 			return base;
@@ -191,20 +227,15 @@ export class CapturePersistenceService {
 		try {
 			for (let i = 0; i < unsavedEntries.length; i++) {
 				const { item, idx } = unsavedEntries[i];
-				const itemFolder =
-					item.templateFolderOverride && state.targetFolder === prefs.defaultFolder
-						? item.templateFolderOverride
-						: state.targetFolder;
+				const itemFolder = resolveEffectiveCaptureFolder(
+					item,
+					state.targetFolder,
+					prefs.defaultFolder,
+				);
 				const itemFilenamePattern =
 					item.templateFilenamePatternOverride || prefs.filenamePattern;
 				const itemOutputMode: CaptureOutputMode =
-					state.outputMode === 'daily-note'
-						? 'daily-note'
-						: state.outputMode === 'save-only'
-							? 'save-only'
-							: i === 0
-								? 'new-note'
-								: 'save-only';
+					state.outputMode === 'daily-note' ? 'daily-note' : 'save-only';
 				const rec = await saveCaptureNote({
 					app: this.deps.app,
 					title: item.title,
@@ -221,6 +252,7 @@ export class CapturePersistenceService {
 				const itemSavedRecord: CaptureSavedRecord = {
 					...rec,
 					savedTitle: item.title,
+					savedBodyMarkdown: item.bodyMarkdown,
 					savedFullMarkdown: item.fullMarkdown,
 				};
 				nextBatchDrafts[idx] = {
@@ -235,7 +267,7 @@ export class CapturePersistenceService {
 				draft: nextBatchDrafts[state.activeBatchIndex] ?? state.draft,
 				lastSaved: buildBatchSavedRecord(),
 			});
-			new Notice(t('sourceCapture.notices.batchSaved', { count: savedRecords.length }), 5000);
+			new Notice(formatBatchSavedSummary(savedRecords, t), 5000);
 		} catch (err) {
 			const norm = normalizeError(err, String(err));
 			debugLogger.logError('capture', norm);

@@ -146,6 +146,8 @@ export interface CollectEvidenceResult {
 	vaultAdded: number;
 	webAdded: number;
 	webSkippedReason?: string;
+	/** 웹 프로바이더 생성 또는 검색 호출에서 발생한 첫 번째 오류 메시지 */
+	webError?: string;
 	stoppedEarly: boolean;
 }
 
@@ -169,6 +171,7 @@ export async function collectEvidenceForQuestions(
 	);
 	const beforeWeb = params.evidenceStore.getCountByType('web');
 	let webSkippedReason: string | undefined;
+	let webError: string | undefined;
 
 	const vaultTask = async (): Promise<void> => {
 		if (params.scope === 'web') return;
@@ -310,7 +313,9 @@ export async function collectEvidenceForQuestions(
 			provider = factory(activeConfig);
 		} catch (err) {
 			webSkippedReason = 'web-provider-error';
-			debugLogger.logWarn('research', `Failed to create web search provider: ${normalizeError(err).message}`);
+			const errMsg = normalizeError(err).message;
+			webError = webError ?? errMsg;
+			debugLogger.logWarn('research', `Failed to create web search provider: ${errMsg}`);
 			return;
 		}
 
@@ -388,7 +393,9 @@ export async function collectEvidenceForQuestions(
 					params.onEvidenceUpdated?.(params.evidenceStore.toArray());
 				} catch (err) {
 					if (shouldStop()) return;
-					debugLogger.logWarn('research', `Web search failed for "${q.webQuery}": ${normalizeError(err).message}`);
+					const errMsg = normalizeError(err).message;
+					webError = webError ?? errMsg;
+					debugLogger.logWarn('research', `Web search failed for "${q.webQuery}": ${errMsg}`);
 				}
 			},
 			shouldStop,
@@ -450,6 +457,7 @@ export async function collectEvidenceForQuestions(
 		vaultAdded,
 		webAdded: params.evidenceStore.getCountByType('web') - beforeWeb,
 		webSkippedReason,
+		...(webError ? { webError } : {}),
 		stoppedEarly: shouldStop(),
 	};
 }

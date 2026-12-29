@@ -23,6 +23,7 @@ import type {
 } from '../../../shared/types/capture.types';
 import { normalizeError } from '../../../shared/utils/errorUtils';
 import { requestProUpgrade } from '../../../shared/utils/proUpgradeModal';
+import { computeCaptureSourcesSignature } from '../captureDirtyState';
 import {
 	recomputeFreeTierLocks,
 	validateCaptureEntitlement,
@@ -190,12 +191,14 @@ export class CaptureSynthesisService {
 				}
 
 				this.deps.setLastPayloads(payloads);
+				const resolvedTargetSources = targetSources.map((src) => syncedSources.get(src.id) ?? src);
 				await this.synthesizeFromPayloads(
 					payloads,
 					options?.refinementInstruction,
 					signal,
 					undefined,
 					preloadedCustomTemplate,
+					computeCaptureSourcesSignature(resolvedTargetSources),
 				);
 			},
 		);
@@ -438,9 +441,11 @@ export class CaptureSynthesisService {
 		signal: AbortSignal,
 		previousDraftSnapshot?: CaptureDraftResult['previousDraftSnapshot'],
 		preloadedCustomTemplate?: string,
+		sourcesSignature?: string,
 	): Promise<void> {
 		const state = getCaptureState();
 		const isPro = canUseProFeature('source-capture');
+		const nextDraftSourcesSignature = sourcesSignature ?? state.draftSourcesSignature;
 
 		if (isPro && state.batchMode === 'batch' && payloads.length > 1) {
 			const drafts: CaptureDraftResult[] = [];
@@ -462,6 +467,7 @@ export class CaptureSynthesisService {
 				batchDrafts: drafts,
 				activeBatchIndex: 0,
 				draft: drafts[0] ?? null,
+				draftSourcesSignature: nextDraftSourcesSignature,
 			});
 			return;
 		}
@@ -483,6 +489,7 @@ export class CaptureSynthesisService {
 			batchDrafts: [draft],
 			activeBatchIndex: 0,
 			draft,
+			draftSourcesSignature: nextDraftSourcesSignature,
 		});
 	}
 

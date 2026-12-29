@@ -8,8 +8,10 @@ import { resetEntitlementState, setEntitlementState } from '../../../core/store/
 import { syncSettingsStore } from '../../../core/store/settingsStore';
 import { t } from '../../../shared/locales/helpers';
 import * as proUpgradeModal from '../../../shared/utils/proUpgradeModal';
+import * as dailyNoteService from '../../../core/vault/dailyNoteService';
 import type { LLMProviderConfig } from '../../../shared/types/settings.types';
 import { CaptureController } from '../captureController';
+import { computeCaptureSourcesSignature } from '../captureDirtyState';
 import CaptureOptionsBar from '../ui/CaptureOptionsBar.svelte';
 
 function createMockPlugin(options?: {
@@ -133,10 +135,17 @@ describe('CaptureOptionsBar', () => {
 		expect(folderInput).not.toBeNull();
 
 		expect(fields[2]?.querySelector('label[for="capture-output-mode"]')).not.toBeNull();
-		const outputModeSelect = fields[2]?.querySelector('select#capture-output-mode');
+		const outputModeSelect = fields[2]?.querySelector(
+			'select#capture-output-mode',
+		) as HTMLSelectElement | null;
 		expect(outputModeSelect).not.toBeNull();
 		expect(outputModeSelect?.classList.contains('dropdown')).toBe(true);
 		expect(outputModeSelect?.classList.contains('lumina-capture-select')).toBe(true);
+		expect(Array.from(outputModeSelect?.options ?? []).map((o) => o.value)).toEqual([
+			'save-only',
+			'daily-note',
+		]);
+		expect(outputModeSelect?.value).toBe('save-only');
 
 		expect(fields[3]?.querySelector('.lumina-capture-checkbox-row input[type="checkbox"]')).not.toBeNull();
 
@@ -719,5 +728,195 @@ describe('CaptureOptionsBar', () => {
 		folderInput?.dispatchEvent(new FocusEvent('focus'));
 		flushSync();
 		expect(document.body.textContent).toContain('NewFolder');
+	});
+
+	it('오늘 데일리노트에 추가 모드에서는 저장 폴더 대신 실제 데일리노트 대상 경로를 읽기 전용으로 표시하고, 개별 배치 조합 안내를 노출한다', async () => {
+		vi.spyOn(dailyNoteService, 'findDailyNoteFileForDate').mockResolvedValue({
+			file: null,
+			exactPath: 'Daily/2026-12-29.md',
+			path: 'Daily/2026-12-29.md',
+			isFallback: false,
+		});
+
+		const { plugin } = createMockPlugin({
+			sourceCapture: { dailyNoteHeading: '## 캡처' },
+		});
+		const controller = new CaptureController(plugin);
+		patchCaptureState({
+			outputMode: 'daily-note',
+			batchMode: 'batch',
+			sources: [
+				{
+					id: 's1',
+					type: 'web',
+					input: 'https://example.com/1',
+					label: 'One',
+					status: 'ready',
+					metadata: { title: 'One' },
+				},
+				{
+					id: 's2',
+					type: 'web',
+					input: 'https://example.com/2',
+					label: 'Two',
+					status: 'ready',
+					metadata: { title: 'Two' },
+				},
+			],
+		});
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(CaptureOptionsBar, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				isMobile: false,
+				showOptions: true,
+				showRunBar: true,
+				isGenerating: false,
+				isBusy: false,
+			},
+		});
+
+		await vi.waitFor(() => {
+			const targetInput = container?.querySelector(
+				'input#capture-daily-note-target',
+			) as HTMLInputElement | null;
+			expect(targetInput?.value).toBe('Daily/2026-12-29.md · ## 캡처');
+		});
+
+		expect(container.querySelector('#capture-folder-input')).toBeNull();
+		const targetInput = container.querySelector(
+			'input#capture-daily-note-target',
+		) as HTMLInputElement | null;
+		expect(targetInput?.readOnly).toBe(true);
+
+		const hint = container.querySelector('.lumina-capture-daily-batch-hint');
+		expect(hint).not.toBeNull();
+		expect(hint?.textContent).toContain('Daily/2026-12-29.md · ## 캡처');
+
+		// 통합 합성 모드로 전환하면 개별 배치 데일리노트 안내는 숨김
+		patchCaptureState({ batchMode: 'synthesize' });
+		flushSync();
+		expect(container.querySelector('.lumina-capture-daily-batch-hint')).toBeNull();
+	});
+
+	it('초안 생성 후 동일 소스면 초안 다시 생성으로 표시되고, 소스 변경 시 노트 초안 생성으로 복귀하며 미저장 초안이 있으면 덮어쓰기 재확인을 거친다', () => {
+		const { plugin } = createMockPlugin({ providers: SAMPLE_PROVIDERS });
+		const controller = new CaptureController(plugin);
+		const genSpy = vi.spyOn(controller, 'generateDraft').mockResolvedValue();
+
+		const src1 = {
+			id: 's1',
+			type: 'web' as const,
+			input: 'https://example.com/1',
+			label: 'One',
+			status: 'ready' as const,
+			metadata: { title: 'One' },
+		};
+		const src2 = {
+			id: 's2',
+			type: 'web' as const,
+			input: 'https://example.com/2',
+			label: 'Two',
+			status: 'ready' as const,
+			metadata: { title: 'Two' },
+		};
+		const unsavedDraft = {
+			title: 'Draft One',
+			frontmatter: { title: 'Draft One' },
+			bodyMarkdown: 'Body',
+			fullMarkdown: '---\ntitle: Draft One\n---\n\nBody\n',
+			autoLinkedCount: 0,
+			ragHintCount: 0,
+			usedLlm: true,
+			sources: [],
+		};
+
+		patchCaptureState({
+			phase: 'review',
+			sources: [src1],
+			draft: unsavedDraft,
+			batchDrafts: [unsavedDraft],
+			draftSourcesSignature: computeCaptureSourcesSignature([src1]),
+		});
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(CaptureOptionsBar, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				isMobile: false,
+				showOptions: true,
+				showRunBar: true,
+				isGenerating: false,
+				isBusy: false,
+			},
+		});
+
+		// 1) 소스 구성이 초안 생성 시점과 동일 -> "초안 다시 생성" 표시
+		const getGenBtn = () =>
+			container?.querySelector('.lumina-capture-generate-btn') as HTMLButtonElement | null;
+		expect(getGenBtn()?.textContent?.trim()).toBe(t('sourceCapture.regenerateDraftBtn'));
+
+		// 2) 미저장 초안 상태에서 클릭 -> 바로 생성하지 않고 인라인 덮어쓰기 확인 바 노출
+		getGenBtn()?.click();
+		flushSync();
+		expect(genSpy).not.toHaveBeenCalled();
+		expect(container.querySelector('.lumina-capture-overwrite-confirm')).not.toBeNull();
+
+		// 취소 클릭 -> 확인 바 닫힘
+		const cancelBtn = container.querySelector(
+			'.lumina-capture-overwrite-confirm__cancel',
+		) as HTMLButtonElement | null;
+		cancelBtn?.click();
+		flushSync();
+		expect(container.querySelector('.lumina-capture-overwrite-confirm')).toBeNull();
+		expect(genSpy).not.toHaveBeenCalled();
+
+		// 3) 대기열 소스 변경(추가) -> 문구가 다시 "노트 초안 생성"으로 복귀
+		patchCaptureState({ sources: [src1, src2] });
+		flushSync();
+		expect(getGenBtn()?.textContent?.trim()).toBe(t('sourceCapture.generateBtn'));
+
+		// 4) 소스를 바꿨더라도 우측에 미저장 초안이 남아 있으면 여전히 덮어쓰기 확인을 거침
+		getGenBtn()?.click();
+		flushSync();
+		expect(genSpy).not.toHaveBeenCalled();
+		const confirmOkBtn = container.querySelector(
+			'.lumina-capture-overwrite-confirm__ok',
+		) as HTMLButtonElement | null;
+		expect(confirmOkBtn).not.toBeNull();
+
+		// 덮어쓰고 생성 클릭 -> 실제 generateDraft 실행
+		confirmOkBtn?.click();
+		flushSync();
+		expect(genSpy).toHaveBeenCalledTimes(1);
+
+		// 5) 이미 저장 완료되고 수정사항이 없으면 확인 없이 즉시 생성
+		genSpy.mockClear();
+		const savedRec = {
+			filePath: 'Captured/Draft One.md',
+			outputMode: 'save-only' as const,
+			createdNewFile: true,
+			savedTitle: unsavedDraft.title,
+			savedBodyMarkdown: unsavedDraft.bodyMarkdown,
+			savedFullMarkdown: unsavedDraft.fullMarkdown,
+		};
+		const savedDraft = { ...unsavedDraft, savedRecord: savedRec };
+		patchCaptureState({
+			draft: savedDraft,
+			batchDrafts: [savedDraft],
+			lastSaved: savedRec,
+		});
+		flushSync();
+		getGenBtn()?.click();
+		flushSync();
+		expect(container.querySelector('.lumina-capture-overwrite-confirm')).toBeNull();
+		expect(genSpy).toHaveBeenCalledTimes(1);
 	});
 });

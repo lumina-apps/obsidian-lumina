@@ -799,6 +799,8 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 				await new Promise((r) => setTimeout(r, 80));
 
 				studioPanel.querySelector('.lumina-capture-generate-btn')?.click();
+				await new Promise((r) => setTimeout(r, 80));
+				studioPanel.querySelector('.lumina-capture-overwrite-confirm__ok')?.click();
 				const gDead = Date.now() + 12000;
 				while (Date.now() < gDead) {
 					if (studioPanel.querySelector('.lumina-capture-review__editor')) break;
@@ -950,6 +952,8 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 				await new Promise((r) => setTimeout(r, 100));
 
 				studioPanel.querySelector('.lumina-capture-generate-btn')?.click();
+				await new Promise((r) => setTimeout(r, 80));
+				studioPanel.querySelector('.lumina-capture-overwrite-confirm__ok')?.click();
 				const gDead = Date.now() + 14000;
 				while (Date.now() < gDead) {
 					const tabs = studioPanel.querySelectorAll('.lumina-capture-batch-tabs .lumina-capture-tab-btn');
@@ -1144,6 +1148,8 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 				const warnCleared = !studioPanel.querySelector('.lumina-capture-custom-tpl-warn');
 
 				studioPanel.querySelector('.lumina-capture-generate-btn')?.click();
+				await new Promise((r) => setTimeout(r, 80));
+				studioPanel.querySelector('.lumina-capture-overwrite-confirm__ok')?.click();
 				const gDead = Date.now() + 10000;
 				while (Date.now() < gDead) {
 					if (studioPanel.querySelector('.lumina-capture-review__editor')) break;
@@ -1252,6 +1258,8 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 				}
 
 				studioPanel.querySelector('.lumina-capture-generate-btn')?.click();
+				await new Promise((r) => setTimeout(r, 80));
+				studioPanel.querySelector('.lumina-capture-overwrite-confirm__ok')?.click();
 				const cDead = Date.now() + 5000;
 				let cancelBtn = null;
 				while (Date.now() < cDead) {
@@ -1317,6 +1325,8 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 				tplSel.dispatchEvent(new Event('change', { bubbles: true }));
 				await new Promise((r) => setTimeout(r, 80));
 				studioPanel.querySelector('.lumina-capture-generate-btn')?.click();
+				await new Promise((r) => setTimeout(r, 80));
+				studioPanel.querySelector('.lumina-capture-overwrite-confirm__ok')?.click();
 				const clDead = Date.now() + 5000;
 				while (Date.now() < clDead) {
 					if (studioPanel.querySelector('.lumina-capture-review__editor')) break;
@@ -1402,6 +1412,8 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 				await new Promise((r) => setTimeout(r, 80));
 
 				studioPanel.querySelector('.lumina-capture-generate-btn')?.click();
+				await new Promise((r) => setTimeout(r, 80));
+				studioPanel.querySelector('.lumina-capture-overwrite-confirm__ok')?.click();
 				const gDead = Date.now() + 8000;
 				while (Date.now() < gDead) {
 					if (studioPanel.querySelector('.lumina-capture-review__editor')) break;
@@ -1441,9 +1453,9 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 				const outModeSel = studioPanel?.querySelector('#capture-output-mode');
 				const outputValues = outModeSel ? Array.from(outModeSel.options).map((o) => o.value) : [];
 				const hasValidStudioModes =
-					outputValues.includes('new-note') &&
-					outputValues.includes('daily-note') &&
+					outputValues.length === 2 &&
 					outputValues.includes('save-only') &&
+					outputValues.includes('daily-note') &&
 					!outputValues.includes('cursor-insert');
 				if (outModeSel) {
 					outModeSel.value = 'daily-note';

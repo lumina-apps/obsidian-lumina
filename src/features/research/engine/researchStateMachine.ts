@@ -397,7 +397,7 @@ export class ResearchStateMachine {
 		const cb = params.callbacks;
 
 		try {
-			const { knowledgeGaps } = await this.runCollectionLoop({
+			const { knowledgeGaps, stoppedEarly, webError } = await this.runCollectionLoop({
 				app: params.app,
 				indexer: params.indexer,
 				webSearchSettings: params.webSearchSettings,
@@ -425,6 +425,19 @@ export class ResearchStateMachine {
 				runGapAnalysis: true,
 				allowSingleRoundGap: false,
 			});
+
+			// 웹 검색이 포함된 실행에서 사용자가 조기 중단하지 않았는데 웹 프로바이더가 전부 실패해
+			// 웹 근거가 0건이면 합성에 들어가지 않고 복구 화면으로 중단해 사용자 선택을 받습니다.
+			const webEvidenceCount = this.evidenceStore.getCountByType('web');
+			if (
+				params.scope !== 'vault' &&
+				!stoppedEarly &&
+				!runSignal.aborted &&
+				webEvidenceCount === 0 &&
+				webError
+			) {
+				throw new Error(t('deepResearch.errors.webSearchFailed', { reason: webError }));
+			}
 
 			const finalEvidence = this.evidenceStore.toArray();
 			const selected = this.evidenceStore.getSelected();
@@ -495,7 +508,7 @@ export class ResearchStateMachine {
 		runSignal: AbortSignal;
 		runGapAnalysis: boolean;
 		allowSingleRoundGap: boolean;
-	}): Promise<{ knowledgeGaps: string[]; roundsCompleted: number; stoppedEarly: boolean }> {
+	}): Promise<{ knowledgeGaps: string[]; roundsCompleted: number; stoppedEarly: boolean; webError?: string }> {
 		const cb = params.callbacks;
 		let round = 1;
 		let roundsCompleted = 0;
@@ -503,6 +516,7 @@ export class ResearchStateMachine {
 			(q) => q.enabled && q.question.trim().length > 0,
 		);
 		const knowledgeGaps: string[] = [];
+		let webError: string | undefined;
 		const ws = params.webSearchSettings;
 		const activeWebProvider = ws?.enabled
 			? ws.providers.find((p) => p.type === ws.activeProviderId)
@@ -542,7 +556,7 @@ export class ResearchStateMachine {
 					round,
 				);
 				try {
-					await collectEvidenceForQuestions({
+					const collectRes = await collectEvidenceForQuestions({
 						app: params.app,
 						indexer: params.indexer,
 						webSearchSettings: params.webSearchSettings,
@@ -564,6 +578,9 @@ export class ResearchStateMachine {
 						onEvidenceUpdated: (items) => cb?.onEvidenceUpdated?.(items),
 						webProviderFactory: params.webProviderFactory,
 					});
+					if (collectRes.webError && !webError) {
+						webError = collectRes.webError;
+					}
 				} finally {
 					params.runSignal.removeEventListener('abort', onRunAbort);
 					this.collectAbort = null;
@@ -628,6 +645,7 @@ export class ResearchStateMachine {
 				knowledgeGaps,
 				roundsCompleted,
 				stoppedEarly: this.stopAndSynthesizeFlag,
+				...(webError ? { webError } : {}),
 			};
 		} finally {
 			this.inCollectionPhase = false;

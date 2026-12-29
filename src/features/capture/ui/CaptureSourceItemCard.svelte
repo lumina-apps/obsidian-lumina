@@ -702,6 +702,11 @@
 		font-size: 0.85em;
 	}
 
+	.lumina-capture-page-input:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+
 	.lumina-capture-page-input.is-invalid {
 		border-color: var(--text-error);
 		box-shadow: 0 0 0 1px var(--text-error);
@@ -747,6 +752,11 @@
 		outline: none;
 		border-color: var(--interactive-accent);
 		box-shadow: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 20%, transparent);
+	}
+
+	.lumina-capture-inline-select:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
 	}
 
 	.lumina-capture-manual-fallback {
@@ -833,6 +843,11 @@
 		cursor: pointer;
 	}
 
+	.lumina-capture-recovery-chip:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+
 	.lumina-capture-recovery-chip.is-primary {
 		border-color: var(--interactive-accent);
 		background: color-mix(in srgb, var(--interactive-accent) 14%, var(--background-primary));
@@ -870,6 +885,11 @@
 		resize: vertical;
 	}
 
+	.lumina-capture-manual-fallback__textarea:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+
 	.lumina-capture-recovery-footer {
 		display: flex;
 		justify-content: flex-end;
@@ -903,5 +923,10 @@
 		border-radius: 4px;
 		cursor: pointer;
 		flex-shrink: 0;
+	}
+
+	.lumina-capture-recovery-change-btn:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
 	}
 </style>

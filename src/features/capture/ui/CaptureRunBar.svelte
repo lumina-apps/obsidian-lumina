@@ -5,7 +5,12 @@
 	import { tStore } from "../../../shared/locales/index";
 	import type { CaptureTemplateId } from "../../../shared/types/capture.types";
 	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
+	import { useConfirmState } from "../../../shared/utils/useConfirmState.svelte.ts";
 	import type { CaptureController } from "../captureController";
+	import {
+		computeCaptureSourcesSignature,
+		hasUnsavedCaptureDraft,
+	} from "../captureDirtyState";
 	import { validatePdfPageRange } from "../captureProGuard";
 	import { MAP_REDUCE_MAX_CHUNKS } from "../synthesis/mapReduceSummarizer";
 
@@ -36,6 +41,73 @@
 	} = $props();
 
 	const state = $derived($captureStore);
+
+	type PendingGenerateOptions = {
+		freeLimitOnly?: boolean;
+		readyOnly?: boolean;
+		clearPreviewTemplate?: boolean;
+	};
+	const overwriteConfirm = useConfirmState({ timeoutMs: 5000 });
+	let pendingGenerate = $state<PendingGenerateOptions | null>(null);
+
+	const hasUnsavedDraft = $derived(hasUnsavedCaptureDraft(state));
+
+	const isSameSourcesAsDraft = $derived(
+		Boolean(
+			state.draft &&
+				state.draftSourcesSignature !== null &&
+				computeCaptureSourcesSignature(state.sources) === state.draftSourcesSignature,
+		),
+	);
+
+	const primaryGenerateLabel = $derived(
+		isSameSourcesAsDraft
+			? $tStore("sourceCapture.regenerateDraftBtn")
+			: $tStore("sourceCapture.generateBtn"),
+	);
+
+	function executeGenerate(opts?: PendingGenerateOptions): void {
+		overwriteConfirm.reset();
+		pendingGenerate = null;
+		if (opts?.clearPreviewTemplate) {
+			onPreviewTemplateChange?.(null);
+		}
+		onBeforeGenerate?.();
+		const runOpts =
+			opts?.freeLimitOnly || opts?.readyOnly
+				? {
+						...(opts.freeLimitOnly ? { freeLimitOnly: true } : {}),
+						...(opts.readyOnly ? { readyOnly: true } : {}),
+					}
+				: undefined;
+		void controller.generateDraft(runOpts);
+	}
+
+	function requestGenerate(opts?: PendingGenerateOptions): void {
+		if (!hasUnsavedDraft) {
+			executeGenerate(opts);
+			return;
+		}
+		pendingGenerate = opts ?? {};
+		overwriteConfirm.arm();
+	}
+
+	function confirmOverwriteGenerate(): void {
+		executeGenerate(pendingGenerate ?? undefined);
+	}
+
+	function cancelOverwriteConfirm(): void {
+		overwriteConfirm.reset();
+		pendingGenerate = null;
+	}
+
+	// 미저장 초안이 사라지거나(저장·초기화) 실행이 시작되면 덮어쓰기 확인 상태를 자동 해제합니다.
+	$effect(() => {
+		if (overwriteConfirm.confirming && (!hasUnsavedDraft || isBusy || state.sources.length === 0)) {
+			overwriteConfirm.reset();
+			pendingGenerate = null;
+		}
+	});
 
 	const hasAnyLockedSource = $derived(
 		!isPro && state.sources.some((s) => s.lockedByFreeTier),
@@ -138,6 +210,29 @@
 				{$tStore("common.cancel")}
 			</button>
 		</div>
+	{:else if overwriteConfirm.confirming}
+		<div class="lumina-capture-overwrite-confirm" role="alert">
+			<span class="lumina-capture-overwrite-confirm__prompt">
+				{$tStore("sourceCapture.confirmOverwriteDraftPrompt")}
+			</span>
+			<div class="lumina-capture-overwrite-confirm__actions">
+				<button
+					type="button"
+					class="lumina-capture-btn-sm mod-warning lumina-capture-overwrite-confirm__ok"
+					disabled={isBusy}
+					onclick={confirmOverwriteGenerate}
+				>
+					{$tStore("sourceCapture.confirmOverwriteDraftBtn")}
+				</button>
+				<button
+					type="button"
+					class="lumina-capture-btn-sm lumina-capture-overwrite-confirm__cancel"
+					onclick={cancelOverwriteConfirm}
+				>
+					{$tStore("common.cancel")}
+				</button>
+			</div>
+		</div>
 	{:else}
 		<div class="lumina-capture-run-actions">
 			{#if isPrefetching}
@@ -159,9 +254,11 @@
 					class="lumina-capture-btn-sm"
 					disabled={!canGenerateFreeOnly}
 					onclick={() => {
-						onPreviewTemplateChange?.(null);
-						onBeforeGenerate?.();
-						void controller.generateDraft({ freeLimitOnly: true, readyOnly: true });
+						requestGenerate({
+							freeLimitOnly: true,
+							readyOnly: true,
+							clearPreviewTemplate: true,
+						});
 					}}
 				>
 					{$tStore("sourceCapture.runFreeLimitOnlyBtn", { count: freeEligibleReadySources.length })}
@@ -172,8 +269,7 @@
 					class="lumina-capture-btn-sm lumina-capture-ready-only-btn"
 					disabled={!canGenerateReadyOnly}
 					onclick={() => {
-						onBeforeGenerate?.();
-						void controller.generateDraft({ readyOnly: true });
+						requestGenerate({ readyOnly: true });
 					}}
 				>
 					{$tStore("sourceCapture.runReadyOnlyBtn", { count: readyUnlockedSources.length })}
@@ -196,11 +292,10 @@
 						onFocusUnresolvedSource(unresolvedSources[0].id);
 						return;
 					}
-					onBeforeGenerate?.();
-					void controller.generateDraft();
+					requestGenerate();
 				}}
 			>
-				{isLockedProPreview ? `${$tStore("sourceCapture.generateBtn")} 🔒` : $tStore("sourceCapture.generateBtn")}
+				{isLockedProPreview ? `${primaryGenerateLabel} 🔒` : primaryGenerateLabel}
 			</button>
 		</div>
 	{/if}
@@ -225,6 +320,37 @@
 	.lumina-capture-generate-btn {
 		padding: 6px 14px;
 		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.lumina-capture-generate-btn:disabled {
+		cursor: not-allowed;
+	}
+
+	.lumina-capture-overwrite-confirm {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		width: 100%;
+		gap: 8px;
+		padding: 6px 10px;
+		border-radius: 6px;
+		border: 1px solid color-mix(in srgb, var(--text-warning) 45%, transparent);
+		background: color-mix(in srgb, var(--text-warning) 10%, var(--background-secondary));
+	}
+
+	.lumina-capture-overwrite-confirm__prompt {
+		font-size: 0.8em;
+		color: var(--text-warning);
+		font-weight: 500;
+	}
+
+	.lumina-capture-overwrite-confirm__actions {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		margin-left: auto;
 	}
 
 	.lumina-capture-prefetch-hint {

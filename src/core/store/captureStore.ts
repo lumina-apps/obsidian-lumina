@@ -41,6 +41,8 @@ export interface CaptureRuntimeState {
 	streamingMarkdown: string;
 	/** 생성 완료된 검수용 초안 결과 */
 	draft: CaptureDraftResult | null;
+	/** 현재 초안이 생성된 시점의 소스 대기열 시그니처 (소스 변경 여부 판별용) */
+	draftSourcesSignature: string | null;
 	/** 개별 배치 모드 생성 시 초안 목록 */
 	batchDrafts: CaptureDraftResult[];
 	/** 현재 검수 중인 배치 초안 인덱스 */
@@ -64,7 +66,7 @@ function createInitialCaptureState(): CaptureRuntimeState {
 		sources: [],
 		templateId: 'summary',
 		targetFolder: '',
-		outputMode: 'new-note',
+		outputMode: 'save-only',
 		autoWikiLink: true,
 		batchMode: 'synthesize',
 		customTemplatePath: '',
@@ -72,6 +74,7 @@ function createInitialCaptureState(): CaptureRuntimeState {
 		progressMessage: '',
 		streamingMarkdown: '',
 		draft: null,
+		draftSourcesSignature: null,
 		batchDrafts: [],
 		activeBatchIndex: 0,
 		mocTargets: [],

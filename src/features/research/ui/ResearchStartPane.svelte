@@ -58,6 +58,7 @@
 	import ResearchOptionBar from "./ResearchOptionBar.svelte";
 	import ResearchTemplatePreviewPane from "./ResearchTemplatePreviewPane.svelte";
 	import ResearchWebStatusBanner from "./ResearchWebStatusBanner.svelte";
+	import { confirmVaultWebFallback } from "./VaultWebFallbackModal";
 	import { subscribeVaultEvents } from "../../../shared/utils/vaultWatchHelper";
 
 	let {
@@ -160,9 +161,10 @@
 		}
 		return "ok";
 	});
-	// 볼트 전용 모드에서 RAG가 꺼져 있거나 인덱스가 비어 있으면 수집 단계에서 반드시 실패하므로 사전 차단
+	// 볼트 전용 모드 또는 웹 미연결 볼트+웹 모드에서 RAG가 꺼져 있거나 인덱스가 비어 있으면 수집 단계에서 반드시 실패하므로 사전 차단
 	const isVaultOnlyBlocked = $derived(
-		state.scope === "vault" && (vaultIndexStatus === "disabled" || vaultIndexStatus === "empty"),
+		(state.scope === "vault" || (state.scope === "vault-web" && !isWebConfigured)) &&
+			(vaultIndexStatus === "disabled" || vaultIndexStatus === "empty"),
 	);
 
 	// 볼트 파일 변경을 감지해 폴더 템플릿 목록과 커스텀 경로 검증을 즉시 갱신
@@ -182,6 +184,14 @@
 	let customInstructionsInputEl = $state<HTMLInputElement | null>(null);
 	const hasCustomInstructions = $derived(state.customInstructions.trim().length > 0);
 	let isCreatingStarter = $state(false);
+	let isConfirmingWebFallback = $state(false);
+	let showTopicRequiredHint = $state(false);
+
+	$effect(() => {
+		if (state.topic.trim().length > 0 && showTopicRequiredHint) {
+			showTopicRequiredHint = false;
+		}
+	});
 
 	$effect(() => {
 		if (state.customInstructions.trim().length > 0) {
@@ -340,7 +350,28 @@
 		}
 	}
 
-	function handlePrimaryAction() {
+	const ctaDisabledReason = $derived.by(() => {
+		if (isPlanning) return "";
+		if (!isLockedProAction) {
+			if (!hasConfiguredModel) return $tStore("deepResearch.errors.noLlmProvider");
+			if (isWebOnlyBlocked) return $tStore("deepResearch.webStatus.webOnlyBlocked");
+			if (isVaultOnlyBlocked) {
+				return vaultIndexStatus === "disabled"
+					? $tStore("deepResearch.vaultStatus.disabled")
+					: $tStore("deepResearch.vaultStatus.empty");
+			}
+			if (customTemplateError) return customTemplateError;
+		}
+		if (!state.topic.trim()) return $tStore("deepResearch.start.topicRequiredHint");
+		return "";
+	});
+
+	async function handlePrimaryAction() {
+		if (!state.topic.trim()) {
+			showTopicRequiredHint = true;
+			topicTextareaEl?.focus();
+			return;
+		}
 		if (isLockedDepth) {
 			openDepthProModal();
 			return;
@@ -349,7 +380,23 @@
 			openTemplateProModal();
 			return;
 		}
-		if (customTemplateError) return;
+		if (customTemplateError || isConfirmingWebFallback) return;
+		if (state.scope === "vault-web" && !isWebConfigured) {
+			isConfirmingWebFallback = true;
+			try {
+				const action = await confirmVaultWebFallback(plugin.app);
+				if (action === "open-web-settings") {
+					onOpenWebSettings();
+					return;
+				}
+				if (action !== "continue-vault") {
+					return;
+				}
+				controller.setScope("vault");
+			} finally {
+				isConfirmingWebFallback = false;
+			}
+		}
 		void controller.startPlanning();
 	}
 
@@ -361,22 +408,19 @@
 			patchResearchState({ topic: rawValue });
 		}
 		if (
-			!rawValue.trim() ||
 			isPlanning ||
 			(!isLockedProAction &&
 				(!hasConfiguredModel || isWebOnlyBlocked || isVaultOnlyBlocked || Boolean(customTemplateError)))
 		) {
 			return;
 		}
-		handlePrimaryAction();
+		void handlePrimaryAction();
 	}
 
 	function handleTopicKeydown(e: KeyboardEvent) {
 		if (e.defaultPrevented) return;
 		if ((e.metaKey || e.ctrlKey) && !e.altKey && (e.key === "Enter" || e.code === "Enter")) {
-			const rawValue = topicTextareaEl?.value ?? state.topic;
 			if (
-				!rawValue.trim() ||
 				isPlanning ||
 				(!isLockedProAction &&
 					(!hasConfiguredModel || isWebOnlyBlocked || isVaultOnlyBlocked || Boolean(customTemplateError)))
@@ -435,12 +479,20 @@
 		<textarea
 			bind:this={topicTextareaEl}
 			class="lumina-research-topic-input"
+			class:is-required-error={showTopicRequiredHint}
+			aria-invalid={showTopicRequiredHint ? "true" : undefined}
 			rows="3"
 			placeholder={$tStore("deepResearch.start.topicPlaceholder")}
 			value={state.topic}
 			oninput={(e) => patchResearchState({ topic: (e.currentTarget as HTMLTextAreaElement).value })}
 			disabled={isPlanning}
 		></textarea>
+
+		{#if showTopicRequiredHint}
+			<div class="lumina-topic-required-hint" role="alert">
+				{$tStore("deepResearch.start.topicRequiredHint")}
+			</div>
+		{/if}
 
 		<ResearchOptionBar
 			scope={state.scope}
@@ -462,6 +514,7 @@
 			{isWebOnlyBlocked}
 			{isVaultOnlyBlocked}
 			hasCustomTemplateError={Boolean(customTemplateError)}
+			{ctaDisabledReason}
 			onScopeSelect={handleScopeSelect}
 			onVaultFilterChange={(filter) => controller.setVaultFilter(filter)}
 			{onPickFolder}
@@ -471,7 +524,16 @@
 			}}
 			onTemplateChange={handleTemplateChange}
 			onCancel={() => controller.cancelActiveRun()}
-			onPrimaryAction={handlePrimaryAction}
+			onPrimaryAction={() => void handlePrimaryAction()}
+		/>
+
+		<ResearchWebStatusBanner
+			scope={state.scope}
+			{isWebConfigured}
+			{isWebOnlyBlocked}
+			{activeWebProviderLabel}
+			onSwitchToVault={() => handleScopeSelect("vault")}
+			{onOpenWebSettings}
 		/>
 
 		{#if showCustomInstructions}
@@ -619,15 +681,6 @@
 		</div>
 	{/if}
 
-	<ResearchWebStatusBanner
-		scope={state.scope}
-		{isWebConfigured}
-		{isWebOnlyBlocked}
-		{activeWebProviderLabel}
-		onSwitchToVault={() => handleScopeSelect("vault")}
-		{onOpenWebSettings}
-	/>
-
 	{#if isMobile && state.depth !== "quick"}
 		<div class="lumina-research-warn">{$tStore("deepResearch.start.mobileDeepWarning")}</div>
 	{/if}
@@ -689,6 +742,16 @@
 	.lumina-research-topic-input:disabled {
 		opacity: 0.65;
 		cursor: not-allowed;
+	}
+	.lumina-research-topic-input.is-required-error {
+		border-color: var(--text-warning);
+		box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-warning) 20%, transparent);
+	}
+	.lumina-topic-required-hint {
+		font-size: 0.8em;
+		color: var(--text-warning);
+		margin-top: -4px;
+		padding-left: 2px;
 	}
 	.lumina-depth-hint-row {
 		display: flex;

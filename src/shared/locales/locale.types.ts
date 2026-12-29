@@ -2473,14 +2473,23 @@ export interface TranslationSourceCapture {
   runFreeLimitOnlyBtn: string;
   runReadyOnlyBtn: string;
   generateBtn: string;
+  regenerateDraftBtn: string;
+  confirmOverwriteDraftPrompt: string;
+  confirmOverwriteDraftBtn: string;
   modelLabel: string;
   modelNoLlm: string;
   modelNotConfigured: string;
   saveBtn: string;
+  appendDailyNoteBtn: string;
+  savedLabel: string;
+  appendedLabel: string;
   updateSavedBtn: string;
   saveAllBtn: string;
   saveRemainingBtn: string;
   allSavedLabel: string;
+  appendAllDailyBtn: string;
+  appendRemainingDailyBtn: string;
+  allAppendedLabel: string;
   largeSourceWarn: string;
   applyMocBacklinksBtn: string;
   applyMocBacklinksAllBtn: string;
@@ -2540,10 +2549,11 @@ export interface TranslationSourceCapture {
     switchToSummaryBtn: string;
     folder: string;
     folderPlaceholder: string;
+    dailyNoteTarget: string;
+    dailyNoteBatchHint: string;
     outputMode: string;
     modeNewNote: string;
     modeDailyNote: string;
-    modeSaveOnly: string;
     autoWikiLink: string;
     comparisonSingleSourceWarn: string;
     builtinTemplatesGroup: string;
@@ -2650,6 +2660,7 @@ export interface TranslationSourceCapture {
     frontmatterInvalidYaml: string;
     frontmatterSaveBlockedWarn: string;
     goToFrontmatterBtn: string;
+    dailyNoteFrontmatterIgnoredNotice: string;
     linksTab: string;
     linksAdded: string;
     ragHint: string;
@@ -2683,8 +2694,14 @@ export interface TranslationSourceCapture {
   };
   notices: {
     saved: string;
+    appendedDailyNote: string;
     updated: string;
     batchSaved: string;
+    batchAppendedDailyNote: string;
+    batchSavedInFolder: string;
+    batchSavedMultiPath: string;
+    vaultRootLabel: string;
+    savedFileMissing: string;
     undone: string;
     mocBacklinkResult: string;
     mocApprovalOpened: string;
@@ -2916,6 +2933,7 @@ export interface TranslationDeepResearch {
   start: {
     subheading: string;
     topicPlaceholder: string;
+    topicRequiredHint: string;
     scopeLabel: string;
     folderPlaceholder: string;
     createPlanBtn: string;
@@ -2934,6 +2952,9 @@ export interface TranslationDeepResearch {
     openWebSettingsBtn: string;
     switchToVaultBtn: string;
     connectedBadge: string;
+    fallbackModalTitle: string;
+    fallbackModalMessage: string;
+    continueVaultOnlyBtn: string;
   };
   vaultStatus: {
     disabled: string;
@@ -3067,6 +3088,7 @@ export interface TranslationDeepResearch {
     customTemplateInvalid: string;
     customTemplateNotFound: string;
     noEvidenceCollected: string;
+    webSearchFailed: string;
     invalidSaveFolder: string;
     savedFileMissing: string;
   };

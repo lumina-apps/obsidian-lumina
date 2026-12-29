@@ -2499,15 +2499,16 @@
       "folder": "저장 폴더",
       "folderPlaceholder": "볼트 루트 (또는 폴더 경로 입력)",
       "outputMode": "저장 방식",
-      "modeNewNote": "새 노트 생성 후 열기",
-      "modeSaveOnly": "열지 않고 저장만 하기",
+      "modeNewNote": "새 노트로 저장",
       "autoWikiLink": "자동 [[위키링크]]",
       "customTemplatePath": "내 볼트 커스텀 템플릿 (.md)",
       "switchToSummaryBtn": "요약 템플릿으로 전환",
       "comparisonSingleSourceWarn": "멀티소스 비교 분석 템플릿은 2개 이상의 소스에서 가장 효과적입니다.",
       "builtinTemplatesGroup": "내장 템플릿",
       "customTemplatesFolderGroup": "커스텀 템플릿 폴더",
-      "modeDailyNote": "오늘 데일리노트에 추가"
+      "modeDailyNote": "오늘 데일리노트에 추가",
+      "dailyNoteTarget": "데일리노트 위치",
+      "dailyNoteBatchHint": "소스별 개별 초안을 생성한 뒤, 저장 시 오늘 데일리노트({{path}})에 개별 섹션으로 추가합니다."
     },
     "customVars": {
       "title": "노트 제목",
@@ -2618,7 +2619,8 @@
       "truncatedSourceWarn": "원문이 프롬프트 길이 상한을 초과하여 일부 내용이 생략되었습니다.",
       "truncatedMapReduceWarn": "대용량 소스로 인해 {{processed}}개 청크만 처리되었습니다({{omitted}}개 청크 생략). 필요시 PDF 페이지 범위를 좁혀주세요.",
       "frontmatterSaveBlockedWarn": "프론트매터 YAML 오류로 저장이 비활성화되었습니다.",
-      "goToFrontmatterBtn": "프론트매터로 이동"
+      "goToFrontmatterBtn": "프론트매터로 이동",
+      "dailyNoteFrontmatterIgnoredNotice": "오늘 데일리노트에 추가 모드에서는 프론트매터가 저장되지 않고 제목과 본문만 삽입됩니다."
     },
     "refine": {
       "toggleBtn": "AI로 본문 다시 쓰기",
@@ -2643,7 +2645,13 @@
       "allBatchAlreadySaved": "모든 초안이 이미 저장되었습니다.",
       "restoredPreviousDraft": "재정리 이전 초안으로 복원했습니다.",
       "updated": "노트를 업데이트했습니다: {{path}}",
-      "busyExternalEntry": "현재 캡처 작업이 진행 중입니다. 완료된 뒤 새 소스를 추가해 주세요."
+      "busyExternalEntry": "현재 캡처 작업이 진행 중입니다. 완료된 뒤 새 소스를 추가해 주세요.",
+      "appendedDailyNote": "오늘 데일리노트에 추가했습니다: {{path}}",
+      "batchAppendedDailyNote": "오늘 데일리노트({{path}})에 {{count}}개 섹션을 추가했습니다.",
+      "batchSavedInFolder": "캡처한 노트 {{count}}개를 {{folder}}에 저장했습니다.",
+      "batchSavedMultiPath": "{{path}} 외 {{extra}}개 노트를 저장했습니다.",
+      "vaultRootLabel": "볼트 루트",
+      "savedFileMissing": "저장된 노트를 찾을 수 없습니다 (삭제 또는 이동되었을 수 있습니다): {{path}}"
     },
     "errors": {
       "invalidUrl": "유효한 http(s) URL을 입력해 주세요.",
@@ -2778,7 +2786,16 @@
     },
     "undoBatchBtn": "전체 {{count}}개 되돌리기",
     "askAllInChatBtn": "전체 {{count}}개 채팅에 첨부",
-    "applyMocBacklinksAllBtn": "전체 {{notes}}개 노트를 MOC {{count}}곳에 링크"
+    "applyMocBacklinksAllBtn": "전체 {{notes}}개 노트를 MOC {{count}}곳에 링크",
+    "appendDailyNoteBtn": "데일리노트에 추가",
+    "savedLabel": "저장됨",
+    "appendedLabel": "추가됨",
+    "appendAllDailyBtn": "데일리노트에 모두 추가 ({{count}}개)",
+    "appendRemainingDailyBtn": "남은 항목 추가 ({{count}}개)",
+    "allAppendedLabel": "모두 추가됨",
+    "regenerateDraftBtn": "초안 다시 생성",
+    "confirmOverwriteDraftPrompt": "저장되지 않은 초안이 덮어씌워집니다.",
+    "confirmOverwriteDraftBtn": "덮어쓰고 생성"
   },
   "deepResearch": {
     "title": "딥리서치",
@@ -2863,6 +2880,7 @@
     "start": {
       "subheading": "플랜 승인 → 볼트·웹 출처 탐색 → 인용 검증을 거쳐 완성된 보고서를 볼트에 저장합니다.",
       "topicPlaceholder": "무엇을 리서치할까요? (Cmd/Ctrl+Enter로 플랜 생성)",
+      "topicRequiredHint": "리서치할 주제나 질의를 입력해 주세요.",
       "scopeLabel": "검색 범위",
       "folderPlaceholder": "검색할 폴더를 선택하세요…",
       "createPlanBtn": "리서치 플랜 만들기",
@@ -2888,7 +2906,7 @@
       "questionPlaceholder": "하위 질문을 입력하세요…",
       "subQuestionsLimitReached": "{{depth}} 깊이에서는 하위 질문을 최대 {{max}}개까지 사용할 수 있습니다.",
       "startRunBtn": "리서치 시작",
-      "savedEvidenceBanner": "이 플랜으로 이전에 수집된 근거 {{count}}건이 남아 있습니다.",
+      "savedEvidenceBanner": "이전에 수집된 근거 {{count}}건이 남아 있습니다. 재검색 없이 기존 자료만으로 바로 작성하거나, 하단의 '리서치 시작'으로 다시 수집할 수 있습니다.",
       "synthesizeSavedBtn": "기존 자료로 바로 작성 ({{count}})",
       "fallbackQ1": "{{topic}} — 핵심 개념과 현재 맥락",
       "fallbackQ2": "{{topic}} — 주요 근거, 사례, 상충하는 관점",
@@ -2973,6 +2991,7 @@
       "customTemplateInvalid": "허용되지 않는 템플릿 경로입니다: {{path}}",
       "customTemplateNotFound": "커스텀 템플릿 파일을 찾을 수 없습니다: {{path}}",
       "noEvidenceCollected": "보고서를 작성할 수 있는 근거가 수집되지 않았습니다.",
+      "webSearchFailed": "웹 검색 프로바이더 연결에 실패했습니다: {{reason}}",
       "invalidSaveFolder": "저장 폴더 경로가 올바르지 않거나 보호된 경로입니다: {{path}}",
       "savedFileMissing": "저장된 노트를 찾을 수 없습니다 (삭제 또는 이동되었을 수 있습니다): {{path}}"
     },
@@ -3013,7 +3032,10 @@
       "webOnlyBlocked": "웹 검색이 연결되어 있지 않아 '웹만' 모드를 실행할 수 없습니다.",
       "openWebSettingsBtn": "웹 검색 설정 열기 →",
       "switchToVaultBtn": "볼트만으로 전환",
-      "connectedBadge": "웹 검색 연결됨: {{provider}}"
+      "connectedBadge": "웹 검색 연결됨: {{provider}}",
+      "fallbackModalTitle": "웹 검색이 연결되어 있지 않습니다",
+      "fallbackModalMessage": "현재 웹 검색 프로바이더가 연결되어 있지 않습니다.\n이대로 계속하면 범위가 '볼트만'으로 전환되어 웹 검색 없이 볼트 노트만으로 리서치를 진행합니다.\n웹 검색 결과를 함께 사용하려면 먼저 설정에서 웹 검색 프로바이더를 연결해 주세요.",
+      "continueVaultOnlyBtn": "볼트만으로 계속"
     },
     "preview": {
       "hideBtn": "숨기기",

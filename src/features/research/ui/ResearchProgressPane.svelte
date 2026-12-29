@@ -104,10 +104,14 @@
 	{/if}
 
 	{#if state.progressLog.length > 0}
-		<details class="lumina-progress-log" bind:open={logOpen}>
+		<details
+			class="lumina-progress-log"
+			class:is-compact-log={hasStreaming}
+			bind:open={logOpen}
+		>
 			<summary>{$tStore("deepResearch.progress.logSummary", { count: state.progressLog.length })}</summary>
 			<ul>
-				{#each [...state.progressLog].reverse().slice(0, 20) as entry (entry.id)}
+				{#each [...state.progressLog].reverse() as entry (entry.id)}
 					<li>
 						{#if entry.round}
 							<span class="lumina-log-round">R{entry.round}</span>
@@ -214,6 +218,7 @@
 		line-height: 1.55;
 	}
 	.lumina-progress-log {
+		flex-shrink: 0;
 		font-size: 0.8em;
 		color: var(--text-muted);
 		border: 1px solid var(--background-modifier-border);
@@ -222,11 +227,16 @@
 	}
 	.lumina-progress-log ul {
 		list-style: none;
-		padding: 0;
+		padding: 0 4px 0 0;
 		margin: 6px 0 0;
 		display: flex;
 		flex-direction: column;
 		gap: 4px;
+		max-height: min(50vh, 360px);
+		overflow-y: auto;
+	}
+	.lumina-progress-log.is-compact-log ul {
+		max-height: 180px;
 	}
 	.lumina-log-round {
 		font-weight: 600;

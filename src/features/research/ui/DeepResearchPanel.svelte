@@ -223,7 +223,7 @@
 					{:else if isRunning}
 						<ResearchProgressPane {controller} />
 					{:else if state.phase === "error" && !state.draft}
-						<ResearchErrorPane {controller} />
+						<ResearchErrorPane {controller} {onOpenWebSettings} />
 					{:else}
 						<ResearchReportPane
 							{plugin}
@@ -239,7 +239,7 @@
 						{#if isRunning}
 							<ResearchProgressPane {controller} />
 						{:else if state.phase === "error" && !state.draft}
-							<ResearchErrorPane {controller} />
+							<ResearchErrorPane {controller} {onOpenWebSettings} />
 						{:else}
 							<ResearchReportPane {plugin} {controller} />
 							<ResearchSaveBar {plugin} {controller} {onPickMocNote} />

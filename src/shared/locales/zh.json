@@ -2486,15 +2486,16 @@
       "folder": "文件夹",
       "folderPlaceholder": "库根目录（或输入文件夹路径）",
       "outputMode": "输出方式",
-      "modeNewNote": "创建并打开新笔记",
-      "modeSaveOnly": "仅保存不打开",
+      "modeNewNote": "保存为新笔记",
       "autoWikiLink": "自动 [[wikilinks]]",
       "customTemplatePath": "自定义库模板 (.md)",
       "switchToSummaryBtn": "切换为摘要模板",
       "comparisonSingleSourceWarn": "多源对比分析模板在 2 个及以上来源时效果最佳。",
       "builtinTemplatesGroup": "内置模板",
       "customTemplatesFolderGroup": "自定义模板文件夹",
-      "modeDailyNote": "追加到今日日记"
+      "modeDailyNote": "追加到今日日记",
+      "dailyNoteTarget": "日记位置",
+      "dailyNoteBatchHint": "每个来源会生成独立草稿，保存时作为独立章节追加到今日日记（{{path}}）。"
     },
     "templates": {
       "clipping": "原始剪藏",
@@ -2539,7 +2540,8 @@
       "truncatedSourceWarn": "源内容超出提示词长度限制，已截断部分内容。",
       "truncatedMapReduceWarn": "由于源文档过大，仅处理了 {{processed}} 个分块（省略 {{omitted}} 个分块）。如有需要请缩小 PDF 页码范围。",
       "frontmatterSaveBlockedWarn": "由于 Frontmatter 中的 YAML 语法无效，保存已被禁用。",
-      "goToFrontmatterBtn": "前往修复 Frontmatter"
+      "goToFrontmatterBtn": "前往修复 Frontmatter",
+      "dailyNoteFrontmatterIgnoredNotice": "追加到今日日记模式不会保存 Frontmatter，仅插入标题和正文。"
     },
     "refine": {
       "toggleBtn": "使用 AI 重写正文",
@@ -2564,7 +2566,13 @@
       "allBatchAlreadySaved": "所有草稿均已保存。",
       "restoredPreviousDraft": "已恢复到上一版草稿。",
       "updated": "已更新笔记：{{path}}",
-      "busyExternalEntry": "当前正在执行捕获任务。请等待完成后再添加新来源。"
+      "busyExternalEntry": "当前正在执行捕获任务。请等待完成后再添加新来源。",
+      "appendedDailyNote": "已追加到今日日记：{{path}}",
+      "batchAppendedDailyNote": "已将 {{count}} 个章节追加到今日日记（{{path}}）。",
+      "batchSavedInFolder": "已将 {{count}} 篇捕获笔记保存到 {{folder}}。",
+      "batchSavedMultiPath": "已保存 {{path}} 及其他 {{extra}} 篇笔记。",
+      "vaultRootLabel": "库根目录",
+      "savedFileMissing": "未找到已保存的笔记（可能已被删除或移动）：{{path}}"
     },
     "errors": {
       "invalidUrl": "请输入有效的 http(s) URL。",
@@ -2778,7 +2786,16 @@
     },
     "undoBatchBtn": "全部撤销 ({{count}})",
     "askAllInChatBtn": "全部添加到对话 ({{count}})",
-    "applyMocBacklinksAllBtn": "将全部 {{notes}} 篇笔记链接至 {{count}} 个 MOC"
+    "applyMocBacklinksAllBtn": "将全部 {{notes}} 篇笔记链接至 {{count}} 个 MOC",
+    "appendDailyNoteBtn": "追加到日记",
+    "savedLabel": "已保存",
+    "appendedLabel": "已追加",
+    "appendAllDailyBtn": "全部追加到日记 ({{count}})",
+    "appendRemainingDailyBtn": "追加剩余项 ({{count}})",
+    "allAppendedLabel": "已全部追加",
+    "regenerateDraftBtn": "重新生成草稿",
+    "confirmOverwriteDraftPrompt": "未保存的草稿将被覆盖。",
+    "confirmOverwriteDraftBtn": "覆盖并生成"
   },
   "deepResearch": {
     "title": "深度研究",
@@ -2863,6 +2880,7 @@
     "start": {
       "subheading": "先规划确认 → 检索仓库与可选网页 → 验证引用 → 保存为结构化报告。",
       "topicPlaceholder": "你想研究什么主题？（Cmd/Ctrl+Enter 生成计划）",
+      "topicRequiredHint": "请输入要研究的主题或问题。",
       "scopeLabel": "检索范围",
       "folderPlaceholder": "选择要检索的文件夹…",
       "createPlanBtn": "生成研究计划",
@@ -2888,7 +2906,7 @@
       "questionPlaceholder": "请输入子问题…",
       "subQuestionsLimitReached": "{{depth}} 深度最多支持 {{max}} 个子问题。",
       "startRunBtn": "开始研究",
-      "savedEvidenceBanner": "此计划仍有 {{count}} 条先前收集的依据可用。",
+      "savedEvidenceBanner": "此计划仍有 {{count}} 条先前收集的依据可用。可直接基于现有资料生成（不重新检索），或点击下方“开始研究”重新收集。",
       "synthesizeSavedBtn": "立即基于已有资料生成 ({{count}})",
       "fallbackQ1": "{{topic}} — 核心概念与当前背景",
       "fallbackQ2": "{{topic}} — 主要依据、案例与对立观点",
@@ -2973,6 +2991,7 @@
       "customTemplateInvalid": "不允许使用该模板路径：{{path}}",
       "customTemplateNotFound": "未找到自定义模板文件：{{path}}",
       "noEvidenceCollected": "未收集到可用于生成报告的依据。",
+      "webSearchFailed": "无法连接到网页搜索提供方：{{reason}}",
       "invalidSaveFolder": "保存文件夹路径无效或受保护：{{path}}",
       "savedFileMissing": "未找到已保存的笔记（可能已被删除或移动）：{{path}}"
     },
@@ -3013,7 +3032,10 @@
       "webOnlyBlocked": "尚未连接网页搜索，无法运行“仅网页”模式。",
       "openWebSettingsBtn": "打开网页搜索设置 →",
       "switchToVaultBtn": "切换为仅仓库",
-      "connectedBadge": "已连接网页搜索：{{provider}}"
+      "connectedBadge": "已连接网页搜索：{{provider}}",
+      "fallbackModalTitle": "未连接网页搜索",
+      "fallbackModalMessage": "当前尚未连接网页搜索提供方。\n如果继续，范围将切换为“仅仓库”，仅使用仓库笔记进行研究而不执行网页搜索。\n如需结合网页搜索结果，请先在设置中连接网页搜索提供方。",
+      "continueVaultOnlyBtn": "仅用仓库继续"
     },
     "preview": {
       "hideBtn": "隐藏",

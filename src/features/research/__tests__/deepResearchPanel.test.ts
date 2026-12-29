@@ -338,6 +338,19 @@ describe('DeepResearchPanel', () => {
 		});
 		flushSync();
 		expect(details?.open).toBe(true);
+		expect(details?.classList.contains('is-compact-log')).toBe(true);
+
+		// 진행 로그가 20건을 초과해도 자르지 않고 전체 항목을 렌더링함
+		const manyLogs = Array.from({ length: 35 }, (_, idx) => ({
+			id: `log_${idx + 1}`,
+			step: 'collecting' as const,
+			message: `로그 ${idx + 1}`,
+			round: 1,
+			timestamp: Date.now() + idx,
+		}));
+		patchResearchState({ progressLog: manyLogs });
+		flushSync();
+		expect(container.querySelectorAll('.lumina-progress-log li')).toHaveLength(35);
 	});
 
 	it('무료 상태에서 잠긴 Pro 깊이(standard/deep)가 선택되어 있으면 플랜 생성 버튼에도 자물쇠를 표시한다', () => {

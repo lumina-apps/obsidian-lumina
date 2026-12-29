@@ -922,4 +922,102 @@ describe('ResearchStateMachine', () => {
 		expect(evidence.some((e) => e.url === 'https://site14.example.com/article')).toBe(true);
 		expect(evidence.some((e) => e.url === 'https://site18.example.com/article')).toBe(true);
 	});
+
+	it('볼트+웹 및 웹만 실행 중 웹 검색이 전부 실패하면 합성 전에 실제 원인으로 중단하고 수집된 볼트 근거는 보존한다', async () => {
+		const streamMock = vi.fn();
+		const provider: ILLMProvider = {
+			providerId: 'mock',
+			listModels: vi.fn().mockResolvedValue(['m']),
+			chat: vi.fn(),
+			stream: streamMock,
+			embed: vi.fn().mockResolvedValue([]),
+		};
+
+		// 1) 볼트+웹: 볼트 근거는 수집됐지만 웹 검색이 전부 실패 → 합성 미호출 + 실제 원인 에러
+		let lastUpdatedEvidence: ResearchEvidenceItem[] = [];
+		vi.spyOn(researchCollector, 'collectEvidenceForQuestions').mockImplementationOnce(async (p) => {
+			p.evidenceStore.addVaultEvidence(
+				{
+					title: 'Saved Vault Note',
+					path: 'Notes/Saved.md',
+					content: 'Vault content',
+					score: 0.9,
+					subQuestionId: 'q1',
+				},
+				p.maxVaultSources,
+			);
+			p.onEvidenceUpdated?.(p.evidenceStore.toArray());
+			return {
+				vaultAdded: 1,
+				webAdded: 0,
+				webError: 'Tavily API 401 Unauthorized',
+				stoppedEarly: false,
+			};
+		});
+
+		const machine = new ResearchStateMachine();
+		await expect(
+			machine.execute({
+				app: { vault: { getAbstractFileByPath: () => null, getFiles: () => [] } } as unknown as App,
+				provider,
+				modelId: 'm',
+				indexer: null,
+				webSearchSettings: WEB_SETTINGS,
+				plan: BASE_PLAN,
+				scope: 'vault-web',
+				depth: 'quick',
+				templateId: 'briefing',
+				template: getResearchTemplateDefinition('briefing'),
+				limits: {
+					maxSubQuestions: 3,
+					maxVaultSources: 8,
+					maxWebSources: 5,
+					maxRounds: 1,
+					enableWebFullExtract: false,
+					enableInsightCallouts: false,
+				},
+				callbacks: {
+					onEvidenceUpdated: (items) => {
+						lastUpdatedEvidence = items;
+					},
+				},
+			}),
+		).rejects.toThrow(/Tavily API 401 Unauthorized/);
+
+		expect(streamMock).not.toHaveBeenCalled();
+		expect(lastUpdatedEvidence).toHaveLength(1);
+		expect(lastUpdatedEvidence[0].sourceType).toBe('vault');
+
+		// 2) 웹만: 일반 'No evidence' 대신 실제 웹 프로바이더 오류 전파
+		vi.spyOn(researchCollector, 'collectEvidenceForQuestions').mockResolvedValueOnce({
+			vaultAdded: 0,
+			webAdded: 0,
+			webError: 'ECONNREFUSED localhost:8080',
+			stoppedEarly: false,
+		});
+
+		await expect(
+			machine.execute({
+				app: { vault: { getAbstractFileByPath: () => null, getFiles: () => [] } } as unknown as App,
+				provider,
+				modelId: 'm',
+				indexer: null,
+				webSearchSettings: WEB_SETTINGS,
+				plan: BASE_PLAN,
+				scope: 'web',
+				depth: 'quick',
+				templateId: 'briefing',
+				template: getResearchTemplateDefinition('briefing'),
+				limits: {
+					maxSubQuestions: 3,
+					maxVaultSources: 0,
+					maxWebSources: 5,
+					maxRounds: 1,
+					enableWebFullExtract: false,
+					enableInsightCallouts: false,
+				},
+			}),
+		).rejects.toThrow(/ECONNREFUSED localhost:8080/);
+		expect(streamMock).not.toHaveBeenCalled();
+	});
 });

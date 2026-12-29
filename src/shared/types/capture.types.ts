@@ -245,6 +245,8 @@ export interface CaptureSavedRecord {
 	batchRecords?: CaptureSavedRecord[];
 	/** 저장 시점의 초안 제목 스냅샷 (저장 후 재편집 감지용) */
 	savedTitle?: string;
+	/** 저장 시점의 본문 마크다운 스냅샷 (데일리노트 저장 후 재편집 감지용) */
+	savedBodyMarkdown?: string;
 	/** 저장 시점의 전체 마크다운 스냅샷 (저장 후 재편집 감지용) */
 	savedFullMarkdown?: string;
 }

@@ -377,6 +377,11 @@
 		font-size: 12px;
 	}
 
+	.lumina-folder-select__input:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+
 	.lumina-folder-select__controls {
 		position: absolute;
 		right: 4px;
@@ -405,6 +410,11 @@
 	.lumina-folder-select__icon-btn:hover:not(:disabled) {
 		background: var(--background-modifier-hover);
 		color: var(--text-normal);
+	}
+
+	.lumina-folder-select__icon-btn:disabled {
+		opacity: 0.45;
+		cursor: not-allowed;
 	}
 
 	.lumina-folder-select__icon-btn :global(svg) {

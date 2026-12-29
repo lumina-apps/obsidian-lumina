@@ -2486,15 +2486,16 @@
       "folder": "フォルダ",
       "folderPlaceholder": "Vault ルート（またはフォルダパスを入力）",
       "outputMode": "出力",
-      "modeNewNote": "新規ノートを作成して開く",
-      "modeSaveOnly": "開かずに保存",
+      "modeNewNote": "新規ノートとして保存",
       "autoWikiLink": "自動 [[wikilinks]]",
       "customTemplatePath": "カスタム Vault テンプレート (.md)",
       "switchToSummaryBtn": "要約テンプレートに切り替え",
       "comparisonSingleSourceWarn": "マルチソース比較テンプレートは2つ以上のソースで最も効果的です。",
       "builtinTemplatesGroup": "組み込みテンプレート",
       "customTemplatesFolderGroup": "カスタムテンプレートフォルダ",
-      "modeDailyNote": "今日のデイリーノートに追加"
+      "modeDailyNote": "今日のデイリーノートに追加",
+      "dailyNoteTarget": "デイリーノート保存先",
+      "dailyNoteBatchHint": "ソースごとに個別の下書きを作成し、保存時に今日のデイリーノート（{{path}}）へ個別セクションとして追加します。"
     },
     "templates": {
       "clipping": "生クリッピング",
@@ -2539,7 +2540,8 @@
       "truncatedSourceWarn": "元のテキストがプロンプト長の上限を超えたため、一部が省略されました。",
       "truncatedMapReduceWarn": "大容量ソースのため{{processed}}チャンクのみ処理されました（{{omitted}}チャンク省略）。必要に応じてPDFのページ範囲を絞ってください。",
       "frontmatterSaveBlockedWarn": "フロントマターのYAMLエラーのため保存が無効になっています。",
-      "goToFrontmatterBtn": "フロントマターへ移動"
+      "goToFrontmatterBtn": "フロントマターへ移動",
+      "dailyNoteFrontmatterIgnoredNotice": "今日のデイリーノートへの追加モードではフロントマターは保存されず、タイトルと本文のみが挿入されます。"
     },
     "refine": {
       "toggleBtn": "AIで本文を書き直す",
@@ -2564,7 +2566,13 @@
       "allBatchAlreadySaved": "すべての下書きはすでに保存されています。",
       "restoredPreviousDraft": "再整理前の下書きに復元しました。",
       "updated": "ノートを更新しました: {{path}}",
-      "busyExternalEntry": "現在キャプチャ処理を実行中です。完了後に新しいソースを追加してください。"
+      "busyExternalEntry": "現在キャプチャ処理を実行中です。完了後に新しいソースを追加してください。",
+      "appendedDailyNote": "今日のデイリーノートに追加しました: {{path}}",
+      "batchAppendedDailyNote": "今日のデイリーノート（{{path}}）に{{count}}件のセクションを追加しました。",
+      "batchSavedInFolder": "キャプチャしたノート{{count}}件を{{folder}}に保存しました。",
+      "batchSavedMultiPath": "{{path}} ほか{{extra}}件のノートを保存しました。",
+      "vaultRootLabel": "保管庫ルート",
+      "savedFileMissing": "保存されたノートが見つかりません（削除または移動された可能性があります）: {{path}}"
     },
     "errors": {
       "invalidUrl": "有効な http(s) URL を入力してください。",
@@ -2778,7 +2786,16 @@
     },
     "undoBatchBtn": "すべて元に戻す ({{count}})",
     "askAllInChatBtn": "すべてチャットに添付 ({{count}})",
-    "applyMocBacklinksAllBtn": "全{{notes}}件のノートを{{count}}件のMOCにリンク"
+    "applyMocBacklinksAllBtn": "全{{notes}}件のノートを{{count}}件のMOCにリンク",
+    "appendDailyNoteBtn": "デイリーノートに追加",
+    "savedLabel": "保存済み",
+    "appendedLabel": "追加済み",
+    "appendAllDailyBtn": "デイリーノートにすべて追加 ({{count}}件)",
+    "appendRemainingDailyBtn": "残りを追加 ({{count}}件)",
+    "allAppendedLabel": "すべて追加済み",
+    "regenerateDraftBtn": "下書きを再生成",
+    "confirmOverwriteDraftPrompt": "未保存の下書きが上書きされます。",
+    "confirmOverwriteDraftBtn": "上書きして生成"
   },
   "deepResearch": {
     "title": "ディープリサーチ",
@@ -2863,6 +2880,7 @@
     "start": {
       "subheading": "計画承認 → Vault・任意Web検索 → 引用検証を経てレポートをVaultに保存します。",
       "topicPlaceholder": "何を調査しますか？ (Cmd/Ctrl+Enterで計画を作成)",
+      "topicRequiredHint": "調査するトピックや質問を入力してください。",
       "scopeLabel": "検索範囲",
       "folderPlaceholder": "検索対象のフォルダを選択…",
       "createPlanBtn": "リサーチ計画を作成",
@@ -2888,7 +2906,7 @@
       "questionPlaceholder": "サブ質問を入力してください…",
       "subQuestionsLimitReached": "{{depth}} 深度ではサブ質問を最大 {{max}} 件まで使用できます。",
       "startRunBtn": "リサーチ開始",
-      "savedEvidenceBanner": "このプランで以前に収集された根拠 {{count}} 件が残っています。",
+      "savedEvidenceBanner": "以前に収集された根拠 {{count}} 件が残っています。再検索せず既存資料のみで作成するか、下の「リサーチ開始」で再収集できます。",
       "synthesizeSavedBtn": "既存資料で今すぐ作成 ({{count}})",
       "fallbackQ1": "{{topic}} — 核心概念と現在の文脈",
       "fallbackQ2": "{{topic}} — 主な根拠・事例・相反する視点",
@@ -2973,6 +2991,7 @@
       "customTemplateInvalid": "許可されていないテンプレートパスです: {{path}}",
       "customTemplateNotFound": "カスタムテンプレートファイルが見つかりません: {{path}}",
       "noEvidenceCollected": "レポートを作成できる根拠が収集されませんでした。",
+      "webSearchFailed": "Web検索プロバイダーへの接続に失敗しました: {{reason}}",
       "invalidSaveFolder": "保存先フォルダのパスが無効か保護されています: {{path}}",
       "savedFileMissing": "保存されたノートが見つかりません（削除または移動された可能性があります）: {{path}}"
     },
@@ -3013,7 +3032,10 @@
       "webOnlyBlocked": "Web検索が未接続のため、「Webのみ」モードは実行できません。",
       "openWebSettingsBtn": "Web検索設定を開く →",
       "switchToVaultBtn": "Vaultのみに切替",
-      "connectedBadge": "Web検索接続済み: {{provider}}"
+      "connectedBadge": "Web検索接続済み: {{provider}}",
+      "fallbackModalTitle": "Web検索が接続されていません",
+      "fallbackModalMessage": "現在、Web検索プロバイダーが接続されていません。\nこのまま続行すると、範囲が「Vaultのみ」に切り替わり、Web検索なしでVaultノートのみを使ってリサーチを実行します。\nWeb検索結果も含めるには、先に設定でWeb検索プロバイダーを接続してください。",
+      "continueVaultOnlyBtn": "Vaultのみで続行"
     },
     "preview": {
       "hideBtn": "閉じる",

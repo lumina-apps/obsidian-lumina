@@ -78,6 +78,7 @@ describe('ResearchWebStatusBanner & ResearchDepthCompare', () => {
 		});
 		flushSync();
 		expect(container.querySelector('.lumina-web-status-bar.is-blocked')).toBeNull();
+		expect(container.querySelector('.lumina-web-status-bar.is-warning')).not.toBeNull();
 		expect(container.querySelectorAll('.lumina-web-status-actions button')).toHaveLength(1);
 
 		// 연결 완료 상태

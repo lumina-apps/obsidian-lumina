@@ -2486,15 +2486,16 @@
       "folder": "Dossier",
       "folderPlaceholder": "Racine du coffre (ou saisir un chemin de dossier)",
       "outputMode": "Sortie",
-      "modeNewNote": "Créer et ouvrir une nouvelle note",
-      "modeSaveOnly": "Enregistrer sans ouvrir",
+      "modeNewNote": "Enregistrer comme nouvelle note",
       "autoWikiLink": "[[wikilinks]] automatiques",
       "customTemplatePath": "Modèle personnalisé du coffre (.md)",
       "switchToSummaryBtn": "Passer au résumé",
       "comparisonSingleSourceWarn": "La comparaison multi-sources est plus pertinente avec au moins 2 sources.",
       "builtinTemplatesGroup": "Modèles intégrés",
       "customTemplatesFolderGroup": "Dossier de modèles personnalisés",
-      "modeDailyNote": "Ajouter à la note du jour"
+      "modeDailyNote": "Ajouter à la note du jour",
+      "dailyNoteTarget": "Note quotidienne",
+      "dailyNoteBatchHint": "Chaque source génère son propre brouillon et est ajoutée comme section distincte dans la note quotidienne du jour ({{path}})."
     },
     "templates": {
       "clipping": "Capture brute",
@@ -2539,7 +2540,8 @@
       "truncatedSourceWarn": "La source a dépassé la limite de longueur du prompt et a été partiellement tronquée.",
       "truncatedMapReduceWarn": "Source volumineuse limitée à {{processed}} blocs ({{omitted}} blocs omis). Réduisez la plage de pages du PDF si nécessaire.",
       "frontmatterSaveBlockedWarn": "L’enregistrement est désactivé en raison d’un YAML invalide dans le Frontmatter.",
-      "goToFrontmatterBtn": "Corriger le Frontmatter"
+      "goToFrontmatterBtn": "Corriger le Frontmatter",
+      "dailyNoteFrontmatterIgnoredNotice": "Le frontmatter est ignoré lors de l’ajout à la note quotidienne du jour — seuls le titre et le contenu sont insérés."
     },
     "refine": {
       "toggleBtn": "Réécrire avec l’IA",
@@ -2564,7 +2566,13 @@
       "allBatchAlreadySaved": "Tous les brouillons ont déjà été enregistrés.",
       "restoredPreviousDraft": "Brouillon précédent restauré.",
       "updated": "Note mise à jour : {{path}}",
-      "busyExternalEntry": "Une capture est en cours. Veuillez ajouter de nouvelles sources une fois qu’elle sera terminée."
+      "busyExternalEntry": "Une capture est en cours. Veuillez ajouter de nouvelles sources une fois qu’elle sera terminée.",
+      "appendedDailyNote": "Ajouté à la note quotidienne du jour : {{path}}",
+      "batchAppendedDailyNote": "{{count}} sections ajoutées à la note quotidienne du jour ({{path}}).",
+      "batchSavedInFolder": "{{count}} notes capturées enregistrées dans {{folder}}.",
+      "batchSavedMultiPath": "{{path}} et {{extra}} autre(s) note(s) enregistrées.",
+      "vaultRootLabel": "la racine du coffre",
+      "savedFileMissing": "Note enregistrée introuvable (elle a peut-être été supprimée ou déplacée) : {{path}}"
     },
     "errors": {
       "invalidUrl": "Veuillez saisir une URL http(s) valide.",
@@ -2778,7 +2786,16 @@
     },
     "undoBatchBtn": "Tout annuler ({{count}})",
     "askAllInChatBtn": "Tout envoyer au chat ({{count}})",
-    "applyMocBacklinksAllBtn": "Lier les {{notes}} notes à {{count}} MOC(s)"
+    "applyMocBacklinksAllBtn": "Lier les {{notes}} notes à {{count}} MOC(s)",
+    "appendDailyNoteBtn": "Ajouter à la note quotidienne",
+    "savedLabel": "Enregistrée",
+    "appendedLabel": "Ajoutée",
+    "appendAllDailyBtn": "Tout ajouter à la note quotidienne ({{count}})",
+    "appendRemainingDailyBtn": "Ajouter les restantes ({{count}})",
+    "allAppendedLabel": "Tout ajouté",
+    "regenerateDraftBtn": "Régénérer le brouillon",
+    "confirmOverwriteDraftPrompt": "Le brouillon non enregistré sera écrasé.",
+    "confirmOverwriteDraftBtn": "Écraser et générer"
   },
   "deepResearch": {
     "title": "Recherche Approfondie",
@@ -2863,6 +2880,7 @@
     "start": {
       "subheading": "Planifiez, vérifiez vos sources dans le coffre et optionnellement sur le web, puis enregistrez des rapports cités.",
       "topicPlaceholder": "Que souhaitez-vous rechercher ? (Cmd/Ctrl+Entrée pour créer le plan)",
+      "topicRequiredHint": "Veuillez saisir un sujet ou une question à rechercher.",
       "scopeLabel": "Portée de recherche",
       "folderPlaceholder": "Choisir un dossier de recherche…",
       "createPlanBtn": "Créer un plan de recherche",
@@ -2888,7 +2906,7 @@
       "questionPlaceholder": "Saisissez une sous-question…",
       "subQuestionsLimitReached": "La profondeur {{depth}} prend en charge jusqu'à {{max}} sous-questions.",
       "startRunBtn": "Lancer la recherche",
-      "savedEvidenceBanner": "{{count}} sources collectées précédemment sont disponibles pour ce plan.",
+      "savedEvidenceBanner": "{{count}} sources collectées précédemment sont disponibles. Synthétisez directement sans relancer de recherche, ou cliquez sur « Lancer la recherche » ci-dessous pour collecter à nouveau.",
       "synthesizeSavedBtn": "Synthétiser maintenant ({{count}})",
       "fallbackQ1": "{{topic}} — concepts clés et contexte actuel",
       "fallbackQ2": "{{topic}} — preuves principales, exemples et points de vue divergents",
@@ -2973,6 +2991,7 @@
       "customTemplateInvalid": "Chemin de modèle non autorisé : {{path}}",
       "customTemplateNotFound": "Fichier modèle personnalisé introuvable : {{path}}",
       "noEvidenceCollected": "Aucune source collectée pour synthétiser un rapport.",
+      "webSearchFailed": "Échec de la connexion au fournisseur de recherche web : {{reason}}",
       "invalidSaveFolder": "Le dossier de destination est invalide ou protégé : {{path}}",
       "savedFileMissing": "Note enregistrée introuvable (elle a peut-être été supprimée ou déplacée) : {{path}}"
     },
@@ -3013,7 +3032,10 @@
       "webOnlyBlocked": "La recherche web n'est pas connectée : le mode « Web seul » ne peut pas démarrer.",
       "openWebSettingsBtn": "Ouvrir les réglages de recherche web →",
       "switchToVaultBtn": "Passer en Coffre seul",
-      "connectedBadge": "Recherche web connectée : {{provider}}"
+      "connectedBadge": "Recherche web connectée : {{provider}}",
+      "fallbackModalTitle": "La recherche web n'est pas connectée",
+      "fallbackModalMessage": "Aucun fournisseur de recherche web n'est actuellement connecté.\nSi vous continuez, la portée passera à « Coffre uniquement » et la recherche s'exécutera uniquement avec les notes de votre coffre sans recherche web.\nPour inclure des résultats web, connectez d'abord un fournisseur de recherche web dans les paramètres.",
+      "continueVaultOnlyBtn": "Continuer avec le coffre uniquement"
     },
     "preview": {
       "hideBtn": "Masquer",

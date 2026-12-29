@@ -2486,15 +2486,16 @@
       "folder": "Pasta",
       "folderPlaceholder": "Raiz do cofre (ou digite o caminho da pasta)",
       "outputMode": "Saída",
-      "modeNewNote": "Criar e abrir nova nota",
-      "modeSaveOnly": "Salvar sem abrir",
+      "modeNewNote": "Salvar como nova nota",
       "autoWikiLink": "[[wikilinks]] automáticos",
       "customTemplatePath": "Modelo personalizado do cofre (.md)",
       "switchToSummaryBtn": "Mudar para Resumo",
       "comparisonSingleSourceWarn": "A comparação multifonte funciona melhor com 2 ou mais fontes.",
       "builtinTemplatesGroup": "Modelos integrados",
       "customTemplatesFolderGroup": "Pasta de modelos personalizados",
-      "modeDailyNote": "Adicionar à nota diária de hoje"
+      "modeDailyNote": "Adicionar à nota diária de hoje",
+      "dailyNoteTarget": "Nota diária",
+      "dailyNoteBatchHint": "Cada fonte gera seu próprio rascunho e é adicionada como uma seção separada na nota diária de hoje ({{path}})."
     },
     "templates": {
       "clipping": "Recorte bruto",
@@ -2539,7 +2540,8 @@
       "truncatedSourceWarn": "A fonte excedeu o limite de tamanho do prompt e foi parcialmente truncada.",
       "truncatedMapReduceWarn": "Fonte grande limitada a {{processed}} blocos ({{omitted}} blocos omitidos). Reduza o intervalo de páginas do PDF se necessário.",
       "frontmatterSaveBlockedWarn": "O salvamento está desativado devido a YAML inválido no Frontmatter.",
-      "goToFrontmatterBtn": "Corrigir Frontmatter"
+      "goToFrontmatterBtn": "Corrigir Frontmatter",
+      "dailyNoteFrontmatterIgnoredNotice": "O frontmatter é omitido ao adicionar à nota diária de hoje — apenas o título e o corpo são inseridos."
     },
     "refine": {
       "toggleBtn": "Reescrever com IA",
@@ -2564,7 +2566,13 @@
       "allBatchAlreadySaved": "Todos os rascunhos já foram salvos.",
       "restoredPreviousDraft": "Rascunho anterior restaurado.",
       "updated": "Nota atualizada: {{path}}",
-      "busyExternalEntry": "Uma captura está em andamento. Tente adicionar novas fontes quando terminar."
+      "busyExternalEntry": "Uma captura está em andamento. Tente adicionar novas fontes quando terminar.",
+      "appendedDailyNote": "Adicionado à nota diária de hoje: {{path}}",
+      "batchAppendedDailyNote": "{{count}} seções adicionadas à nota diária de hoje ({{path}}).",
+      "batchSavedInFolder": "{{count}} notas capturadas salvas em {{folder}}.",
+      "batchSavedMultiPath": "{{path}} e mais {{extra}} nota(s) salvas.",
+      "vaultRootLabel": "raiz do cofre",
+      "savedFileMissing": "Nota salva não encontrada (pode ter sido excluída ou movida): {{path}}"
     },
     "errors": {
       "invalidUrl": "Insira uma URL http(s) válida.",
@@ -2778,7 +2786,16 @@
     },
     "undoBatchBtn": "Desfazer tudo ({{count}})",
     "askAllInChatBtn": "Perguntar tudo no chat ({{count}})",
-    "applyMocBacklinksAllBtn": "Vincular todas as {{notes}} notas a {{count}} MOC(s)"
+    "applyMocBacklinksAllBtn": "Vincular todas as {{notes}} notas a {{count}} MOC(s)",
+    "appendDailyNoteBtn": "Adicionar à nota diária",
+    "savedLabel": "Salva",
+    "appendedLabel": "Adicionada",
+    "appendAllDailyBtn": "Adicionar tudo à nota diária ({{count}})",
+    "appendRemainingDailyBtn": "Adicionar restantes ({{count}})",
+    "allAppendedLabel": "Tudo adicionado",
+    "regenerateDraftBtn": "Regenerar rascunho",
+    "confirmOverwriteDraftPrompt": "O rascunho não salvo será sobrescrito.",
+    "confirmOverwriteDraftBtn": "Sobrescrever e gerar"
   },
   "deepResearch": {
     "title": "Pesquisa Profunda",
@@ -2863,6 +2880,7 @@
     "start": {
       "subheading": "Planeje, verifique fontes no cofre e opcionalmente na web, e salve relatórios citados.",
       "topicPlaceholder": "O que você gostaria de pesquisar? (Cmd/Ctrl+Enter para criar o plano)",
+      "topicRequiredHint": "Digite um tópico ou pergunta para pesquisar.",
       "scopeLabel": "Escopo da busca",
       "folderPlaceholder": "Escolha uma pasta para pesquisar…",
       "createPlanBtn": "Criar plano de pesquisa",
@@ -2888,7 +2906,7 @@
       "questionPlaceholder": "Digite uma subpergunta…",
       "subQuestionsLimitReached": "A profundidade {{depth}} suporta até {{max}} subperguntas.",
       "startRunBtn": "Iniciar pesquisa",
-      "savedEvidenceBanner": "{{count}} fontes coletadas anteriormente estão disponíveis para este plano.",
+      "savedEvidenceBanner": "{{count}} fontes coletadas anteriormente estão disponíveis. Sintetize diretamente sem pesquisar novamente ou clique em «Iniciar pesquisa» abaixo para coletar de novo.",
       "synthesizeSavedBtn": "Sintetizar agora ({{count}})",
       "fallbackQ1": "{{topic}} — conceitos centrais e contexto atual",
       "fallbackQ2": "{{topic}} — evidências principais, exemplos e perspectivas contrastantes",
@@ -2973,6 +2991,7 @@
       "customTemplateInvalid": "Caminho de modelo não permitido: {{path}}",
       "customTemplateNotFound": "Arquivo de modelo personalizado não encontrado: {{path}}",
       "noEvidenceCollected": "Nenhuma evidência coletada para sintetizar um relatório.",
+      "webSearchFailed": "Falha ao conectar ao provedor de busca na web: {{reason}}",
       "invalidSaveFolder": "A pasta de destino é inválida ou protegida: {{path}}",
       "savedFileMissing": "Nota salva não encontrada (pode ter sido excluída ou movida): {{path}}"
     },
@@ -3013,7 +3032,10 @@
       "webOnlyBlocked": "A busca na web não está conectada; o modo «Apenas web» não pode ser executado.",
       "openWebSettingsBtn": "Abrir configurações de busca web →",
       "switchToVaultBtn": "Mudar para Apenas cofre",
-      "connectedBadge": "Busca na web conectada: {{provider}}"
+      "connectedBadge": "Busca na web conectada: {{provider}}",
+      "fallbackModalTitle": "A busca na web não está conectada",
+      "fallbackModalMessage": "Nenhum provedor de busca na web está conectado no momento.\nSe continuar agora, o escopo mudará para «Somente cofre» e a pesquisa usará apenas as notas do seu cofre sem busca na web.\nPara incluir resultados da web, conecte primeiro um provedor de busca na web nas configurações.",
+      "continueVaultOnlyBtn": "Continuar somente com cofre"
     },
     "preview": {
       "hideBtn": "Ocultar",

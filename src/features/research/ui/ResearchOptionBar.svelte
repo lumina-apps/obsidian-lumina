@@ -24,6 +24,7 @@
 		isWebOnlyBlocked,
 		isVaultOnlyBlocked,
 		hasCustomTemplateError,
+		ctaDisabledReason = "",
 		onScopeSelect,
 		onVaultFilterChange,
 		onPickFolder,
@@ -52,6 +53,7 @@
 		isWebOnlyBlocked: boolean;
 		isVaultOnlyBlocked: boolean;
 		hasCustomTemplateError: boolean;
+		ctaDisabledReason?: string;
 		onScopeSelect: (scope: ResearchScope) => void;
 		onVaultFilterChange: (filter: "all") => void;
 		onPickFolder: () => void;
@@ -179,7 +181,7 @@
 		</div>
 	</div>
 
-	<div class="lumina-start-cta-group">
+	<div class="lumina-start-cta-group" title={ctaDisabledReason || undefined}>
 		{#if isPlanning}
 			<button
 				type="button"
@@ -192,7 +194,9 @@
 		<button
 			type="button"
 			class="mod-cta lumina-start-cta"
-			disabled={isPlanning || !topicTrimmed || (!isLockedProAction && (!hasConfiguredModel || isWebOnlyBlocked || isVaultOnlyBlocked || hasCustomTemplateError))}
+			disabled={isPlanning || (!isLockedProAction && (!hasConfiguredModel || isWebOnlyBlocked || isVaultOnlyBlocked || hasCustomTemplateError))}
+			aria-disabled={!isPlanning && !topicTrimmed ? "true" : undefined}
+			title={ctaDisabledReason || undefined}
 			onclick={onPrimaryAction}
 		>
 			{isPlanning
@@ -286,6 +290,12 @@
 	}
 	.lumina-start-cta:disabled {
 		cursor: not-allowed;
+	}
+	.lumina-start-cta[aria-disabled="true"]:not(:disabled) {
+		opacity: 0.6;
+	}
+	.lumina-start-cta[aria-disabled="true"]:not(:disabled):hover {
+		opacity: 0.8;
 	}
 	@container research-composer (max-width: 800px) {
 		.lumina-research-option-bar {

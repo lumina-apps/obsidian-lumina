@@ -149,7 +149,10 @@ export function patchResearchState(partial: Partial<ResearchRuntimeState>): void
 	researchStore.update((state) => ({ ...state, ...partial }));
 }
 
-/** 진행 로그 추가 (최대 100건 유지) */
+/** 진행 로그 메모리 폭주 방지 상한 */
+export const MAX_RESEARCH_PROGRESS_LOG_ENTRIES = 1000;
+
+/** 진행 로그 추가 (폭주 방지용 최대 1,000건 유지) */
 export function appendResearchProgressLog(entry: Omit<ResearchProgressEntry, 'id' | 'timestamp'>): void {
 	const fullEntry: ResearchProgressEntry = {
 		...entry,
@@ -161,7 +164,10 @@ export function appendResearchProgressLog(entry: Omit<ResearchProgressEntry, 'id
 		return {
 			...state,
 			progressMessage: entry.message,
-			progressLog: next.length > 100 ? next.slice(next.length - 100) : next,
+			progressLog:
+				next.length > MAX_RESEARCH_PROGRESS_LOG_ENTRIES
+					? next.slice(next.length - MAX_RESEARCH_PROGRESS_LOG_ENTRIES)
+					: next,
 		};
 	});
 }

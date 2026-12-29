@@ -332,6 +332,11 @@
 		font-size: 0.9em;
 	}
 
+	.lumina-capture-url-input:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+
 	.lumina-capture-source-actions {
 		display: flex;
 		flex-wrap: wrap;

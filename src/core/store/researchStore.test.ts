@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
+	MAX_RESEARCH_PROGRESS_LOG_ENTRIES,
 	appendResearchProgressLog,
 	createInitialResearchState,
 	getResearchState,
@@ -27,8 +28,9 @@ describe('researchStore', () => {
 		expect(current.phase).toBe('planning');
 	});
 
-	it('appendResearchProgressLog는 최신 메시지를 갱신하고 최대 100건만 유지한다', () => {
-		for (let i = 1; i <= 105; i++) {
+	it('appendResearchProgressLog는 최신 메시지를 갱신하고 최대 1,000건만 유지한다', () => {
+		const overflowCount = MAX_RESEARCH_PROGRESS_LOG_ENTRIES + 5;
+		for (let i = 1; i <= overflowCount; i++) {
 			appendResearchProgressLog({
 				step: 'collecting',
 				message: `msg-${i}`,
@@ -37,10 +39,10 @@ describe('researchStore', () => {
 		}
 
 		const state = getResearchState();
-		expect(state.progressMessage).toBe('msg-105');
-		expect(state.progressLog).toHaveLength(100);
+		expect(state.progressMessage).toBe(`msg-${overflowCount}`);
+		expect(state.progressLog).toHaveLength(MAX_RESEARCH_PROGRESS_LOG_ENTRIES);
 		expect(state.progressLog[0].message).toBe('msg-6');
-		expect(state.progressLog[99].message).toBe('msg-105');
+		expect(state.progressLog[MAX_RESEARCH_PROGRESS_LOG_ENTRIES - 1].message).toBe(`msg-${overflowCount}`);
 	});
 
 	it('resetResearchStore는 옵션에 따라 최근 세션과 선호 설정을 선택 보존한다', () => {

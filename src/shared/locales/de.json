@@ -2486,15 +2486,16 @@
       "folder": "Ordner",
       "folderPlaceholder": "Vault-Stammverzeichnis (oder Ordnerpfad eingeben)",
       "outputMode": "Ausgabe",
-      "modeNewNote": "Neue Notiz erstellen & öffnen",
-      "modeSaveOnly": "Speichern ohne zu öffnen",
+      "modeNewNote": "Als neue Notiz speichern",
       "autoWikiLink": "Auto-[[wikilinks]]",
       "customTemplatePath": "Eigene Vault-Vorlage (.md)",
       "switchToSummaryBtn": "Zu Zusammenfassung wechseln",
       "comparisonSingleSourceWarn": "Der Multi-Quellen-Vergleich eignet sich am besten für mindestens 2 Quellen.",
       "builtinTemplatesGroup": "Integrierte Vorlagen",
       "customTemplatesFolderGroup": "Ordner für eigene Vorlagen",
-      "modeDailyNote": "An heutige Tagesnotiz anhängen"
+      "modeDailyNote": "An heutige Tagesnotiz anhängen",
+      "dailyNoteTarget": "Tagesnotiz",
+      "dailyNoteBatchHint": "Jede Quelle erzeugt einen eigenen Entwurf und wird beim Speichern als eigener Abschnitt an die heutige Tagesnotiz ({{path}}) angehängt."
     },
     "templates": {
       "clipping": "Roh-Clipping",
@@ -2539,7 +2540,8 @@
       "truncatedSourceWarn": "Die Quelle hat das Prompt-Längenlimit überschritten und wurde teilweise gekürzt.",
       "truncatedMapReduceWarn": "Große Quelle auf {{processed}} Chunks begrenzt ({{omitted}} Chunks ausgelassen). Grenzen Sie bei Bedarf den PDF-Seitenbereich ein.",
       "frontmatterSaveBlockedWarn": "Speichern ist aufgrund von ungültigem YAML im Frontmatter deaktiviert.",
-      "goToFrontmatterBtn": "Frontmatter korrigieren"
+      "goToFrontmatterBtn": "Frontmatter korrigieren",
+      "dailyNoteFrontmatterIgnoredNotice": "Beim Anhängen an die heutige Tagesnotiz wird Frontmatter weggelassen — es werden nur Titel und Inhalt eingefügt."
     },
     "refine": {
       "toggleBtn": "Mit KI umschreiben",
@@ -2564,7 +2566,13 @@
       "allBatchAlreadySaved": "Alle Entwürfe wurden bereits gespeichert.",
       "restoredPreviousDraft": "Vorheriger Entwurf wiederhergestellt.",
       "updated": "Notiz aktualisiert: {{path}}",
-      "busyExternalEntry": "Eine Erfassung läuft bereits. Bitte fügen Sie neue Quellen hinzu, sobald sie abgeschlossen ist."
+      "busyExternalEntry": "Eine Erfassung läuft bereits. Bitte fügen Sie neue Quellen hinzu, sobald sie abgeschlossen ist.",
+      "appendedDailyNote": "An heutige Tagesnotiz angehängt: {{path}}",
+      "batchAppendedDailyNote": "{{count}} Abschnitte an die heutige Tagesnotiz ({{path}}) angehängt.",
+      "batchSavedInFolder": "{{count}} erfasste Notizen in {{folder}} gespeichert.",
+      "batchSavedMultiPath": "{{path}} und {{extra}} weitere Notiz(en) gespeichert.",
+      "vaultRootLabel": "Vault-Stammverzeichnis",
+      "savedFileMissing": "Gespeicherte Notiz nicht gefunden (möglicherweise gelöscht oder verschoben): {{path}}"
     },
     "errors": {
       "invalidUrl": "Bitte gib eine gültige http(s)-URL ein.",
@@ -2778,7 +2786,16 @@
     },
     "undoBatchBtn": "Alle rückgängig ({{count}})",
     "askAllInChatBtn": "Alle im Chat fragen ({{count}})",
-    "applyMocBacklinksAllBtn": "Alle {{notes}} Notizen mit {{count}} MOC(s) verknüpfen"
+    "applyMocBacklinksAllBtn": "Alle {{notes}} Notizen mit {{count}} MOC(s) verknüpfen",
+    "appendDailyNoteBtn": "An Tagesnotiz anhängen",
+    "savedLabel": "Gespeichert",
+    "appendedLabel": "Angehängt",
+    "appendAllDailyBtn": "Alle an Tagesnotiz anhängen ({{count}})",
+    "appendRemainingDailyBtn": "Verbleibende anhängen ({{count}})",
+    "allAppendedLabel": "Alle angehängt",
+    "regenerateDraftBtn": "Entwurf neu erstellen",
+    "confirmOverwriteDraftPrompt": "Der ungespeicherte Entwurf wird überschrieben.",
+    "confirmOverwriteDraftBtn": "Überschreiben & erstellen"
   },
   "deepResearch": {
     "title": "Deep Research",
@@ -2863,6 +2880,7 @@
     "start": {
       "subheading": "Planen, Quellen im Vault und optional im Web prüfen und Berichte mit Zitaten speichern.",
       "topicPlaceholder": "Was möchtest du recherchieren? (Cmd/Ctrl+Enter für den Plan)",
+      "topicRequiredHint": "Bitte gib ein Thema oder eine Frage für die Recherche ein.",
       "scopeLabel": "Suchbereich",
       "folderPlaceholder": "Ordner für die Suche auswählen…",
       "createPlanBtn": "Rechercheplan erstellen",
@@ -2888,7 +2906,7 @@
       "questionPlaceholder": "Unterfrage eingeben…",
       "subQuestionsLimitReached": "Die Tiefe {{depth}} unterstützt bis zu {{max}} Unterfragen.",
       "startRunBtn": "Recherche starten",
-      "savedEvidenceBanner": "{{count}} zuvor gesammelte Quellen sind für diesen Plan verfügbar.",
+      "savedEvidenceBanner": "{{count}} zuvor gesammelte Quellen sind verfügbar. Direkt ohne erneute Suche zusammenfassen oder unten auf „Recherche starten“ klicken, um erneut zu sammeln.",
       "synthesizeSavedBtn": "Jetzt erstellen ({{count}})",
       "fallbackQ1": "{{topic}} — Kernkonzepte und aktueller Kontext",
       "fallbackQ2": "{{topic}} — zentrale Belege, Beispiele und gegensätzliche Perspektiven",
@@ -2973,6 +2991,7 @@
       "customTemplateInvalid": "Vorlagenpfad nicht zulässig: {{path}}",
       "customTemplateNotFound": "Eigene Vorlagendatei nicht gefunden: {{path}}",
       "noEvidenceCollected": "Es wurden keine Belege für die Erstellung eines Berichts gesammelt.",
+      "webSearchFailed": "Verbindung zum Websuche-Anbieter fehlgeschlagen: {{reason}}",
       "invalidSaveFolder": "Speicherordnerpfad ist ungültig oder geschützt: {{path}}",
       "savedFileMissing": "Gespeicherte Notiz nicht gefunden (möglicherweise gelöscht oder verschoben): {{path}}"
     },
@@ -3013,7 +3032,10 @@
       "webOnlyBlocked": "Websuche ist nicht verbunden – der Modus „Nur Web“ kann nicht ausgeführt werden.",
       "openWebSettingsBtn": "Websuche-Einstellungen öffnen →",
       "switchToVaultBtn": "Zu Nur Vault wechseln",
-      "connectedBadge": "Websuche verbunden: {{provider}}"
+      "connectedBadge": "Websuche verbunden: {{provider}}",
+      "fallbackModalTitle": "Websuche ist nicht verbunden",
+      "fallbackModalMessage": "Derzeit ist kein Websuche-Anbieter verbunden.\nWenn Sie fortfahren, wird der Bereich auf „Nur Vault“ umgestellt und die Recherche läuft ohne Websuche nur mit Ihren Vault-Notizen.\nUm Websuchergebnisse einzubeziehen, verbinden Sie zuerst einen Websuche-Anbieter in den Einstellungen.",
+      "continueVaultOnlyBtn": "Nur mit Vault fortfahren"
     },
     "preview": {
       "hideBtn": "Ausblenden",

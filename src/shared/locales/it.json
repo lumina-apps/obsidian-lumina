@@ -2486,15 +2486,16 @@
       "folder": "Cartella",
       "folderPlaceholder": "Radice del vault (o digita il percorso cartella)",
       "outputMode": "Output",
-      "modeNewNote": "Crea e apri nuova nota",
-      "modeSaveOnly": "Salva senza aprire",
+      "modeNewNote": "Salva come nuova nota",
       "autoWikiLink": "[[wikilinks]] automatici",
       "customTemplatePath": "Modello personalizzato del vault (.md)",
       "switchToSummaryBtn": "Passa a Riepilogo",
       "comparisonSingleSourceWarn": "Il confronto multi-fonte funziona al meglio con 2 o più fonti.",
       "builtinTemplatesGroup": "Modelli integrati",
       "customTemplatesFolderGroup": "Cartella modelli personalizzati",
-      "modeDailyNote": "Aggiungi alla nota giornaliera di oggi"
+      "modeDailyNote": "Aggiungi alla nota giornaliera di oggi",
+      "dailyNoteTarget": "Nota giornaliera",
+      "dailyNoteBatchHint": "Ogni fonte genera una bozza separata e viene aggiunta come sezione distinta nella nota giornaliera di oggi ({{path}})."
     },
     "templates": {
       "clipping": "Ritaglio grezzo",
@@ -2539,7 +2540,8 @@
       "truncatedSourceWarn": "La fonte ha superato il limite di lunghezza del prompt ed è stata parzialmente troncata.",
       "truncatedMapReduceWarn": "Fonte estesa limitata a {{processed}} blocchi ({{omitted}} blocchi omessi). Restringi l'intervallo di pagine del PDF se necessario.",
       "frontmatterSaveBlockedWarn": "Il salvataggio è disattivato a causa di YAML non valido nel Frontmatter.",
-      "goToFrontmatterBtn": "Correggi Frontmatter"
+      "goToFrontmatterBtn": "Correggi Frontmatter",
+      "dailyNoteFrontmatterIgnoredNotice": "Quando si aggiunge alla nota giornaliera di oggi il frontmatter viene omesso: vengono inseriti solo titolo e corpo."
     },
     "refine": {
       "toggleBtn": "Riscrivi con IA",
@@ -2564,7 +2566,13 @@
       "allBatchAlreadySaved": "Tutte le bozze sono già state salvate.",
       "restoredPreviousDraft": "Bozza precedente ripristinata.",
       "updated": "Nota aggiornata: {{path}}",
-      "busyExternalEntry": "Un’acquisizione è attualmente in corso. Aggiungi nuove fonti al termine."
+      "busyExternalEntry": "Un’acquisizione è attualmente in corso. Aggiungi nuove fonti al termine.",
+      "appendedDailyNote": "Aggiunto alla nota giornaliera di oggi: {{path}}",
+      "batchAppendedDailyNote": "Aggiunte {{count}} sezioni alla nota giornaliera di oggi ({{path}}).",
+      "batchSavedInFolder": "Salvate {{count}} note acquisite in {{folder}}.",
+      "batchSavedMultiPath": "Salvate {{path}} e altre {{extra}} note.",
+      "vaultRootLabel": "radice del vault",
+      "savedFileMissing": "Nota salvata non trovata (potrebbe essere stata eliminata o spostata): {{path}}"
     },
     "errors": {
       "invalidUrl": "Inserisci un URL http(s) valido.",
@@ -2778,7 +2786,16 @@
     },
     "undoBatchBtn": "Annulla tutto ({{count}})",
     "askAllInChatBtn": "Chiedi tutto in chat ({{count}})",
-    "applyMocBacklinksAllBtn": "Collega tutte le {{notes}} note a {{count}} MOC"
+    "applyMocBacklinksAllBtn": "Collega tutte le {{notes}} note a {{count}} MOC",
+    "appendDailyNoteBtn": "Aggiungi alla nota giornaliera",
+    "savedLabel": "Salvata",
+    "appendedLabel": "Aggiunta",
+    "appendAllDailyBtn": "Aggiungi tutto alla nota giornaliera ({{count}})",
+    "appendRemainingDailyBtn": "Aggiungi rimanenti ({{count}})",
+    "allAppendedLabel": "Tutto aggiunto",
+    "regenerateDraftBtn": "Rigenera bozza",
+    "confirmOverwriteDraftPrompt": "La bozza non salvata verrà sovrascritta.",
+    "confirmOverwriteDraftBtn": "Sovrascrivi e genera"
   },
   "deepResearch": {
     "title": "Ricerca Approfondita",
@@ -2863,6 +2880,7 @@
     "start": {
       "subheading": "Pianifica, verifica le fonti nel vault e opzionalmente sul web, e salva report con citazioni.",
       "topicPlaceholder": "Cosa vorresti approfondire? (Cmd/Ctrl+Invio per creare il piano)",
+      "topicRequiredHint": "Inserisci un argomento o una domanda da ricercare.",
       "scopeLabel": "Ambito di ricerca",
       "folderPlaceholder": "Scegli una cartella in cui cercare…",
       "createPlanBtn": "Crea piano di ricerca",
@@ -2888,7 +2906,7 @@
       "questionPlaceholder": "Inserisci una sottodomanda…",
       "subQuestionsLimitReached": "La profondità {{depth}} supporta fino a {{max}} sottodomande.",
       "startRunBtn": "Avvia ricerca",
-      "savedEvidenceBanner": "{{count}} fonti raccolte in precedenza sono disponibili per questo piano.",
+      "savedEvidenceBanner": "{{count}} fonti raccolte in precedenza sono disponibili. Puoi sintetizzare direttamente senza ripetere la ricerca, oppure cliccare «Avvia ricerca» in basso per raccogliere di nuovo.",
       "synthesizeSavedBtn": "Sintetizza ora ({{count}})",
       "fallbackQ1": "{{topic}} — concetti chiave e contesto attuale",
       "fallbackQ2": "{{topic}} — evidenze principali, esempi e prospettive contrastanti",
@@ -2973,6 +2991,7 @@
       "customTemplateInvalid": "Percorso del modello non consentito: {{path}}",
       "customTemplateNotFound": "File modello personalizzato non trovato: {{path}}",
       "noEvidenceCollected": "Nessuna prova raccolta per sintetizzare un report.",
+      "webSearchFailed": "Impossibile connettersi al provider di ricerca web: {{reason}}",
       "invalidSaveFolder": "La cartella di salvataggio non è valida o è protetta: {{path}}",
       "savedFileMissing": "Nota salvata non trovata (potrebbe essere stata eliminata o spostata): {{path}}"
     },
@@ -3013,7 +3032,10 @@
       "webOnlyBlocked": "La ricerca web non è collegata: la modalità «Solo web» non può essere avviata.",
       "openWebSettingsBtn": "Apri impostazioni ricerca web →",
       "switchToVaultBtn": "Passa a Solo vault",
-      "connectedBadge": "Ricerca web collegata: {{provider}}"
+      "connectedBadge": "Ricerca web collegata: {{provider}}",
+      "fallbackModalTitle": "La ricerca web non è collegata",
+      "fallbackModalMessage": "Al momento nessun provider di ricerca web è collegato.\nSe continui ora, l'ambito passerà a «Solo vault» e la ricerca verrà eseguita usando solo le note del vault senza ricerca web.\nPer includere risultati web, collega prima un provider di ricerca web nelle impostazioni.",
+      "continueVaultOnlyBtn": "Continua solo con il vault"
     },
     "preview": {
       "hideBtn": "Nascondi",

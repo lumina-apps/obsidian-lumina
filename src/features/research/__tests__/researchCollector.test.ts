@@ -468,4 +468,48 @@ describe('researchCollector', () => {
 		expect(fetchAndExtractWebPage).toHaveBeenCalledTimes(1);
 		expect(store.getCountByType('web')).toBe(1);
 	});
+
+	it('웹 프로바이더 생성 또는 search() 실패 시 첫 번째 오류 메시지를 webError로 반환한다', async () => {
+		const wsSettings: WebSearchSettings = {
+			enabled: true,
+			activeProviderId: 'tavily',
+			providers: [{ type: 'tavily', apiKey: 'tvly-bad' }],
+			maxResults: 5,
+			maxContentLength: 2000,
+		};
+
+		const factoryErrRes = await collectEvidenceForQuestions({
+			app: { vault: { getAbstractFileByPath: () => null, getFiles: () => [] } } as unknown as App,
+			indexer: null,
+			webSearchSettings: wsSettings,
+			scope: 'web',
+			questions: [{ id: 'q1', question: 'Q', vaultQuery: '', webQuery: 'w1', enabled: true }],
+			evidenceStore: new EvidenceStore(),
+			maxVaultSources: 0,
+			maxWebSources: 5,
+			enableWebFullExtract: false,
+			webProviderFactory: () => {
+				throw new Error('Invalid Tavily configuration');
+			},
+		});
+		expect(factoryErrRes.webSkippedReason).toBe('web-provider-error');
+		expect(factoryErrRes.webError).toBe('Invalid Tavily configuration');
+
+		const searchErrRes = await collectEvidenceForQuestions({
+			app: { vault: { getAbstractFileByPath: () => null, getFiles: () => [] } } as unknown as App,
+			indexer: null,
+			webSearchSettings: wsSettings,
+			scope: 'vault-web',
+			questions: [{ id: 'q1', question: 'Q', vaultQuery: 'v1', webQuery: 'w1', enabled: true }],
+			evidenceStore: new EvidenceStore(),
+			maxVaultSources: 5,
+			maxWebSources: 5,
+			enableWebFullExtract: false,
+			webProviderFactory: () => ({
+				search: vi.fn().mockRejectedValue(new Error('HTTP 401 Unauthorized')),
+			}),
+		});
+		expect(searchErrRes.webAdded).toBe(0);
+		expect(searchErrRes.webError).toBe('HTTP 401 Unauthorized');
+	});
 });

@@ -495,6 +495,12 @@
 		gap: 5px;
 		padding: 4px 10px;
 		font-size: 0.84em;
+		cursor: pointer;
+	}
+
+	.lumina-capture-panel :global(.lumina-capture-btn-sm:disabled) {
+		opacity: 0.55;
+		cursor: not-allowed;
 	}
 
 	.lumina-capture-panel :global(.lumina-capture-btn-icon) {
@@ -505,6 +511,12 @@
 	.lumina-capture-panel :global(.lumina-capture-tab-btn) {
 		padding: 4px 10px;
 		font-size: 0.82em;
+		cursor: pointer;
+	}
+
+	.lumina-capture-panel :global(.lumina-capture-tab-btn:disabled) {
+		opacity: 0.55;
+		cursor: not-allowed;
 	}
 
 	.lumina-capture-panel :global(.lumina-capture-tab-btn.is-active) {
@@ -525,6 +537,11 @@
 		color: var(--text-muted);
 		display: inline-flex;
 		box-shadow: none;
+	}
+
+	.lumina-capture-panel :global(.lumina-capture-remove-btn:disabled) {
+		opacity: 0.4;
+		cursor: not-allowed;
 	}
 
 	.lumina-capture-panel :global(.lumina-capture-progress-row) {

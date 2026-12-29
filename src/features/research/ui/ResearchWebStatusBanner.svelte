@@ -21,7 +21,12 @@
 
 {#if scope !== "vault"}
 	{#if !isWebConfigured}
-		<div class="lumina-web-status-bar" class:is-blocked={isWebOnlyBlocked}>
+		<div
+			class="lumina-web-status-bar"
+			class:is-blocked={isWebOnlyBlocked}
+			class:is-warning={!isWebOnlyBlocked}
+			role={isWebOnlyBlocked ? "alert" : "status"}
+		>
 			<span class="lumina-web-status-text">
 				{isWebOnlyBlocked
 					? $tStore("deepResearch.webStatus.webOnlyBlocked")
@@ -62,8 +67,18 @@
 		border: 1px solid var(--background-modifier-border);
 	}
 	.lumina-web-status-bar.is-blocked {
+		border-color: color-mix(in srgb, var(--text-error) 45%, transparent);
+		background: color-mix(in srgb, var(--text-error) 10%, transparent);
+	}
+	.lumina-web-status-bar.is-blocked .lumina-web-status-text {
+		color: var(--text-error);
+	}
+	.lumina-web-status-bar.is-warning {
 		border-color: color-mix(in srgb, var(--text-warning) 50%, transparent);
 		background: color-mix(in srgb, var(--text-warning) 10%, transparent);
+	}
+	.lumina-web-status-bar.is-warning .lumina-web-status-text {
+		color: var(--text-warning);
 	}
 	.lumina-web-status-text {
 		color: var(--text-normal);

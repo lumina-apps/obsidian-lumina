@@ -2486,15 +2486,16 @@
       "folder": "資料夾",
       "folderPlaceholder": "保管庫根目錄（或輸入資料夾路徑）",
       "outputMode": "輸出方式",
-      "modeNewNote": "建立並開啟新筆記",
-      "modeSaveOnly": "僅儲存不開啟",
+      "modeNewNote": "儲存為新筆記",
       "autoWikiLink": "自動 [[wikilinks]]",
       "customTemplatePath": "自訂保管庫範本 (.md)",
       "switchToSummaryBtn": "切換為摘要範本",
       "comparisonSingleSourceWarn": "多來源比較分析範本在 2 個以上來源時效果最佳。",
       "builtinTemplatesGroup": "內建範本",
       "customTemplatesFolderGroup": "自訂範本資料夾",
-      "modeDailyNote": "附加至今日日記"
+      "modeDailyNote": "附加至今日日記",
+      "dailyNoteTarget": "每日筆記位置",
+      "dailyNoteBatchHint": "每個來源會產生獨立草稿，儲存時將以獨立章節附加至今日每日筆記（{{path}}）。"
     },
     "templates": {
       "clipping": "原始剪輯",
@@ -2539,7 +2540,8 @@
       "truncatedSourceWarn": "來源內容超過提示詞長度上限，已截斷部分內容。",
       "truncatedMapReduceWarn": "因來源過大，僅處理了 {{processed}} 個分塊（略過 {{omitted}} 個分塊）。如有需要請縮小 PDF 頁碼範圍。",
       "frontmatterSaveBlockedWarn": "由於 Frontmatter 中的 YAML 語法無效，儲存已停用。",
-      "goToFrontmatterBtn": "前往修正 Frontmatter"
+      "goToFrontmatterBtn": "前往修正 Frontmatter",
+      "dailyNoteFrontmatterIgnoredNotice": "附加至今日每日筆記模式不會儲存 Frontmatter，僅會插入標題與內文。"
     },
     "refine": {
       "toggleBtn": "使用 AI 重寫內文",
@@ -2564,7 +2566,13 @@
       "allBatchAlreadySaved": "所有草稿皆已儲存。",
       "restoredPreviousDraft": "已還原至上一版草稿。",
       "updated": "已更新筆記：{{path}}",
-      "busyExternalEntry": "目前正在執行擷取工作。請等完成後再新增來源。"
+      "busyExternalEntry": "目前正在執行擷取工作。請等完成後再新增來源。",
+      "appendedDailyNote": "已附加至今日每日筆記：{{path}}",
+      "batchAppendedDailyNote": "已將 {{count}} 個章節附加至今日每日筆記（{{path}}）。",
+      "batchSavedInFolder": "已將 {{count}} 篇擷取筆記儲存至 {{folder}}。",
+      "batchSavedMultiPath": "已儲存 {{path}} 及其他 {{extra}} 篇筆記。",
+      "vaultRootLabel": "保管庫根目錄",
+      "savedFileMissing": "找不到已儲存的筆記（可能已被刪除或移動）：{{path}}"
     },
     "errors": {
       "invalidUrl": "請輸入有效的 http(s) URL。",
@@ -2778,7 +2786,16 @@
     },
     "undoBatchBtn": "全部復原 ({{count}})",
     "askAllInChatBtn": "全部加入對話 ({{count}})",
-    "applyMocBacklinksAllBtn": "將全部 {{notes}} 篇筆記連結至 {{count}} 個 MOC"
+    "applyMocBacklinksAllBtn": "將全部 {{notes}} 篇筆記連結至 {{count}} 個 MOC",
+    "appendDailyNoteBtn": "附加至每日筆記",
+    "savedLabel": "已儲存",
+    "appendedLabel": "已附加",
+    "appendAllDailyBtn": "全部附加至每日筆記 ({{count}})",
+    "appendRemainingDailyBtn": "附加剩餘項目 ({{count}})",
+    "allAppendedLabel": "已全部附加",
+    "regenerateDraftBtn": "重新產生草稿",
+    "confirmOverwriteDraftPrompt": "未儲存的草稿將會被覆寫。",
+    "confirmOverwriteDraftBtn": "覆寫並產生"
   },
   "deepResearch": {
     "title": "深度研究",
@@ -2863,6 +2880,7 @@
     "start": {
       "subheading": "先規劃確認 → 檢索儲存庫與選用網頁 → 驗證引用 → 儲存為結構化報告。",
       "topicPlaceholder": "你想研究什麼主題？（Cmd/Ctrl+Enter 建立計畫）",
+      "topicRequiredHint": "請輸入要研究的主題或問題。",
       "scopeLabel": "檢索範圍",
       "folderPlaceholder": "選擇要檢索的資料夾…",
       "createPlanBtn": "建立研究計畫",
@@ -2888,7 +2906,7 @@
       "questionPlaceholder": "請輸入子問題…",
       "subQuestionsLimitReached": "{{depth}} 深度最多支援 {{max}} 個子問題。",
       "startRunBtn": "開始研究",
-      "savedEvidenceBanner": "此計畫仍有 {{count}} 筆先前收集的依據可用。",
+      "savedEvidenceBanner": "此計畫仍有 {{count}} 筆先前收集的依據可用。可直接依據現有資料撰寫（不重新檢索），或點擊下方「開始研究」重新收集。",
       "synthesizeSavedBtn": "立即基於既有資料產生 ({{count}})",
       "fallbackQ1": "{{topic}} — 核心概念與當前背景",
       "fallbackQ2": "{{topic}} — 主要依據、案例與對立觀點",
@@ -2973,6 +2991,7 @@
       "customTemplateInvalid": "不允許使用此範本路徑：{{path}}",
       "customTemplateNotFound": "找不到自訂範本檔案：{{path}}",
       "noEvidenceCollected": "未收集到可用於產生報告的依據。",
+      "webSearchFailed": "無法連線至網頁搜尋提供者：{{reason}}",
       "invalidSaveFolder": "儲存資料夾路徑無效或受保護：{{path}}",
       "savedFileMissing": "找不到已儲存的筆記（可能已被刪除或移動）：{{path}}"
     },
@@ -3013,7 +3032,10 @@
       "webOnlyBlocked": "尚未連結網頁搜尋，無法執行「僅限網頁」模式。",
       "openWebSettingsBtn": "開啟網頁搜尋設定 →",
       "switchToVaultBtn": "切換為僅限儲存庫",
-      "connectedBadge": "已連結網頁搜尋：{{provider}}"
+      "connectedBadge": "已連結網頁搜尋：{{provider}}",
+      "fallbackModalTitle": "尚未連結網頁搜尋",
+      "fallbackModalMessage": "目前尚未連結網頁搜尋提供者。\n若繼續執行，範圍將切換為「僅儲存庫」，僅使用儲存庫筆記進行研究而不執行網頁搜尋。\n若要結合網頁搜尋結果，請先在設定中連結網頁搜尋提供者。",
+      "continueVaultOnlyBtn": "僅用儲存庫繼續"
     },
     "preview": {
       "hideBtn": "隱藏",

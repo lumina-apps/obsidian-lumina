@@ -216,16 +216,33 @@ describe('Source Capture UX 및 기능 개선 검증', () => {
 			draft: d0,
 		});
 
-		// 1) 1번 초안만 개별 저장
+		// 1) 1번 초안만 개별 저장 -> 미저장인 2번 탭으로 자동 이동하되 직전 저장 배너(lastSaved)는 유지
 		await ctrl.saveCurrentDraft();
 		expect(getCaptureState().batchDrafts[0]?.savedRecord?.filePath).toBe('Captured/First Note.md');
 		expect(getCaptureState().batchDrafts[1]?.savedRecord).toBeUndefined();
+		expect(getCaptureState().activeBatchIndex).toBe(1);
+		expect(getCaptureState().draft?.title).toBe('Second Note');
+		expect(getCaptureState().lastSaved?.filePath).toBe('Captured/First Note.md');
 
-		// 2) 2번 탭으로 전환 시 lastSaved는 null, 1번 탭 복귀 시 저장 상태 복원
+		// 2) 2번 탭 직접 클릭 시 lastSaved는 null, 1번 탭 복귀 시 저장 상태 복원
 		ctrl.setActiveBatchIndex(1);
 		expect(getCaptureState().lastSaved).toBeNull();
 		ctrl.setActiveBatchIndex(0);
 		expect(getCaptureState().lastSaved?.filePath).toBe('Captured/First Note.md');
+
+		// 2-1) 이미 저장된 1번 탭 수정 후 재저장(업데이트) 시에는 2번으로 튀지 않고 1번 탭에 머무름
+		const updateSpy = vi
+			.spyOn(captureNoteWriter, 'updateSavedCaptureNote')
+			.mockResolvedValue({
+				filePath: 'Captured/First Note.md',
+				outputMode: 'save-only',
+				createdNewFile: true,
+			});
+		ctrl.updateDraftBody('Updated First Body');
+		await ctrl.saveCurrentDraft();
+		expect(updateSpy).toHaveBeenCalledTimes(1);
+		expect(getCaptureState().activeBatchIndex).toBe(0);
+		expect(getCaptureState().draft?.title).toBe('First Note');
 
 		// 3) 모두 저장(남은 항목 저장) 호출 시 미저장인 2번만 저장
 		saveSpy.mockClear();
@@ -245,6 +262,49 @@ describe('Source Capture UX 및 기능 개선 검증', () => {
 		expect(undoSpy).toHaveBeenCalledTimes(1);
 		expect(getCaptureState().lastSaved).toBeNull();
 		expect(getCaptureState().batchDrafts.every((d) => !d.savedRecord)).toBe(true);
+	});
+
+	it('배치 개별 저장은 다음 미저장 탭으로 순환 이동하고, 마지막 항목 저장 시 현재 탭에 머무른다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['source-capture']),
+		});
+		vi.spyOn(captureNoteWriter, 'saveCaptureNote').mockImplementation(async (params) => ({
+			filePath: `Captured/${params.title}.md`,
+			outputMode: params.outputMode,
+			createdNewFile: true,
+		}));
+
+		const ctrl = new CaptureController(makePlugin());
+		const d0 = makeDraft('Note 1', 's0');
+		const d1 = makeDraft('Note 2', 's1');
+		const d2 = makeDraft('Note 3', 's2');
+		patchCaptureState({
+			phase: 'review',
+			batchMode: 'batch',
+			batchDrafts: [d0, d1, d2],
+			activeBatchIndex: 2,
+			draft: d2,
+		});
+
+		// 3번 저장 -> 뒤쪽 미저장 없으므로 앞쪽 1번(index 0)으로 순환 이동
+		await ctrl.saveCurrentDraft();
+		expect(getCaptureState().activeBatchIndex).toBe(0);
+		expect(getCaptureState().draft?.title).toBe('Note 1');
+		expect(getCaptureState().lastSaved?.filePath).toBe('Captured/Note 3.md');
+
+		// 1번 저장 -> 2번(index 1)으로 이동
+		await ctrl.saveCurrentDraft();
+		expect(getCaptureState().activeBatchIndex).toBe(1);
+		expect(getCaptureState().draft?.title).toBe('Note 2');
+		expect(getCaptureState().lastSaved?.filePath).toBe('Captured/Note 1.md');
+
+		// 마지막 남은 2번 저장 -> 더 이상 미저장 없으므로 2번(index 1)에 그대로 머무름
+		await ctrl.saveCurrentDraft();
+		expect(getCaptureState().activeBatchIndex).toBe(1);
+		expect(getCaptureState().draft?.title).toBe('Note 2');
+		expect(getCaptureState().lastSaved?.filePath).toBe('Captured/Note 2.md');
 	});
 
 	it('applyMocBacklinksWithApproval은 실제 승인이 필요한 대상이 있을 때만 onApprovalStart를 호출한다', async () => {

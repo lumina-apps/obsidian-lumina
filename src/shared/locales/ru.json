@@ -2486,15 +2486,16 @@
       "folder": "Папка",
       "folderPlaceholder": "Корень хранилища (или введите путь к папке)",
       "outputMode": "Вывод",
-      "modeNewNote": "Создать и открыть новую заметку",
-      "modeSaveOnly": "Сохранить без открытия",
+      "modeNewNote": "Сохранить как новую заметку",
       "autoWikiLink": "Авто [[wikilinks]]",
       "customTemplatePath": "Пользовательский шаблон хранилища (.md)",
       "switchToSummaryBtn": "Переключить на сводку",
       "comparisonSingleSourceWarn": "Сравнительный анализ лучше работает с 2 и более источниками.",
       "builtinTemplatesGroup": "Встроенные шаблоны",
       "customTemplatesFolderGroup": "Папка пользовательских шаблонов",
-      "modeDailyNote": "Добавить в сегодняшнюю заметку"
+      "modeDailyNote": "Добавить в сегодняшнюю заметку",
+      "dailyNoteTarget": "Ежедневная заметка",
+      "dailyNoteBatchHint": "Для каждого источника создаётся отдельный черновик, который при сохранении добавляется отдельным разделом в сегодняшнюю ежедневную заметку ({{path}})."
     },
     "templates": {
       "clipping": "Сырая вырезка",
@@ -2539,7 +2540,8 @@
       "truncatedSourceWarn": "Исходный текст превысил лимит длины промпта и был частично обрезан.",
       "truncatedMapReduceWarn": "Большой источник ограничен {{processed}} фрагментами (пропущено: {{omitted}}). При необходимости сузьте диапазон страниц PDF.",
       "frontmatterSaveBlockedWarn": "Сохранение отключено из-за недействительного YAML во Frontmatter.",
-      "goToFrontmatterBtn": "Исправить Frontmatter"
+      "goToFrontmatterBtn": "Исправить Frontmatter",
+      "dailyNoteFrontmatterIgnoredNotice": "При добавлении в сегодняшнюю ежедневную заметку frontmatter не сохраняется — вставляются только заголовок и текст."
     },
     "refine": {
       "toggleBtn": "Переписать с помощью ИИ",
@@ -2564,7 +2566,13 @@
       "allBatchAlreadySaved": "Все черновики уже сохранены.",
       "restoredPreviousDraft": "Предыдущий черновик восстановлен.",
       "updated": "Заметка обновлена: {{path}}",
-      "busyExternalEntry": "Сейчас выполняется захват. Пожалуйста, добавьте новые источники после завершения."
+      "busyExternalEntry": "Сейчас выполняется захват. Пожалуйста, добавьте новые источники после завершения.",
+      "appendedDailyNote": "Добавлено в сегодняшнюю ежедневную заметку: {{path}}",
+      "batchAppendedDailyNote": "В сегодняшнюю ежедневную заметку ({{path}}) добавлено разделов: {{count}}.",
+      "batchSavedInFolder": "Сохранено заметок ({{count}}) в {{folder}}.",
+      "batchSavedMultiPath": "Сохранены {{path}} и ещё {{extra}} заметк(и/ок).",
+      "vaultRootLabel": "корень хранилища",
+      "savedFileMissing": "Сохранённая заметка не найдена (возможно, удалена или перемещена): {{path}}"
     },
     "errors": {
       "invalidUrl": "Введите корректный http(s) URL.",
@@ -2778,7 +2786,16 @@
     },
     "undoBatchBtn": "Отменить все ({{count}})",
     "askAllInChatBtn": "Добавить все в чат ({{count}})",
-    "applyMocBacklinksAllBtn": "Связать все {{notes}} заметок с {{count}} MOC"
+    "applyMocBacklinksAllBtn": "Связать все {{notes}} заметок с {{count}} MOC",
+    "appendDailyNoteBtn": "Добавить в ежедневную заметку",
+    "savedLabel": "Сохранено",
+    "appendedLabel": "Добавлено",
+    "appendAllDailyBtn": "Добавить все в ежедневную заметку ({{count}})",
+    "appendRemainingDailyBtn": "Добавить оставшиеся ({{count}})",
+    "allAppendedLabel": "Все добавлены",
+    "regenerateDraftBtn": "Пересоздать черновик",
+    "confirmOverwriteDraftPrompt": "Несохранённый черновик будет перезаписан.",
+    "confirmOverwriteDraftBtn": "Перезаписать и создать"
   },
   "deepResearch": {
     "title": "Глубокое исследование",
@@ -2863,6 +2880,7 @@
     "start": {
       "subheading": "Спланируйте поиск, проверьте источники в хранилище и (по желанию) в сети и сохраните отчёт со ссылками.",
       "topicPlaceholder": "Что вы хотите исследовать? (Cmd/Ctrl+Enter для плана)",
+      "topicRequiredHint": "Введите тему или вопрос для исследования.",
       "scopeLabel": "Область поиска",
       "folderPlaceholder": "Выберите папку для поиска…",
       "createPlanBtn": "Создать план исследования",
@@ -2888,7 +2906,7 @@
       "questionPlaceholder": "Введите подвопрос…",
       "subQuestionsLimitReached": "Глубина «{{depth}}» поддерживает до {{max}} подвопросов.",
       "startRunBtn": "Начать исследование",
-      "savedEvidenceBanner": "Для этого плана доступно {{count}} ранее собранных источников.",
+      "savedEvidenceBanner": "Доступно {{count}} ранее собранных источников. Можно сразу составить отчёт без повторного поиска или нажать «Начать исследование» ниже для нового сбора.",
       "synthesizeSavedBtn": "Сформировать сейчас ({{count}})",
       "fallbackQ1": "{{topic}} — ключевые понятия и текущий контекст",
       "fallbackQ2": "{{topic}} — основные факты, примеры и альтернативные точки зрения",
@@ -2973,6 +2991,7 @@
       "customTemplateInvalid": "Недопустимый путь к шаблону: {{path}}",
       "customTemplateNotFound": "Файл пользовательского шаблона не найден: {{path}}",
       "noEvidenceCollected": "Не удалось собрать данные для составления отчёта.",
+      "webSearchFailed": "Не удалось подключиться к провайдеру веб-поиска: {{reason}}",
       "invalidSaveFolder": "Недопустимый или защищённый путь к папке сохранения: {{path}}",
       "savedFileMissing": "Сохранённая заметка не найдена (возможно, удалена или перемещена): {{path}}"
     },
@@ -3013,7 +3032,10 @@
       "webOnlyBlocked": "Веб-поиск не подключён — режим «Только Web» недоступен.",
       "openWebSettingsBtn": "Открыть настройки веб-поиска →",
       "switchToVaultBtn": "Переключить на Только хранилище",
-      "connectedBadge": "Веб-поиск подключён: {{provider}}"
+      "connectedBadge": "Веб-поиск подключён: {{provider}}",
+      "fallbackModalTitle": "Веб-поиск не подключён",
+      "fallbackModalMessage": "Провайдер веб-поиска сейчас не подключён.\nЕсли продолжить, область переключится на «Только хранилище», и исследование выполнится только по заметкам вашего хранилища без веб-поиска.\nЧтобы использовать результаты из интернета, сначала подключите провайдер веб-поиска в настройках.",
+      "continueVaultOnlyBtn": "Продолжить только с хранилищем"
     },
     "preview": {
       "hideBtn": "Скрыть",

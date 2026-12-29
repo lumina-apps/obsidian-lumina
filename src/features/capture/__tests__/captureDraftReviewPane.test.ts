@@ -9,6 +9,7 @@ import { syncSettingsStore } from '../../../core/store/settingsStore';
 import { t } from '../../../shared/locales/helpers';
 import * as markdownRendererHelper from '../../../shared/utils/markdownRendererHelper';
 import * as proUpgradeModal from '../../../shared/utils/proUpgradeModal';
+import * as workspaceNavUtils from '../../../shared/utils/workspaceNavUtils';
 import type { CaptureDraftResult } from '../../../shared/types/capture.types';
 import { CaptureController } from '../captureController';
 import CaptureDraftReviewPane from '../ui/CaptureDraftReviewPane.svelte';
@@ -799,5 +800,219 @@ describe('CaptureDraftReviewPane AI 재작성 UX', () => {
 		expect(askAllBtn?.textContent).toContain(t('sourceCapture.askAllInChatBtn', { count: 2 }));
 		askAllBtn?.click();
 		expect(askSpy).toHaveBeenCalledWith('all-batch');
+	});
+
+	it('저장 직후 변경사항이 없으면 저장 버튼이 비활성화(✓ 저장됨)되고, 본문·폴더 수정 또는 파일 삭제·저장방식 변경 시 재활성화된다', () => {
+		const listeners = new Map<string, (file: { path?: string }) => void>();
+		const savedFile = new TFile();
+		savedFile.path = 'Captured/Sample Note.md';
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+		const plugin = {
+			app: {
+				vault: {
+					getName: () => 'TestVault',
+					getMarkdownFiles: () => [savedFile],
+					getAbstractFileByPath: (p: string) => (p === savedFile.path ? savedFile : null),
+					on: (event: string, cb: (file: { path?: string }) => void) => {
+						listeners.set(event, cb);
+						return { event, cb };
+					},
+					offref: () => {},
+				},
+				workspace: {
+					getLeavesOfType: () => [],
+				},
+			},
+			settings,
+			settingsManager: { saveSettings: vi.fn().mockResolvedValue(undefined) },
+		} as unknown as LuminaPlugin;
+		syncSettingsStore(settings);
+
+		const controller = new CaptureController(plugin);
+		const draft = makeDraft();
+		const savedRec = {
+			filePath: 'Captured/Sample Note.md',
+			outputMode: 'new-note' as const,
+			createdNewFile: true,
+			savedTitle: draft.title,
+			savedBodyMarkdown: draft.bodyMarkdown,
+			savedFullMarkdown: draft.fullMarkdown,
+		};
+
+		patchCaptureState({
+			phase: 'review',
+			targetFolder: 'Captured',
+			outputMode: 'new-note',
+			draft: { ...draft, savedRecord: savedRec },
+			lastSaved: savedRec,
+		});
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(CaptureDraftReviewPane, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				isMobile: false,
+				isGenerating: false,
+				isSaving: false,
+				resetToken: 0,
+			},
+		});
+
+		const saveBtn = container.querySelector('.lumina-capture-save-btn') as HTMLButtonElement | null;
+		expect(saveBtn?.disabled).toBe(true);
+		expect(saveBtn?.classList.contains('mod-cta')).toBe(false);
+		expect(saveBtn?.textContent).toContain(t('sourceCapture.savedLabel'));
+
+		// 1) 저장 폴더 변경 -> 변경사항 저장 활성화 + 미저장 배지 표시
+		patchCaptureState({ targetFolder: 'Archive' });
+		flushSync();
+		expect(saveBtn?.disabled).toBe(false);
+		expect(saveBtn?.classList.contains('mod-cta')).toBe(true);
+		expect(saveBtn?.textContent).toContain(t('sourceCapture.updateSavedBtn'));
+		expect(container.querySelector('.lumina-capture-unsaved-badge')).not.toBeNull();
+
+		// 2) 원래 폴더로 복원 -> 다시 비활성화
+		patchCaptureState({ targetFolder: 'Captured' });
+		flushSync();
+		expect(saveBtn?.disabled).toBe(true);
+
+		// 3) 본문 수정 -> 변경사항 저장 활성화
+		controller.updateDraftBody('# Sample Note\n\nEdited body.');
+		flushSync();
+		expect(saveBtn?.disabled).toBe(false);
+		expect(saveBtn?.textContent).toContain(t('sourceCapture.updateSavedBtn'));
+
+		// 4) 원래 본문으로 복원 후 저장 방식을 데일리노트로 전환 -> 데일리노트에 추가 활성화
+		controller.updateDraftBody(draft.bodyMarkdown);
+		patchCaptureState({ outputMode: 'daily-note' });
+		flushSync();
+		expect(saveBtn?.disabled).toBe(false);
+		expect(saveBtn?.textContent).toContain(t('sourceCapture.appendDailyNoteBtn'));
+
+		// 5) 새 노트 모드로 복귀 후 외부 파일 삭제 이벤트 수신 -> 노트 저장 재활성화
+		patchCaptureState({ outputMode: 'new-note' });
+		flushSync();
+		expect(saveBtn?.disabled).toBe(true);
+		listeners.get('delete')?.({ path: 'Captured/Sample Note.md' });
+		flushSync();
+		expect(saveBtn?.disabled).toBe(false);
+		expect(saveBtn?.textContent).toContain(t('sourceCapture.saveBtn'));
+	});
+
+	it('데일리노트 배치 저장 시 배너에 경로와 섹션 수를 표시하고 노트 열기·단일 파일 채팅 질문·프론트매터 제외 안내를 제공한다', () => {
+		const dailyFile = new TFile();
+		dailyFile.path = 'Daily/2026-12-29.md';
+		const openSpy = vi.spyOn(workspaceNavUtils, 'openLinkTextSafely').mockResolvedValue(undefined);
+
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+		const plugin = {
+			app: {
+				vault: {
+					getName: () => 'TestVault',
+					getMarkdownFiles: () => [dailyFile],
+					getAbstractFileByPath: (p: string) => (p === dailyFile.path ? dailyFile : null),
+				},
+				workspace: {
+					getLeavesOfType: () => [],
+				},
+			},
+			settings,
+			settingsManager: { saveSettings: vi.fn().mockResolvedValue(undefined) },
+		} as unknown as LuminaPlugin;
+		syncSettingsStore(settings);
+
+		const controller = new CaptureController(plugin);
+		const d0Base = makeDraft({ title: 'First' });
+		const d1Base = makeDraft({ title: 'Second' });
+		const r0 = {
+			filePath: 'Daily/2026-12-29.md',
+			outputMode: 'daily-note' as const,
+			createdNewFile: false,
+			insertedBlock: '### First\n\nBody',
+			savedTitle: d0Base.title,
+			savedBodyMarkdown: d0Base.bodyMarkdown,
+			savedFullMarkdown: d0Base.fullMarkdown,
+		};
+		const r1 = {
+			filePath: 'Daily/2026-12-29.md',
+			outputMode: 'daily-note' as const,
+			createdNewFile: false,
+			insertedBlock: '### Second\n\nBody',
+			savedTitle: d1Base.title,
+			savedBodyMarkdown: d1Base.bodyMarkdown,
+			savedFullMarkdown: d1Base.fullMarkdown,
+		};
+		const d0 = { ...d0Base, savedRecord: r0 };
+		const d1 = { ...d1Base, savedRecord: r1 };
+
+		patchCaptureState({
+			phase: 'review',
+			outputMode: 'daily-note',
+			batchMode: 'batch',
+			batchDrafts: [d0, d1],
+			activeBatchIndex: 0,
+			draft: d0,
+			lastSaved: { ...r0, batchRecords: [r0, r1] },
+		});
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(CaptureDraftReviewPane, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				isMobile: false,
+				isGenerating: false,
+				isSaving: false,
+				resetToken: 0,
+			},
+		});
+
+		// 배너에 데일리노트 경로와 2개 섹션 문구 표시
+		const banner = container.querySelector('.lumina-capture-saved-banner');
+		expect(banner?.textContent).toContain(
+			t('sourceCapture.notices.batchAppendedDailyNote', {
+				count: 2,
+				path: 'Daily/2026-12-29.md',
+			}),
+		);
+
+		// 동일 파일(1개)이므로 채팅 질문 버튼은 단수 문구 표시
+		expect(container.querySelector('.lumina-capture-ask-chat-btn')?.textContent?.trim()).toBe(
+			t('sourceCapture.askInChatBtn'),
+		);
+
+		// 노트 열기 버튼 클릭 시 데일리노트 파일 열기
+		const openBtn = container.querySelector('.lumina-capture-open-note-btn') as HTMLButtonElement | null;
+		expect(openBtn).not.toBeNull();
+		openBtn?.click();
+		expect(openSpy).toHaveBeenCalledWith(plugin.app, 'Daily/2026-12-29.md', '', true);
+
+		// 모두 추가 완료 상태의 배치·단일 버튼 문구 및 비활성화 확인
+		const saveAllBtn = container.querySelector(
+			'.lumina-capture-save-all-btn',
+		) as HTMLButtonElement | null;
+		const saveBtn = container.querySelector('.lumina-capture-save-btn') as HTMLButtonElement | null;
+		expect(saveAllBtn?.disabled).toBe(true);
+		expect(saveAllBtn?.textContent).toContain(t('sourceCapture.allAppendedLabel'));
+		expect(saveBtn?.disabled).toBe(true);
+		expect(saveBtn?.textContent).toContain(t('sourceCapture.appendedLabel'));
+
+		// 프론트매터 탭 전환 시 데일리노트 프론트매터 제외 안내 표시 + 프론트매터만 편집해도 저장 버튼 비활성 유지
+		const tabs = Array.from(
+			container.querySelectorAll('.lumina-capture-review__tabs .lumina-capture-tab-btn'),
+		) as HTMLButtonElement[];
+		tabs[1]?.click();
+		flushSync();
+		expect(container.querySelector('.lumina-capture-daily-fm-notice')?.textContent).toContain(
+			t('sourceCapture.review.dailyNoteFrontmatterIgnoredNotice'),
+		);
+		controller.updateDraftFrontmatter({ title: 'First', tags: ['changed'] });
+		flushSync();
+		expect(saveBtn?.disabled).toBe(true);
 	});
 });

@@ -20,6 +20,7 @@
 	import { getEffectiveResearchLimits } from "../researchProGuard";
 	import ResearchModelHeaderActions from "./ResearchModelHeaderActions.svelte";
 	import ResearchModelWarningBanner from "./ResearchModelWarningBanner.svelte";
+	import { confirmVaultWebFallback } from "./VaultWebFallbackModal";
 
 	let {
 		plugin,
@@ -124,11 +125,19 @@
 		}
 		return "ok";
 	});
-	// 플랜 검토 중 볼트 전용으로 전환하거나 RAG가 꺼진/빈 상태인 경우 실행 차단
+	// 플랜 검토 중 볼트 전용 또는 웹 미연결 볼트+웹에서 RAG가 꺼진/빈 상태인 경우 실행 차단
 	const isVaultOnlyBlocked = $derived(
-		state.scope === "vault" && (vaultIndexStatus === "disabled" || vaultIndexStatus === "empty"),
+		(state.scope === "vault" || (state.scope === "vault-web" && !isWebConfigured)) &&
+			(vaultIndexStatus === "disabled" || vaultIndexStatus === "empty"),
 	);
+	let isConfirmingWebFallback = $state(false);
 	const savedEvidenceCount = $derived(!state.draft ? state.evidence.length : 0);
+	const savedVaultCount = $derived(
+		!state.draft ? state.evidence.filter((e) => e.sourceType === "vault").length : 0,
+	);
+	const savedWebCount = $derived(
+		!state.draft ? state.evidence.filter((e) => e.sourceType === "web").length : 0,
+	);
 	const selectedSavedCount = $derived(
 		!state.draft ? state.evidence.filter((e) => e.selected).length : 0,
 	);
@@ -186,6 +195,26 @@
 		if (inputEl.checked !== actual) {
 			inputEl.checked = actual;
 		}
+	}
+	async function handleStartExecution(): Promise<void> {
+		if (isConfirmingWebFallback) return;
+		if (isVaultWebFallback) {
+			isConfirmingWebFallback = true;
+			try {
+				const action = await confirmVaultWebFallback(plugin.app);
+				if (action === "open-web-settings") {
+					onOpenWebSettings();
+					return;
+				}
+				if (action !== "continue-vault") {
+					return;
+				}
+				controller.setScope("vault");
+			} finally {
+				isConfirmingWebFallback = false;
+			}
+		}
+		void controller.startExecution();
 	}
 </script>
 
@@ -269,7 +298,7 @@
 		{/if}
 
 		{#if isVaultWebFallback}
-			<div class="lumina-web-fallback-banner">
+			<div class="lumina-web-fallback-banner" role="status">
 				<span>{$tStore("deepResearch.webStatus.vaultWebFallback")}</span>
 				<button type="button" class="lumina-pill-btn" onclick={onOpenWebSettings}>
 					{$tStore("deepResearch.webStatus.openWebSettingsBtn")}
@@ -279,9 +308,22 @@
 
 		{#if savedEvidenceCount > 0}
 			<div class="lumina-saved-evidence-banner">
-				<span>
-					{$tStore("deepResearch.plan.savedEvidenceBanner", { count: savedEvidenceCount })}
-				</span>
+				<div class="lumina-saved-evidence-info">
+					<span>
+						{$tStore("deepResearch.plan.savedEvidenceBanner", { count: savedEvidenceCount })}
+					</span>
+					<span class="lumina-evidence-breakdown">
+						<span class="lumina-evidence-breakdown-chip">
+							{$tStore("deepResearch.evidence.tabVault", { count: savedVaultCount })}
+						</span>
+						<span
+							class="lumina-evidence-breakdown-chip"
+							class:is-zero-web={state.scope !== "vault" && savedWebCount === 0}
+						>
+							{$tStore("deepResearch.evidence.tabWeb", { count: savedWebCount })}
+						</span>
+					</span>
+				</div>
 				<button
 					type="button"
 					class="lumina-pill-btn"
@@ -440,7 +482,7 @@
 					type="button"
 					class="mod-cta"
 					disabled={validEnabledCount === 0 || isWebOnlyBlocked || isVaultOnlyBlocked || !hasConfiguredModel}
-					onclick={() => void controller.startExecution()}
+					onclick={() => void handleStartExecution()}
 				>
 					{$tStore("deepResearch.plan.startRunBtn")}
 				</button>
@@ -549,6 +591,35 @@
 		background: color-mix(in srgb, var(--interactive-accent) 10%, transparent);
 		flex-wrap: wrap;
 	}
+	.lumina-saved-evidence-info {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 6px;
+		flex: 1 1 240px;
+		min-width: 0;
+	}
+	.lumina-evidence-breakdown {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		flex-wrap: wrap;
+	}
+	.lumina-evidence-breakdown-chip {
+		font-size: 0.86em;
+		padding: 1px 6px;
+		border-radius: 999px;
+		background: var(--background-primary);
+		border: 1px solid var(--background-modifier-border);
+		color: var(--text-muted);
+		white-space: nowrap;
+	}
+	.lumina-evidence-breakdown-chip.is-zero-web {
+		color: var(--text-warning);
+		border-color: color-mix(in srgb, var(--text-warning) 50%, transparent);
+		background: color-mix(in srgb, var(--text-warning) 12%, transparent);
+		font-weight: 600;
+	}
 	.lumina-web-fallback-banner {
 		display: flex;
 		align-items: center;
@@ -557,9 +628,9 @@
 		padding: 8px 12px;
 		border-radius: 8px;
 		font-size: 0.84em;
-		color: var(--text-normal);
-		border: 1px solid var(--background-modifier-border);
-		background: var(--background-secondary);
+		color: var(--text-warning);
+		border: 1px solid color-mix(in srgb, var(--text-warning) 50%, transparent);
+		background: color-mix(in srgb, var(--text-warning) 10%, transparent);
 		flex-wrap: wrap;
 	}
 	.lumina-low-evidence-banner {

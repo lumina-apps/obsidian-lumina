@@ -295,6 +295,7 @@ export class CaptureQueueService {
 			patchCaptureState({
 				sources: [],
 				draft: null,
+				draftSourcesSignature: null,
 				batchDrafts: [],
 				activeBatchIndex: 0,
 				lastSaved: null,

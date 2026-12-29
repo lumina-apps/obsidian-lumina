@@ -2,6 +2,11 @@
 	import type LuminaPlugin from "../../../main";
 	import { captureStore } from "../../../core/store/captureStore";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
+	import { settingsStore } from "../../../core/store/settingsStore";
+	import {
+		findDailyNoteFileForDate,
+		getTodayIsoDate,
+	} from "../../../core/vault/dailyNoteService";
 	import { tStore } from "../../../shared/locales/index";
 	import type {
 		CaptureOutputMode,
@@ -12,6 +17,7 @@
 	import { listVaultFolders } from "../../../shared/utils/vaultQueryUtils";
 	import { subscribeVaultEvents } from "../../../shared/utils/vaultWatchHelper";
 	import type { CaptureController } from "../captureController";
+	import { resolveSourceCapturePreferences } from "../capturePreferences";
 	import { CAPTURE_TEMPLATES } from "../templates/captureTemplates";
 	import { validateVaultTemplatePath } from "../templates/customTemplateResolver";
 	import CaptureRunBar from "./CaptureRunBar.svelte";
@@ -53,9 +59,13 @@
 
 	const state = $derived($captureStore);
 	const isPro = hasProFeature("source-capture");
+	const liveSettings = $derived($settingsStore ?? plugin.settings);
+	const capturePrefs = $derived(resolveSourceCapturePreferences(liveSettings));
+	const isDailyOutput = $derived(state.outputMode === "daily-note");
 
 	/** 볼트 파일·폴더 생성·삭제·이름변경 시 폴더 목록과 커스텀 템플릿 존재 여부를 즉시 재평가하기 위한 리비전 */
 	let vaultRevision = $state(0);
+	let resolvedDailyNotePath = $state(`${getTodayIsoDate()}.md`);
 
 	const folders = $derived.by(() => {
 		void vaultRevision;
@@ -67,6 +77,38 @@
 		subscribeVaultEvents(plugin.app, ["create", "delete", "rename"], () => {
 			vaultRevision += 1;
 		}),
+	);
+
+	// 데일리노트 추가 모드일 때 옵시디언 Daily Notes / Periodic Notes 설정 기준 실제 저장 경로를 해석해 표시합니다.
+	$effect(() => {
+		if (!isDailyOutput) return;
+		void vaultRevision;
+		void liveSettings;
+		let cancelled = false;
+		void findDailyNoteFileForDate(plugin.app, undefined, { matchMode: "unique" })
+			.then((res) => {
+				if (!cancelled && res.path) {
+					resolvedDailyNotePath = res.path;
+				}
+			})
+			.catch(() => {
+				if (!cancelled) {
+					resolvedDailyNotePath = `${getTodayIsoDate()}.md`;
+				}
+			});
+		return () => {
+			cancelled = true;
+		};
+	});
+
+	const dailyNoteTargetDisplay = $derived(
+		capturePrefs.dailyNoteHeading
+			? `${resolvedDailyNotePath} · ${capturePrefs.dailyNoteHeading}`
+			: resolvedDailyNotePath,
+	);
+
+	const showDailyBatchHint = $derived(
+		isDailyOutput && state.batchMode === "batch" && state.sources.length > 1,
 	);
 
 	/** 커스텀 템플릿 선택 시 경로 미지정 또는 파일 미존재 경고 문구 */
@@ -121,15 +163,28 @@
 			/>
 
 			<div class="lumina-capture-option-field">
-				<label for="capture-folder-input">{$tStore("sourceCapture.options.folder")}</label>
-				<BatchFolderSelect
-					id="capture-folder-input"
-					folders={folders}
-					value={state.targetFolder}
-					placeholder={$tStore("sourceCapture.options.folderPlaceholder")}
-					disabled={isBusy}
-					onChange={(val) => captureStore.update((prev) => ({ ...prev, targetFolder: val }))}
-				/>
+				{#if isDailyOutput}
+					<label for="capture-daily-note-target">{$tStore("sourceCapture.options.dailyNoteTarget")}</label>
+					<input
+						id="capture-daily-note-target"
+						type="text"
+						class="lumina-capture-daily-target"
+						value={dailyNoteTargetDisplay}
+						title={dailyNoteTargetDisplay}
+						readonly
+						aria-readonly="true"
+					/>
+				{:else}
+					<label for="capture-folder-input">{$tStore("sourceCapture.options.folder")}</label>
+					<BatchFolderSelect
+						id="capture-folder-input"
+						folders={folders}
+						value={state.targetFolder}
+						placeholder={$tStore("sourceCapture.options.folderPlaceholder")}
+						disabled={isBusy}
+						onChange={(val) => captureStore.update((prev) => ({ ...prev, targetFolder: val }))}
+					/>
+				{/if}
 			</div>
 
 			<div class="lumina-capture-option-field">
@@ -137,18 +192,17 @@
 				<select
 					id="capture-output-mode"
 					class="dropdown lumina-capture-select"
-					value={state.outputMode}
+					value={state.outputMode === "daily-note" ? "daily-note" : "save-only"}
 					onchange={handleOutputModeChange}
 					disabled={isBusy}
 				>
-					<option value="new-note">{$tStore("sourceCapture.options.modeNewNote")}</option>
+					<option value="save-only">{$tStore("sourceCapture.options.modeNewNote")}</option>
 					<option value="daily-note">{$tStore("sourceCapture.options.modeDailyNote")}</option>
-					<option value="save-only">{$tStore("sourceCapture.options.modeSaveOnly")}</option>
 				</select>
 			</div>
 
 			<div class="lumina-capture-option-field lumina-capture-option-field--checkbox">
-				<label class="lumina-capture-checkbox-row">
+				<label class="lumina-capture-checkbox-row" class:is-disabled={isBusy}>
 					<input
 						type="checkbox"
 						checked={state.autoWikiLink}
@@ -199,6 +253,12 @@
 					{onPickCustomTemplate}
 				/>
 			{/if}
+		{/if}
+
+		{#if showDailyBatchHint}
+			<div class="lumina-capture-daily-batch-hint" role="status">
+				{$tStore("sourceCapture.options.dailyNoteBatchHint", { path: dailyNoteTargetDisplay })}
+			</div>
 		{/if}
 
 		{#if showComparisonSingleSourceWarn}
@@ -318,6 +378,32 @@
 		flex: 0 0 auto;
 	}
 
+	.lumina-capture-option-field input.lumina-capture-daily-target {
+		box-sizing: border-box;
+		width: 100%;
+		min-width: 0;
+		height: var(--input-height, 30px);
+		padding-inline: 8px;
+		border-radius: 6px;
+		border: 1px dashed var(--background-modifier-border);
+		background-color: var(--background-secondary);
+		color: var(--text-muted);
+		font-size: 12px;
+		text-overflow: ellipsis;
+		box-shadow: none;
+		cursor: default;
+	}
+
+	.lumina-capture-daily-batch-hint {
+		padding: 5px 8px;
+		border-radius: 6px;
+		font-size: 0.78em;
+		line-height: 1.35;
+		color: var(--text-muted);
+		border: 1px solid color-mix(in srgb, var(--interactive-accent) 35%, transparent);
+		background: color-mix(in srgb, var(--interactive-accent) 8%, var(--background-secondary));
+	}
+
 	.lumina-capture-comparison-warn {
 		padding: 5px 8px;
 		border-radius: 6px;
@@ -348,11 +434,24 @@
 		cursor: pointer;
 	}
 
+	.lumina-capture-option-field .lumina-capture-checkbox-row.is-disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+
+	.lumina-capture-option-field .lumina-capture-checkbox-row.is-disabled input {
+		cursor: not-allowed;
+	}
+
 	.lumina-capture-options-wrap.is-mobile .lumina-capture-option-field select.lumina-capture-select {
 		height: auto;
 		min-height: 34px;
 		padding-block: 5px;
 		padding-inline: 8px 30px;
+	}
+
+	.lumina-capture-options-wrap.is-mobile .lumina-capture-option-field input.lumina-capture-daily-target {
+		min-height: 34px;
 	}
 
 	.lumina-capture-options-wrap.is-mobile .lumina-capture-checkbox-row {

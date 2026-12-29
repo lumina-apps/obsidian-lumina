@@ -2499,15 +2499,16 @@
       "folder": "Folder",
       "folderPlaceholder": "Vault root (or type folder path)",
       "outputMode": "Output",
-      "modeNewNote": "Create & open new note",
-      "modeSaveOnly": "Save without opening",
+      "modeNewNote": "Save as new note",
       "autoWikiLink": "Auto [[wikilinks]]",
       "customTemplatePath": "Custom Vault Template (.md)",
       "switchToSummaryBtn": "Switch to Summary",
       "comparisonSingleSourceWarn": "Multi-Source Comparison works best with 2 or more sources.",
       "builtinTemplatesGroup": "Built-in Templates",
       "customTemplatesFolderGroup": "Custom Templates Folder",
-      "modeDailyNote": "Append to today’s daily note"
+      "modeDailyNote": "Append to today’s daily note",
+      "dailyNoteTarget": "Daily note",
+      "dailyNoteBatchHint": "Each source generates its own draft and appends as a separate section to today’s daily note ({{path}})."
     },
     "customVars": {
       "title": "Note title",
@@ -2618,7 +2619,8 @@
       "truncatedSourceWarn": "Source exceeded the prompt length limit and was partially truncated.",
       "truncatedMapReduceWarn": "Large source capped at {{processed}} chunks ({{omitted}} chunks omitted). Narrow the PDF page range if needed.",
       "frontmatterSaveBlockedWarn": "Saving is disabled due to invalid YAML in Frontmatter.",
-      "goToFrontmatterBtn": "Fix Frontmatter"
+      "goToFrontmatterBtn": "Fix Frontmatter",
+      "dailyNoteFrontmatterIgnoredNotice": "Frontmatter is omitted when appending to today’s daily note — only the title and body are inserted."
     },
     "refine": {
       "toggleBtn": "Rewrite with AI",
@@ -2643,7 +2645,13 @@
       "allBatchAlreadySaved": "All drafts have already been saved.",
       "restoredPreviousDraft": "Restored the previous draft.",
       "updated": "Updated note: {{path}}",
-      "busyExternalEntry": "Capture is currently in progress. Please try adding new sources once it finishes."
+      "busyExternalEntry": "Capture is currently in progress. Please try adding new sources once it finishes.",
+      "appendedDailyNote": "Appended to today’s daily note: {{path}}",
+      "batchAppendedDailyNote": "Appended {{count}} sections to today’s daily note ({{path}}).",
+      "batchSavedInFolder": "Saved {{count}} captured notes to {{folder}}.",
+      "batchSavedMultiPath": "Saved {{path}} and {{extra}} more note(s).",
+      "vaultRootLabel": "vault root",
+      "savedFileMissing": "Saved note not found (it may have been deleted or moved): {{path}}"
     },
     "errors": {
       "invalidUrl": "Please enter a valid http(s) URL.",
@@ -2778,7 +2786,16 @@
     },
     "undoBatchBtn": "Undo All ({{count}})",
     "askAllInChatBtn": "Ask All in Chat ({{count}})",
-    "applyMocBacklinksAllBtn": "Link All {{notes}} Notes to {{count}} MOC(s)"
+    "applyMocBacklinksAllBtn": "Link All {{notes}} Notes to {{count}} MOC(s)",
+    "appendDailyNoteBtn": "Append to Daily Note",
+    "savedLabel": "Saved",
+    "appendedLabel": "Appended",
+    "appendAllDailyBtn": "Append All to Daily Note ({{count}})",
+    "appendRemainingDailyBtn": "Append Remaining ({{count}})",
+    "allAppendedLabel": "All Appended",
+    "regenerateDraftBtn": "Regenerate Draft",
+    "confirmOverwriteDraftPrompt": "Unsaved draft will be overwritten.",
+    "confirmOverwriteDraftBtn": "Overwrite & Generate"
   },
   "deepResearch": {
     "title": "Deep Research",
@@ -2863,6 +2880,7 @@
     "start": {
       "subheading": "Plan, verify sources across your vault and optional web search, and save cited reports.",
       "topicPlaceholder": "What would you like to research? (Cmd/Ctrl+Enter to create plan)",
+      "topicRequiredHint": "Please enter a topic or question to research.",
       "scopeLabel": "Search scope",
       "folderPlaceholder": "Pick a folder to search within…",
       "createPlanBtn": "Create research plan",
@@ -2888,7 +2906,7 @@
       "questionPlaceholder": "Enter a sub-question…",
       "subQuestionsLimitReached": "{{depth}} depth supports up to {{max}} sub-questions.",
       "startRunBtn": "Start research",
-      "savedEvidenceBanner": "{{count}} previously collected sources are available for this plan.",
+      "savedEvidenceBanner": "{{count}} previously collected sources are available for this plan. Synthesize directly without re-searching, or click Start research to collect again.",
       "synthesizeSavedBtn": "Synthesize now ({{count}})",
       "fallbackQ1": "{{topic}} — core concepts and current context",
       "fallbackQ2": "{{topic}} — key evidence, examples, and contrasting perspectives",
@@ -2973,6 +2991,7 @@
       "customTemplateInvalid": "Template path is not allowed: {{path}}",
       "customTemplateNotFound": "Custom template file not found: {{path}}",
       "noEvidenceCollected": "No evidence collected to synthesize a report.",
+      "webSearchFailed": "Failed to connect to the web search provider: {{reason}}",
       "invalidSaveFolder": "Save folder path is invalid or protected: {{path}}",
       "savedFileMissing": "Saved note not found (it may have been deleted or moved): {{path}}"
     },
@@ -3013,7 +3032,10 @@
       "webOnlyBlocked": "Web search is not connected, so Web-only mode cannot run.",
       "openWebSettingsBtn": "Open Web Search settings →",
       "switchToVaultBtn": "Switch to Vault only",
-      "connectedBadge": "Web search connected: {{provider}}"
+      "connectedBadge": "Web search connected: {{provider}}",
+      "fallbackModalTitle": "Web search is not connected",
+      "fallbackModalMessage": "No web search provider is currently connected.\nContinuing now will switch the scope to Vault only and run using your vault notes without web search.\nTo include web search results, connect a web search provider in Settings first.",
+      "continueVaultOnlyBtn": "Continue with Vault only"
     },
     "preview": {
       "hideBtn": "Hide",

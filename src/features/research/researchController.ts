@@ -192,7 +192,7 @@ export class ResearchController {
 			new Notice(t('deepResearch.webStatus.webOnlyBlocked'));
 			return;
 		}
-		const vaultBlockReason = this.getVaultOnlyBlockReason(state.scope);
+		const vaultBlockReason = this.getVaultOnlyBlockReason(state.scope, webReady);
 		if (vaultBlockReason) {
 			new Notice(vaultBlockReason);
 			return;
@@ -382,11 +382,12 @@ export class ResearchController {
 		).length;
 		if (enabledCount === 0) return;
 
-		if (state.scope === 'web' && !this.isWebSearchReady()) {
+		const webReady = this.isWebSearchReady();
+		if (state.scope === 'web' && !webReady) {
 			new Notice(t('deepResearch.webStatus.webOnlyBlocked'));
 			return;
 		}
-		const vaultBlockReason = this.getVaultOnlyBlockReason(state.scope);
+		const vaultBlockReason = this.getVaultOnlyBlockReason(state.scope, webReady);
 		if (vaultBlockReason) {
 			new Notice(vaultBlockReason);
 			return;
@@ -422,6 +423,7 @@ export class ResearchController {
 
 		patchResearchState({
 			errorMessage: null,
+			progressLog: [],
 			streamingMarkdown: '',
 			evidence: [],
 			draft: null,
@@ -619,7 +621,12 @@ export class ResearchController {
 		this.clearDraftPersistTimer();
 		const runId = ++this.activeRunId;
 
-		patchResearchState({ streamingMarkdown: '', errorMessage: null, evidenceSelectionDirty: false });
+		patchResearchState({
+			progressLog: [],
+			streamingMarkdown: '',
+			errorMessage: null,
+			evidenceSelectionDirty: false,
+		});
 		try {
 			const draft = await this.machine.resynthesize({
 				provider: llm.provider,
@@ -790,11 +797,11 @@ export class ResearchController {
 	}
 
 	/**
-	 * 볼트 전용 모드에서 RAG가 비활성화되었거나 인덱스가 비어 있는 경우 차단 안내 문구를 반환합니다.
+	 * 볼트 전용 모드(또는 웹 미연결 볼트+웹 모드)에서 RAG가 비활성화되었거나 인덱스가 비어 있는 경우 차단 안내 문구를 반환합니다.
 	 * (인덱싱 진행 중일 때는 허용합니다.)
 	 */
-	private getVaultOnlyBlockReason(scope: ResearchScope): string | null {
-		if (scope !== 'vault') return null;
+	private getVaultOnlyBlockReason(scope: ResearchScope, isWebConfigured: boolean = false): string | null {
+		if (scope !== 'vault' && !(scope === 'vault-web' && !isWebConfigured)) return null;
 		if (this.plugin.settings?.connections?.ragEnabled === false) {
 			return t('deepResearch.vaultStatus.disabled');
 		}

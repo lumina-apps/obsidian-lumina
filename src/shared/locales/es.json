@@ -2486,15 +2486,16 @@
       "folder": "Carpeta",
       "folderPlaceholder": "Raíz de la bóveda (o escribe una ruta)",
       "outputMode": "Salida",
-      "modeNewNote": "Crear y abrir nueva nota",
-      "modeSaveOnly": "Guardar sin abrir",
+      "modeNewNote": "Guardar como nota nueva",
       "autoWikiLink": "[[wikilinks]] automáticos",
       "customTemplatePath": "Plantilla personalizada de bóveda (.md)",
       "switchToSummaryBtn": "Cambiar a Resumen",
       "comparisonSingleSourceWarn": "La comparación multifuente funciona mejor con 2 o más fuentes.",
       "builtinTemplatesGroup": "Plantillas integradas",
       "customTemplatesFolderGroup": "Carpeta de plantillas personalizadas",
-      "modeDailyNote": "Añadir a la nota diaria de hoy"
+      "modeDailyNote": "Añadir a la nota diaria de hoy",
+      "dailyNoteTarget": "Nota diaria",
+      "dailyNoteBatchHint": "Cada fuente genera su propio borrador y se añade como una sección independiente a la nota diaria de hoy ({{path}})."
     },
     "templates": {
       "clipping": "Recorte sin procesar",
@@ -2539,7 +2540,8 @@
       "truncatedSourceWarn": "La fuente superó el límite de longitud del prompt y se truncó parcialmente.",
       "truncatedMapReduceWarn": "Fuente grande limitada a {{processed}} fragmentos ({{omitted}} omitidos). Reduce el rango de páginas del PDF si es necesario.",
       "frontmatterSaveBlockedWarn": "El guardado está deshabilitado por un YAML no válido en el Frontmatter.",
-      "goToFrontmatterBtn": "Corregir Frontmatter"
+      "goToFrontmatterBtn": "Corregir Frontmatter",
+      "dailyNoteFrontmatterIgnoredNotice": "Al añadir a la nota diaria de hoy se omite el frontmatter; solo se insertan el título y el cuerpo."
     },
     "refine": {
       "toggleBtn": "Reescribir con IA",
@@ -2564,7 +2566,13 @@
       "allBatchAlreadySaved": "Todos los borradores ya están guardados.",
       "restoredPreviousDraft": "Se restauró el borrador anterior.",
       "updated": "Nota actualizada: {{path}}",
-      "busyExternalEntry": "Hay una captura en curso. Intenta añadir nuevas fuentes cuando finalice."
+      "busyExternalEntry": "Hay una captura en curso. Intenta añadir nuevas fuentes cuando finalice.",
+      "appendedDailyNote": "Añadido a la nota diaria de hoy: {{path}}",
+      "batchAppendedDailyNote": "Se añadieron {{count}} secciones a la nota diaria de hoy ({{path}}).",
+      "batchSavedInFolder": "Se guardaron {{count}} notas capturadas en {{folder}}.",
+      "batchSavedMultiPath": "Se guardaron {{path}} y {{extra}} nota(s) más.",
+      "vaultRootLabel": "la raíz de la bóveda",
+      "savedFileMissing": "No se encontró la nota guardada (puede haberse eliminado o movido): {{path}}"
     },
     "errors": {
       "invalidUrl": "Introduce una URL http(s) válida.",
@@ -2778,7 +2786,16 @@
     },
     "undoBatchBtn": "Deshacer todo ({{count}})",
     "askAllInChatBtn": "Preguntar todo en chat ({{count}})",
-    "applyMocBacklinksAllBtn": "Enlazar las {{notes}} notas a {{count}} MOC(s)"
+    "applyMocBacklinksAllBtn": "Enlazar las {{notes}} notas a {{count}} MOC(s)",
+    "appendDailyNoteBtn": "Añadir a nota diaria",
+    "savedLabel": "Guardada",
+    "appendedLabel": "Añadida",
+    "appendAllDailyBtn": "Añadir todo a nota diaria ({{count}})",
+    "appendRemainingDailyBtn": "Añadir restantes ({{count}})",
+    "allAppendedLabel": "Todo añadido",
+    "regenerateDraftBtn": "Regenerar borrador",
+    "confirmOverwriteDraftPrompt": "Se sobrescribirá el borrador sin guardar.",
+    "confirmOverwriteDraftBtn": "Sobrescribir y generar"
   },
   "deepResearch": {
     "title": "Investigación Profunda",
@@ -2863,6 +2880,7 @@
     "start": {
       "subheading": "Planifica, verifica fuentes en tu bóveda y opcionalmente en la web, y guarda informes citados.",
       "topicPlaceholder": "¿Qué te gustaría investigar? (Cmd/Ctrl+Enter para crear el plan)",
+      "topicRequiredHint": "Introduce un tema o una pregunta para investigar.",
       "scopeLabel": "Ámbito de búsqueda",
       "folderPlaceholder": "Elige una carpeta donde buscar…",
       "createPlanBtn": "Crear plan de investigación",
@@ -2888,7 +2906,7 @@
       "questionPlaceholder": "Introduce una subpregunta…",
       "subQuestionsLimitReached": "La profundidad {{depth}} admite hasta {{max}} subpreguntas.",
       "startRunBtn": "Iniciar investigación",
-      "savedEvidenceBanner": "Hay {{count}} fuentes recopiladas anteriormente disponibles para este plan.",
+      "savedEvidenceBanner": "Hay {{count}} fuentes recopiladas anteriormente disponibles. Puedes sintetizar directamente sin volver a buscar o pulsar «Iniciar investigación» abajo para recopilar de nuevo.",
       "synthesizeSavedBtn": "Sintetizar ahora ({{count}})",
       "fallbackQ1": "{{topic}} — conceptos clave y contexto actual",
       "fallbackQ2": "{{topic}} — evidencia principal, ejemplos y perspectivas opuestas",
@@ -2973,6 +2991,7 @@
       "customTemplateInvalid": "Ruta de plantilla no permitida: {{path}}",
       "customTemplateNotFound": "No se encontró la plantilla personalizada: {{path}}",
       "noEvidenceCollected": "No se recopiló evidencia para sintetizar un informe.",
+      "webSearchFailed": "No se pudo conectar con el proveedor de búsqueda web: {{reason}}",
       "invalidSaveFolder": "La carpeta de destino no es válida o está protegida: {{path}}",
       "savedFileMissing": "No se encontró la nota guardada (puede haberse eliminado o movido): {{path}}"
     },
@@ -3013,7 +3032,10 @@
       "webOnlyBlocked": "La búsqueda web no está conectada; el modo «Solo web» no puede ejecutarse.",
       "openWebSettingsBtn": "Abrir ajustes de búsqueda web →",
       "switchToVaultBtn": "Cambiar a Solo bóveda",
-      "connectedBadge": "Búsqueda web conectada: {{provider}}"
+      "connectedBadge": "Búsqueda web conectada: {{provider}}",
+      "fallbackModalTitle": "La búsqueda web no está conectada",
+      "fallbackModalMessage": "Actualmente no hay ningún proveedor de búsqueda web conectado.\nSi continúas ahora, el alcance cambiará a «Solo bóveda» y se ejecutará usando únicamente las notas de tu bóveda sin búsqueda web.\nPara incluir resultados web, conecta primero un proveedor de búsqueda web en Ajustes.",
+      "continueVaultOnlyBtn": "Continuar solo con bóveda"
     },
     "preview": {
       "hideBtn": "Ocultar",

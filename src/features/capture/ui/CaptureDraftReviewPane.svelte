@@ -385,6 +385,12 @@
 			{/if}
 		{/if}
 
+		{#if activePreviewTab === "frontmatter" && state.outputMode === "daily-note"}
+			<div class="lumina-capture-daily-fm-notice" role="status">
+				{$tStore("sourceCapture.review.dailyNoteFrontmatterIgnoredNotice")}
+			</div>
+		{/if}
+
 		<CaptureFrontmatterEditor
 			visible={activePreviewTab === "frontmatter"}
 			frontmatter={state.draft.frontmatter}
@@ -435,6 +441,7 @@
 		{/if}
 
 		<CaptureSaveBar
+			{plugin}
 			{controller}
 			isPro={$isPro}
 			{isSaving}
@@ -691,5 +698,15 @@
 		border-radius: 50%;
 		background: currentColor;
 		flex-shrink: 0;
+	}
+
+	.lumina-capture-daily-fm-notice {
+		padding: 6px 10px;
+		border-radius: 6px;
+		font-size: 0.8em;
+		line-height: 1.35;
+		color: var(--text-muted);
+		border: 1px solid color-mix(in srgb, var(--interactive-accent) 35%, transparent);
+		background: color-mix(in srgb, var(--interactive-accent) 8%, var(--background-secondary));
 	}
 </style>
