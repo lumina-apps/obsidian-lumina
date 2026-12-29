@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack } from "svelte";
 	import type LuminaPlugin from "../../../main";
+	import { settingsStore } from "../../../core/store/settingsStore";
 	import { tStore } from "../../../shared/locales/index";
 	import {
 		resolveVaultHealthPreferences,
@@ -21,26 +22,39 @@
 	}: {
 		plugin: LuminaPlugin;
 		vaultFolders: string[];
-		onRescan?: () => void;
+		onRescan?: (opts?: { waitForMetadata?: boolean }) => void;
 	} = $props();
 
-	let healthPrefs = $state<VaultHealthPreferences>(
-		untrack(() => resolveVaultHealthPreferences(plugin.settings?.vaultHealth)),
-	);
+	let localPrefsTick = $state(0);
+	const healthPrefs = $derived.by(() => {
+		void localPrefsTick;
+		void $settingsStore?.vaultHealth;
+		return resolveVaultHealthPreferences(
+			plugin.settings?.vaultHealth ?? $settingsStore?.vaultHealth,
+		);
+	});
 	let staleDaysDraft = $state<number>(
-		untrack(() => resolveVaultHealthPreferences(plugin.settings?.vaultHealth).staleTaskDays),
+		untrack(() =>
+			resolveVaultHealthPreferences(plugin.settings?.vaultHealth ?? $settingsStore?.vaultHealth)
+				.staleTaskDays,
+		),
 	);
 	let inboxFolderInput = $state("");
+
+	// 외부 또는 타 뷰에서 staleTaskDays가 변경되면 입력 드래프트를 동기화합니다.
+	$effect(() => {
+		staleDaysDraft = healthPrefs.staleTaskDays;
+	});
 
 	const availableInboxFolders = $derived.by(() => {
 		const configured = new Set(healthPrefs.inboxFolders);
 		return vaultFolders.filter((f) => !configured.has(f));
 	});
 
-	/** 볼트 건강검진 설정을 저장하고 재스캔을 트리거합니다. */
-	async function persistHealthPrefs(next: VaultHealthPreferences): Promise<void> {
-		const resolved = await persistVaultHealthPreferences(plugin, next);
-		healthPrefs = resolved;
+	/** 변경된 건강검진 설정 필드만 병합 저장하고 즉시 재스캔을 트리거합니다. */
+	async function persistHealthPatch(patch: Partial<VaultHealthPreferences>): Promise<void> {
+		const resolved = await persistVaultHealthPreferences(plugin, patch);
+		localPrefsTick++;
 		staleDaysDraft = resolved.staleTaskDays;
 		onRescan?.();
 	}
@@ -51,7 +65,7 @@
 			staleDaysDraft = nextDays;
 			return;
 		}
-		void persistHealthPrefs({ ...healthPrefs, staleTaskDays: nextDays });
+		void persistHealthPatch({ staleTaskDays: nextDays });
 	}
 
 	function handleAddInboxFolder(raw?: string): void {
@@ -59,11 +73,12 @@
 		inboxFolderInput = "";
 		const { next, added } = computeAddedInboxFolder(healthPrefs, source);
 		if (!added) return;
-		void persistHealthPrefs(next);
+		void persistHealthPatch({ inboxFolders: next.inboxFolders });
 	}
 
 	function handleRemoveInboxFolder(folder: string): void {
-		void persistHealthPrefs(computeRemovedInboxFolder(healthPrefs, folder));
+		const next = computeRemovedInboxFolder(healthPrefs, folder);
+		void persistHealthPatch({ inboxFolders: next.inboxFolders });
 	}
 </script>
 

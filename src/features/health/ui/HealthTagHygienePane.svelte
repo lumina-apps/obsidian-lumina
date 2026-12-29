@@ -5,7 +5,7 @@
 	import { sendFrontmatterMissingToWorkspace } from "../../../core/store/batchStore";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
 	import { activeProjectId } from "../../../core/store/projectStore";
-	import { syncSettingsStore } from "../../../core/store/settingsStore";
+	import { settingsStore } from "../../../core/store/settingsStore";
 	import { activateMainView } from "../../../core/views/viewHelper";
 	import { BATCH_STUDIO_VIEW_TYPE } from "../../../shared/constants/viewTypes";
 	import { debugLogger } from "../../../shared/debugLogger";
@@ -14,7 +14,6 @@
 		resolveVaultHealthPreferences,
 		type MissingFrontmatterItem,
 		type TagFragmentGroup,
-		type VaultHealthPreferences,
 	} from "../../../shared/types/health.types";
 	import BatchDiffPreview from "../../../shared/ui/BatchDiffPreview.svelte";
 	import { normalizeError } from "../../../shared/utils/errorUtils";
@@ -28,6 +27,8 @@
 		type TagNormalizationFilePreview,
 	} from "../fixers/tagNormalizerFixer";
 
+	import { persistVaultHealthPreferences } from "../staleTasksHelper";
+
 	let {
 		plugin,
 		tagFragments,
@@ -39,7 +40,7 @@
 		tagFragments: TagFragmentGroup[];
 		tagFragmentSuggestions?: TagFragmentGroup[];
 		missingFrontmatter: MissingFrontmatterItem[];
-		onRescan: () => void;
+		onRescan: (opts?: { waitForMetadata?: boolean }) => void;
 	} = $props();
 
 	const isProHealth = hasProFeature("vault-health");
@@ -98,29 +99,20 @@
 		});
 	});
 
-	let healthPrefs = $state<VaultHealthPreferences>(
-		untrack(() => resolveVaultHealthPreferences(plugin.settings?.vaultHealth)),
-	);
+	let localPrefsTick = $state(0);
+	const healthPrefs = $derived.by(() => {
+		void localPrefsTick;
+		void $settingsStore?.vaultHealth;
+		return resolveVaultHealthPreferences(
+			plugin.settings?.vaultHealth ?? $settingsStore?.vaultHealth,
+		);
+	});
 	let newRequiredKeyInput = $state("");
 
-	/** 필수 프론트매터 키 설정을 저장하고 스토어 동기화 후 재스캔합니다. */
-	async function persistHealthPrefs(next: VaultHealthPreferences): Promise<void> {
-		const resolved = resolveVaultHealthPreferences(next);
-		healthPrefs = resolved;
-		if (plugin.settings) {
-			plugin.settings.vaultHealth = { ...resolved };
-			if (typeof plugin.saveSettings === "function") {
-				try {
-					await plugin.saveSettings();
-					syncSettingsStore(plugin.settings);
-				} catch (err) {
-					debugLogger.logError(
-						"health",
-						normalizeError(err, "Vault health settings save failed"),
-					);
-				}
-			}
-		}
+	/** 필수 프론트매터 키 변경분만 최신 설정에 병합 저장하고 즉시 재스캔합니다. */
+	async function persistRequiredKeys(nextKeys: string[]): Promise<void> {
+		await persistVaultHealthPreferences(plugin, { requiredFrontmatterKeys: nextKeys });
+		localPrefsTick++;
 		onRescan();
 	}
 
@@ -129,17 +121,11 @@
 		newRequiredKeyInput = "";
 		if (!key) return;
 		if (healthPrefs.requiredFrontmatterKeys.includes(key)) return;
-		void persistHealthPrefs({
-			...healthPrefs,
-			requiredFrontmatterKeys: [...healthPrefs.requiredFrontmatterKeys, key],
-		});
+		void persistRequiredKeys([...healthPrefs.requiredFrontmatterKeys, key]);
 	}
 
 	function handleRemoveRequiredKey(key: string): void {
-		void persistHealthPrefs({
-			...healthPrefs,
-			requiredFrontmatterKeys: healthPrefs.requiredFrontmatterKeys.filter((k) => k !== key),
-		});
+		void persistRequiredKeys(healthPrefs.requiredFrontmatterKeys.filter((k) => k !== key));
 	}
 
 	function getGroupStateKey(group: TagFragmentGroup, isSuggested: boolean): string {
@@ -218,7 +204,7 @@
 			new Notice($tStore("vaultHealth.tagApplyDone", { count: res.modifiedCount }));
 			previewGroupKey = null;
 			previews = [];
-			onRescan();
+			onRescan({ waitForMetadata: true });
 		} catch (err) {
 			if (err instanceof HealthPreviewStaleError) {
 				new Notice(err.message);

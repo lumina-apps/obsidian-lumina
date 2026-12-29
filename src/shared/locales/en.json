@@ -1712,7 +1712,10 @@
       "rateLimitWaiting": "Rate limit reached — retrying in {{seconds}}s...",
       "alreadyRunningNotice": "A batch job is already in progress. Please wait or stop it before switching folders.",
       "confirmOverwriteStaged": "{{count}} unreviewed proposal(s) will be discarded. Start a new batch?",
-      "runQueuedBtn": "Run Queued Items ({{count}})"
+      "runQueuedBtn": "Run Queued Items ({{count}})",
+      "recipeGroupAria": "Batch recipe",
+      "clearResultsBtn": "Clear Results",
+      "confirmClearResults": "Close this result list? ({{count}} unfinished item(s) will be cleared)"
     },
     "queue": {
       "title": "Batch Queue",
@@ -2439,7 +2442,9 @@
     "mergeCleanupArchive": "Move to archive folder",
     "mergeCleanupTrash": "Move to system trash",
     "mergeTrashWarning": "Secondary note will be moved to trash after backlinks are redirected (can be restored via Rollback).",
-    "mergePreserveAliasLabel": "Keep original link label in other notes ([[Kept Note|Old Name]])",
+    "mergePreserveAliasLabel": "Keep original link text in other notes",
+    "mergePreserveAliasHint": "Keeps \"{{absorbed}}\" visible in other notes while linking to \"{{kept}}\" ([[{{kept}}|{{absorbed}}]]).",
+    "mergePreserveAliasGenericHint": "Keeps the merged note's title visible in other notes while linking to the kept note ([[Kept|Merged]]).",
     "mergeApplyTrashBtn": "Apply Merge & Trash",
     "mergeShowAllDiffBtn": "Show full diff ({{count}} lines)",
     "mergeCollapseDiffBtn": "Collapse diff",
@@ -2480,7 +2485,8 @@
     "brokenLinkCollapsePreviewsBtn": "Show fewer files",
     "waitingMetadataCache": "Waiting for Obsidian link index to finish loading...",
     "inboxSelectAllLabel": "Select all inbox notes ({{selected}}/{{total}})",
-    "frontmatterCustomKeyHint": "Custom keys ({{keys}}) can be filled individually with the Custom Prompt recipe (frontmatter-key mode)."
+    "frontmatterCustomKeyHint": "Custom keys ({{keys}}) can be filled individually with the Custom Prompt recipe (frontmatter-key mode).",
+    "duplicatesTopLimitHint": "Showing top {{shown}} most similar pairs out of {{total}} detected."
   },
   "sourceCapture": {
     "title": "Source to Note",

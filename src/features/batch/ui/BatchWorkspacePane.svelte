@@ -33,6 +33,8 @@
 		selectedLineDiff,
 		progressPercent,
 		activeRollbackEntry,
+		activeRunRecipeDef,
+		isRunRecipeDifferent = false,
 		onOpenNote,
 	}: {
 		plugin: LuminaPlugin;
@@ -47,6 +49,8 @@
 		selectedLineDiff: BatchDiffLine[];
 		progressPercent: number;
 		activeRollbackEntry: BatchHistoryEntry | null;
+		activeRunRecipeDef?: { iconName: string; label: string };
+		isRunRecipeDifferent?: boolean;
 		onOpenNote: (path: string) => void;
 	} = $props();
 
@@ -118,13 +122,18 @@
 			doneCount={counts.done}
 			totalCount={counts.total}
 			queuedCount={counts.queued}
+			stagedCount={counts.staged}
 			cancelledCount={counts.cancelled}
 			lockedCount={counts.locked}
 			failedCount={counts.failed}
 			{progressPercent}
 			rateLimitCountdownSec={state.rateLimitCountdownSec}
 			isProBatch={$isProBatch}
+			isApplying={state.isApplying}
 			{activeRollbackEntry}
+			runRecipeLabel={activeRunRecipeDef?.label}
+			runRecipeIcon={activeRunRecipeDef?.iconName}
+			{isRunRecipeDifferent}
 			bind:confirmRollbackId
 		/>
 

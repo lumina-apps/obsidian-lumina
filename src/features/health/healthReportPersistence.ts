@@ -75,6 +75,7 @@ export function computeHealthSettingsSignature(
 		orphanMode: orphanPrefs.mode,
 		gracePeriodDays: orphanPrefs.gracePeriodDays,
 		includeCanvasRefs: orphanPrefs.includeCanvasRefs,
+		archiveFolder: orphanPrefs.archiveFolder,
 		ignoredPaths: normalizeUniqueSorted(orphanPrefs.ignoredPaths),
 		ignoredFolders: normalizeUniqueSorted(orphanPrefs.ignoredFolders),
 		ignoredTags: normalizeUniqueSorted(orphanPrefs.ignoredTags),

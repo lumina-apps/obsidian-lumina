@@ -56,6 +56,7 @@
 		resourceEstimate,
 		recipeDefs,
 		activeRecipeDef,
+		activeRunRecipeDef,
 		sampleLineDiff,
 	}: {
 		plugin: LuminaPlugin;
@@ -77,6 +78,7 @@
 		resourceEstimate: { estimatedTokens: number; estimatedSeconds: number };
 		recipeDefs: RecipeDef[];
 		activeRecipeDef: RecipeDef;
+		activeRunRecipeDef?: RecipeDef;
 		sampleLineDiff: BatchDiffLine[];
 	} = $props();
 
@@ -101,6 +103,13 @@
 			overwriteConfirm.reset();
 		}
 	});
+
+	// 큐가 존재할 때 접힘 요약바는 상단 탐색 탭이 아닌 실제 실행 레시피 라벨을 표시합니다.
+	const collapsedRecipeLabel = $derived(
+		state.queue.length > 0 && state.activeRunRecipeId
+			? (activeRunRecipeDef?.label ?? activeRecipeDef.label)
+			: activeRecipeDef.label,
+	);
 
 	function requestStartBatch(): void {
 		overwriteConfirm.confirmOrArm(() => void controller.startBatch(), counts.staged > 0);
@@ -173,11 +182,18 @@
 </script>
 
 <div class="lumina-batch-recipes-bar">
-	<div class="lumina-batch-recipes" role="tablist">
+	<div
+		class="lumina-batch-recipes"
+		class:is-disabled={isRunningOrPaused}
+		role="radiogroup"
+		aria-label={$tStore("batchStudio.execution.recipeGroupAria")}
+	>
 		{#each recipeDefs as recipe (recipe.id)}
 			{@const isRecipeLocked = recipe.id === "custom-prompt" && !$isProBatch}
 			<button
 				type="button"
+				role="radio"
+				aria-checked={state.activeRecipeId === recipe.id}
 				class="lumina-batch-recipe-tab"
 				class:is-active={state.activeRecipeId === recipe.id}
 				class:is-locked={isRecipeLocked}
@@ -228,7 +244,7 @@
 							state.scopeConfig.scopeMode === "folder" && state.scopeConfig.folderPath
 								? state.scopeConfig.folderPath
 								: $tStore("batchStudio.target.scopeVault"),
-						recipe: activeRecipeDef.label,
+						recipe: collapsedRecipeLabel,
 						count: counts.total > 0 ? counts.total : effectiveMatchedCount,
 					})}
 				</span>
@@ -402,36 +418,62 @@
 		flex-shrink: 0;
 	}
 
+	/* 상단 메인 탭과 위계를 분리하는 세그먼트형 레시피 토글 그룹 */
 	.lumina-batch-recipes {
-		display: flex;
+		display: inline-flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 6px;
+		gap: 2px;
+		padding: 3px;
+		border: 1px solid var(--background-modifier-border);
+		border-radius: 8px;
+		background: var(--background-primary-alt, var(--background-primary));
+	}
+
+	.lumina-batch-recipes.is-disabled {
+		opacity: 0.6;
+		cursor: not-allowed;
 	}
 
 	.lumina-batch-recipe-tab {
 		display: inline-flex;
 		align-items: center;
 		gap: 5px;
-		padding: 5px 10px;
+		box-sizing: border-box;
+		height: auto;
+		min-height: 26px;
+		padding: 4px 10px;
 		border-radius: 6px;
-		border: 1px solid var(--background-modifier-border);
-		background: var(--background-primary);
+		border: none;
+		background: transparent;
+		box-shadow: none;
 		color: var(--text-muted);
 		font-size: 12px;
+		font-weight: 500;
+		line-height: 1.25;
 		cursor: pointer;
+		transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+	}
+
+	.lumina-batch-recipe-tab:hover:not(:disabled):not(.is-active) {
+		background: var(--background-modifier-hover);
+		color: var(--text-normal);
+	}
+
+	.lumina-batch-recipe-tab:focus-visible {
+		outline: 2px solid var(--interactive-accent);
+		outline-offset: 1px;
 	}
 
 	.lumina-batch-recipe-tab:disabled {
-		opacity: 0.55;
 		cursor: not-allowed;
 	}
 
 	.lumina-batch-recipe-tab.is-active {
-		border-color: var(--interactive-accent);
 		background: var(--interactive-accent);
 		color: var(--text-on-accent);
 		font-weight: 600;
+		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
 	}
 
 	.lumina-batch-recipe-tab.is-locked {

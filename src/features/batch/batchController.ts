@@ -10,6 +10,7 @@
 import { App, Notice, TFile } from 'obsidian';
 import type LuminaPlugin from '../../main';
 import {
+	clearBatchQueue,
 	getBatchState,
 	patchBatchState,
 	setBatchQueue,
@@ -306,6 +307,11 @@ export class BatchStudioController {
 			runState: 'completed',
 			rateLimitCountdownSec: null,
 		});
+	}
+
+	/** 실행·일시정지·파일 반영 중이 아닐 때 하단 작업 결과(큐)만 비우고 설정 패널을 펼칩니다. */
+	clearCompletedQueue(): boolean {
+		return clearBatchQueue();
 	}
 
 	/** MCP 핸드오프 등으로 이미 큐에 등록된('queued') 대기 항목들을 그대로 실행합니다. */

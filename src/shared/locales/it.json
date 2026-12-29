@@ -1712,7 +1712,10 @@
       "alreadyRunningNotice": "Un'operazione batch è già in corso. Attendi o interrompila prima di selezionare un'altra cartella.",
       "startBtnFreeLimited": "Avvia batch (Prime {{free}} · +{{locked}} PRO)",
       "confirmOverwriteStaged": "{{count}} proposta/e non revisionata/e verranno scartate. Avviare un nuovo batch?",
-      "runQueuedBtn": "Esegui coda ({{count}})"
+      "runQueuedBtn": "Esegui coda ({{count}})",
+      "recipeGroupAria": "Ricetta batch",
+      "clearResultsBtn": "Chiudi risultati",
+      "confirmClearResults": "Chiudere questo elenco risultati? ({{count}} elemento/i in sospeso verranno cancellati)"
     },
     "queue": {
       "title": "Coda Batch",
@@ -2434,7 +2437,9 @@
     "mergeCleanupArchive": "Sposta nella cartella archivio",
     "mergeCleanupTrash": "Sposta nel cestino",
     "mergeTrashWarning": "La nota secondaria verrà spostata nel cestino dopo il reindirizzamento (ripristinabile).",
-    "mergePreserveAliasLabel": "Mantieni il testo del link nelle altre note ([[Nota mantenuta|Vecchio nome]])",
+    "mergePreserveAliasLabel": "Mantieni il testo originale del link nelle altre note",
+    "mergePreserveAliasHint": "Mantiene visibile \"{{absorbed}}\" nelle altre note e apre \"{{kept}}\" al clic ([[{{kept}}|{{absorbed}}]]).",
+    "mergePreserveAliasGenericHint": "Mantiene visibile il titolo della nota assorbita nelle altre note e apre la nota mantenuta al clic ([[Mantenuta|Assorbita]]).",
     "mergeApplyTrashBtn": "Applica unione e cestina",
     "mergeShowAllDiffBtn": "Mostra diff completo ({{count}} righe)",
     "mergeCollapseDiffBtn": "Comprimi diff",
@@ -2480,7 +2485,8 @@
     "brokenLinkCollapsePreviewsBtn": "Mostra meno file",
     "waitingMetadataCache": "In attesa del completamento dell’indice dei link di Obsidian...",
     "inboxSelectAllLabel": "Seleziona tutte le note in inbox ({{selected}}/{{total}})",
-    "frontmatterCustomKeyHint": "Le chiavi personalizzate ({{keys}}) possono essere compilate singolarmente con la ricetta prompt personalizzato (modalità chiave frontmatter)."
+    "frontmatterCustomKeyHint": "Le chiavi personalizzate ({{keys}}) possono essere compilate singolarmente con la ricetta prompt personalizzato (modalità chiave frontmatter).",
+    "duplicatesTopLimitHint": "Visualizzazione delle {{shown}} coppie più simili su {{total}} rilevate."
   },
   "sourceCapture": {
     "title": "Fonte in Nota",

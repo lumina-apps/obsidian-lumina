@@ -20,7 +20,7 @@ describe('duplicateDetector', () => {
 		const plugin = { indexer: null, settings: {} } as unknown as LuminaPlugin;
 
 		const res = await detectDuplicateNotes(app, plugin);
-		expect(res).toEqual({ ragAvailable: false, pairs: [] });
+		expect(res).toEqual({ ragAvailable: false, pairs: [], totalPairs: 0 });
 	});
 
 	it('코사인 유사도가 임계값 이상인 중복 쌍만 탐지하고 짧은 파일·제외 경로를 걸러낸다', async () => {
@@ -191,8 +191,42 @@ describe('duplicateDetector', () => {
 		const res = await detectDuplicateNotes(app, plugin);
 		expect(res.ragAvailable).toBe(true);
 		expect(res.pairs).toHaveLength(1);
+		expect(res.totalPairs).toBe(1);
 		expect(res.pairs[0].pathA).toBe('Notes/a.md');
 		expect(res.pairs[0].pathB).toBe('Notes/b.md');
 		expect(res.pairs[0].similarity).toBeCloseTo(1, 5);
+	});
+
+	it('고유 중복 쌍이 100개를 초과하면 pairs는 상위 100건만 반환하고 totalPairs에는 실제 전체 개수를 유지한다', async () => {
+		const clusterCount = 120;
+		const files: TFile[] = [];
+		const centroids = new Map<string, Float32Array>();
+
+		for (let k = 0; k < clusterCount; k++) {
+			const vec = new Float32Array(clusterCount);
+			vec[k] = 1;
+			const pathA = `Notes/c${String(k).padStart(3, '0')}-a.md`;
+			const pathB = `Notes/c${String(k).padStart(3, '0')}-b.md`;
+			files.push(makeFile(pathA, 250, 2000), makeFile(pathB, 240, 1500));
+			centroids.set(pathA, vec);
+			centroids.set(pathB, vec);
+		}
+
+		const app = {
+			vault: { getMarkdownFiles: () => files },
+			metadataCache: { getFileCache: () => null },
+		} as unknown as App;
+		const plugin = {
+			settings: { connections: { embedding: { mode: 'default' } }, rag: { duplicateThreshold: 0.9 } },
+			indexer: {
+				indexedChildChunks: [],
+				documentCentroids: centroids,
+			},
+		} as unknown as LuminaPlugin;
+
+		const res = await detectDuplicateNotes(app, plugin);
+		expect(res.ragAvailable).toBe(true);
+		expect(res.pairs).toHaveLength(100);
+		expect(res.totalPairs).toBe(120);
 	});
 });

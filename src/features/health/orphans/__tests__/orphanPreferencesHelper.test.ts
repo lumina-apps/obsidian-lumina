@@ -107,4 +107,24 @@ describe('orphanPreferencesHelper', () => {
 		await persistOrphanPreferences(failingPlugin, nextPrefs);
 		expect(logSpy).toHaveBeenCalledWith('batch', expect.any(Error));
 	});
+
+	it('부분 패치 저장 시 최신 orphanNotes의 다른 필드를 덮어쓰지 않고 보존한다', async () => {
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
+		settings.orphanNotes = {
+			...DEFAULT_ORPHAN_PREFERENCES,
+			mode: 'no-backlinks',
+			gracePeriodDays: 21,
+			ignoredFolders: ['Drafts'],
+			ignoredTags: ['moc'],
+		};
+		const saveSettings = vi.fn(async () => undefined);
+		const plugin = { settings, saveSettings } as unknown as LuminaPlugin;
+
+		const updated = await persistOrphanPreferences(plugin, { gracePeriodDays: 5 });
+		expect(updated.mode).toBe('no-backlinks');
+		expect(updated.gracePeriodDays).toBe(5);
+		expect(updated.ignoredFolders).toEqual(['Drafts']);
+		expect(updated.ignoredTags).toEqual(['moc']);
+		expect(settings.orphanNotes).toEqual(updated);
+	});
 });

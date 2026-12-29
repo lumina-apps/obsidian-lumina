@@ -1712,7 +1712,10 @@
       "alreadyRunningNotice": "已有批量任务正在运行，请等待完成或停止后再切换文件夹。",
       "startBtnFreeLimited": "开始批处理（前 {{free}} 篇 · 另 {{locked}} 篇需 PRO）",
       "confirmOverwriteStaged": "{{count}} 个未审阅的建议将被丢弃。确定开始新批量任务吗？",
-      "runQueuedBtn": "运行已入队项 ({{count}})"
+      "runQueuedBtn": "运行已入队项 ({{count}})",
+      "recipeGroupAria": "批处理任务类型",
+      "clearResultsBtn": "关闭结果",
+      "confirmClearResults": "仍有 {{count}} 个未完成项。确定关闭此结果列表吗？"
     },
     "queue": {
       "title": "任务队列",
@@ -2434,7 +2437,9 @@
     "mergeCleanupArchive": "移动到归档文件夹",
     "mergeCleanupTrash": "移至系统废纸篓",
     "mergeTrashWarning": "反向链接重定向完成后，将把次要笔记移至废纸篓（可通过回滚恢复）。",
-    "mergePreserveAliasLabel": "保留其他笔记中的链接显示名 ([[保留笔记|原名称]])",
+    "mergePreserveAliasLabel": "保留其他笔记中原有的链接文字",
+    "mergePreserveAliasHint": "其他笔记仍显示“{{absorbed}}”，点击时跳转到“{{kept}}”（[[{{kept}}|{{absorbed}}]]）。",
+    "mergePreserveAliasGenericHint": "其他笔记仍显示被合并笔记的名称，点击时跳转到保留笔记（[[保留|被合并]]）。",
     "mergeApplyTrashBtn": "应用合并并移入废纸篓",
     "mergeShowAllDiffBtn": "展开完整 Diff（{{count}} 行）",
     "mergeCollapseDiffBtn": "折叠 Diff",
@@ -2480,7 +2485,8 @@
     "brokenLinkCollapsePreviewsBtn": "收起预览",
     "waitingMetadataCache": "正在等待 Obsidian 链接索引加载完成...",
     "inboxSelectAllLabel": "全选收件箱笔记 ({{selected}}/{{total}})",
-    "frontmatterCustomKeyHint": "自定义键（{{keys}}）可通过自定义提示词配方（frontmatter-key 模式）逐项填充。"
+    "frontmatterCustomKeyHint": "自定义键（{{keys}}）可通过自定义提示词配方（frontmatter-key 模式）逐项填充。",
+    "duplicatesTopLimitHint": "已检测到 {{total}} 组，当前仅显示相似度最高的前 {{shown}} 组。"
   },
   "sourceCapture": {
     "title": "多源笔记捕获",

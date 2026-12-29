@@ -1712,7 +1712,10 @@
       "alreadyRunningNotice": "已有批次作業正在執行中，請等待完成或停止後再選擇新資料夾。",
       "startBtnFreeLimited": "開始批次處理（前 {{free}} 篇 · 另 {{locked}} 篇需 PRO）",
       "confirmOverwriteStaged": "{{count}} 個未審閱的建議將被捨棄。確定開始新批次任務嗎？",
-      "runQueuedBtn": "執行已排隊項目 ({{count}})"
+      "runQueuedBtn": "執行已排隊項目 ({{count}})",
+      "recipeGroupAria": "批次處理任務類型",
+      "clearResultsBtn": "關閉結果",
+      "confirmClearResults": "仍有 {{count}} 個未完成項目。確定要關閉此結果清單嗎？"
     },
     "queue": {
       "title": "任務佇列",
@@ -2434,7 +2437,9 @@
     "mergeCleanupArchive": "移動至封存資料夾",
     "mergeCleanupTrash": "移至系統垃圾桶",
     "mergeTrashWarning": "反向連結重新導向完成後，會將次要筆記移至垃圾桶（可透過回滾復原）。",
-    "mergePreserveAliasLabel": "保留其他筆記中的連結顯示名稱 ([[保留筆記|原名稱]])",
+    "mergePreserveAliasLabel": "保留其他筆記中原有的連結文字",
+    "mergePreserveAliasHint": "其他筆記仍顯示「{{absorbed}}」，點擊時跳轉到「{{kept}}」（[[{{kept}}|{{absorbed}}]]）。",
+    "mergePreserveAliasGenericHint": "其他筆記仍顯示被合併筆記的名稱，點擊時跳轉到保留筆記（[[保留|被合併]]）。",
     "mergeApplyTrashBtn": "套用合併並移至垃圾桶",
     "mergeShowAllDiffBtn": "展開完整 Diff（{{count}} 行）",
     "mergeCollapseDiffBtn": "收合 Diff",
@@ -2480,7 +2485,8 @@
     "brokenLinkCollapsePreviewsBtn": "收合預覽",
     "waitingMetadataCache": "正在等待 Obsidian 連結索引載入完成...",
     "inboxSelectAllLabel": "全選收件匣筆記 ({{selected}}/{{total}})",
-    "frontmatterCustomKeyHint": "自訂鍵（{{keys}}）可透過自訂提示詞配方（frontmatter-key 模式）逐項填補。"
+    "frontmatterCustomKeyHint": "自訂鍵（{{keys}}）可透過自訂提示詞配方（frontmatter-key 模式）逐項填補。",
+    "duplicatesTopLimitHint": "共偵測到 {{total}} 組，目前僅顯示相似度最高的前 {{shown}} 組。"
   },
   "sourceCapture": {
     "title": "多源筆記擷取",

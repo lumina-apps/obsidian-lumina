@@ -2,6 +2,7 @@
  * Lumina 볼트 건강검진(Vault Health & Gardener) 도메인 타입 정의.
  */
 
+import type { BatchDiffLine } from './batch.types';
 import type { OrphanNoteItem } from './orphan.types';
 
 /** 볼트 건강검진 뷰 메인 탭 식별자 */
@@ -23,6 +24,12 @@ export interface VaultHealthPreferences {
 	/** 누락 검사 대상 필수 프론트매터 키 목록 (기본 ['tags']) */
 	requiredFrontmatterKeys: string[];
 }
+
+/** 중복 노트 병합 시 흡수 노트가 이동하는 기본 아카이브 폴더 */
+export const DEFAULT_DUPLICATE_ARCHIVE_FOLDER = 'Archive/Duplicates';
+
+/** 방치된 인박스 노트 일괄 이관 시 사용하는 기본 아카이브 폴더 */
+export const DEFAULT_INBOX_ARCHIVE_FOLDER = 'Archive/Processed';
 
 /** 기본 볼트 건강검진 환경설정 */
 export const DEFAULT_VAULT_HEALTH_PREFERENCES: VaultHealthPreferences = {
@@ -89,6 +96,57 @@ export interface DuplicateNotePair {
 	sizeB: number;
 	mtimeA: number;
 	mtimeB: number;
+}
+
+/** 중복 노트 병합 시 흡수 노트 정리 방식 */
+export type DuplicateCleanupMode = 'archive' | 'trash';
+
+/** 영향받는 백링크 파일별 사전 분석 요약 */
+export interface AffectedBacklinkSummary {
+	path: string;
+	isCanvas: boolean;
+	replacedCount: number;
+	hasEmbed: boolean;
+	lostSubpaths: string[];
+	staleCacheSkipped: boolean;
+}
+
+/** 중복 병합 AI 초안 및 영향 범위 제안 */
+export interface DuplicateMergeProposal {
+	pairId: string;
+	keepPath: string;
+	archivePath: string;
+	archiveFolder: string;
+	originalKeepContent: string;
+	mergedContent: string;
+	diffLines: BatchDiffLine[];
+	backlinkPaths: string[];
+	tokensUsed: number;
+	cleanupMode?: DuplicateCleanupMode;
+	preserveContextAlias?: boolean;
+	baselineKeepRaw?: string;
+	baselineArchiveRaw?: string;
+	baselineKeepMtime?: number;
+	baselineArchiveMtime?: number;
+	affectedBacklinks?: AffectedBacklinkSummary[];
+	mergedAliasesAdded?: string[];
+}
+
+/** 중복 노트 지능형 통합의 탭 공통 설정 (연속 병합 및 탭 전환 시 유지) */
+export interface DuplicateMergeOptionsState {
+	cleanupMode: DuplicateCleanupMode;
+	archiveFolder: string;
+	preserveContextAlias: boolean;
+	providerId: string;
+	modelId: string;
+}
+
+/** 중복 노트 지능형 통합 패널의 활성 쌍 런타임 세션 상태 */
+export interface DuplicateMergeSessionState {
+	pairId: string;
+	keepSide: 'A' | 'B';
+	showFullDiff: boolean;
+	proposal: DuplicateMergeProposal | null;
 }
 
 /** 깨진 링크 1차 로컬·RAG 대체 후보 */
@@ -160,6 +218,8 @@ export interface HealthScanReport {
 	totalIssues: number;
 	ragAvailable: boolean;
 	duplicates: DuplicateNotePair[];
+	/** 실제 탐지된 전체 중복 쌍 수 (`duplicates`는 상위 100건만 보관, 레거시 캐시 호환용 선택 필드) */
+	totalDuplicates?: number;
 	orphans: OrphanNoteItem[];
 	brokenLinks: BrokenLinkIssue[];
 	tagFragments: TagFragmentGroup[];
@@ -173,4 +233,17 @@ export interface HealthScanReport {
 		tagHygiene: HealthCategoryScore;
 		staleTasks: HealthCategoryScore;
 	};
+}
+
+/**
+ * 리포트에서 실제 탐지된 전체 중복 쌍 수를 안전하게 반환합니다.
+ * 레거시 캐시처럼 `totalDuplicates`가 없으면 `duplicates.length`로 폴백합니다.
+ */
+export function getTotalDuplicatesCount(
+	report: Pick<HealthScanReport, 'duplicates' | 'totalDuplicates'>,
+): number {
+	if (typeof report.totalDuplicates === 'number' && Number.isFinite(report.totalDuplicates)) {
+		return Math.max(report.duplicates.length, Math.floor(report.totalDuplicates));
+	}
+	return report.duplicates.length;
 }

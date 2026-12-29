@@ -13,8 +13,10 @@ import {
 	setHealthReport,
 } from '../../../core/store/healthStore';
 import { initProjectStore } from '../../../core/store/projectStore';
+import { t } from '../../../shared/locales/helpers';
 import { DEFAULT_PROJECT_ID } from '../../../shared/types/project.types';
 import type { HealthScanReport } from '../../../shared/types/health.types';
+import * as duplicateMergeFixer from '../fixers/duplicateMergeFixer';
 import * as healthPersistence from '../healthReportPersistence';
 import * as healthScanner from '../scanners/healthScanner';
 import VaultHealthPanel from './VaultHealthPanel.svelte';
@@ -231,10 +233,92 @@ describe('VaultHealthPanel.svelte', () => {
 		expect(scanSpy).not.toHaveBeenCalled();
 		expect(saveSpy).not.toHaveBeenCalled();
 		expect(resolvedHolder.cb).not.toBeNull();
+		// Overview 탭에서도 대기 안내를 표시하고 수동 재스캔 버튼을 비활성화해야 함
+		expect(container.querySelector('.lumina-health-hero__sub')?.textContent).toContain(
+			'Waiting for Obsidian link index',
+		);
+		expect(
+			(container.querySelector('.lumina-health-rescan-btn') as HTMLButtonElement).disabled,
+		).toBe(true);
 
 		// 링크 해석 완료('resolved') 시 스캔 실행 및 디스크 캐시 저장
 		metadataCache.initialized = true;
 		resolvedHolder.cb?.();
+		await new Promise((r) => setTimeout(r, 10));
+		flushSync();
+
+		expect(scanSpy).toHaveBeenCalledTimes(1);
+		expect(saveSpy).toHaveBeenCalledTimes(1);
+		expect(
+			(container.querySelector('.lumina-health-rescan-btn') as HTMLButtonElement).disabled,
+		).toBe(false);
+	});
+
+	it('히스토리 롤백 후 즉시 재스캔하지 않고 metadataCache resolved 이벤트 이후 재스캔과 캐시 저장을 수행한다', async () => {
+		const rollbackMod = await import('../../../core/vault/snapshotRollback');
+		vi.spyOn(rollbackMod, 'rollbackHistoryEntryById').mockResolvedValue(1);
+		vi.spyOn(healthPersistence, 'hydrateHealthReportFromDisk').mockResolvedValue(true);
+		const saveSpy = vi.spyOn(healthPersistence, 'saveHealthReportCache').mockResolvedValue(undefined);
+		const scanSpy = vi.spyOn(healthScanner, 'runVaultHealthScan').mockResolvedValue(createSampleReport());
+
+		const { addBatchHistoryEntry } = await import('../../../core/store/batchStore');
+		addBatchHistoryEntry({
+			id: 'h-post-mutation',
+			timestamp: Date.now(),
+			recipeId: 'autolink',
+			appliedCount: 1,
+			rolledBack: false,
+			source: 'health',
+			actionLabel: 'Fix link',
+			snapshots: [{ path: 'Notes/Alpha.md', originalRawContent: 'old' }],
+		});
+
+		const resolvedListeners: Array<() => void> = [];
+		const metadataCache: Record<string, unknown> = {
+			initialized: true,
+			on: vi.fn((event: string, cb: () => void) => {
+				if (event === 'resolved') resolvedListeners.push(cb);
+				return { event, cb };
+			}),
+			offref: vi.fn(),
+		};
+
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+		const plugin = {
+			app: {
+				vault: {
+					getMarkdownFiles: vi.fn(() => []),
+					getAllLoadedFiles: vi.fn(() => []),
+					getAbstractFileByPath: vi.fn(() => null),
+				},
+				metadataCache,
+				workspace: { onLayoutReady: vi.fn() },
+			},
+			settings,
+		} as unknown as LuminaPlugin;
+
+		setHealthReport(createSampleReport(), DEFAULT_PROJECT_ID);
+		setHealthActiveTab('history');
+
+		mounted = mount(VaultHealthPanel, { target: container, props: { plugin } });
+		flushSync();
+
+		const rollbackBtn = container.querySelector('.lumina-batch-btn') as HTMLButtonElement;
+		rollbackBtn.click();
+		flushSync();
+		const confirmBtn = container.querySelector(
+			'.lumina-batch-confirm-inline button.mod-warning',
+		) as HTMLButtonElement;
+		confirmBtn.click();
+		await new Promise((r) => setTimeout(r, 10));
+		flushSync();
+
+		// 롤백 직후 0ms 시점에는 아직 스캔이 실행되지 않아야 함
+		expect(scanSpy).not.toHaveBeenCalled();
+		expect(resolvedListeners.length).toBeGreaterThan(0);
+
+		// resolved 이벤트 수신 후 재스캔 및 캐시 저장 실행
+		resolvedListeners[0]();
 		await new Promise((r) => setTimeout(r, 10));
 		flushSync();
 
@@ -272,5 +356,106 @@ describe('VaultHealthPanel.svelte', () => {
 		expect(container.querySelector('.lumina-health-pane-state')?.textContent).toContain(
 			'Scan exploded',
 		);
+	});
+
+	it('중복 노트 탭에서 생성한 지능형 통합 초안과 옵션은 개요 탭 이동 후 복귀해도 유지된다', async () => {
+		vi.spyOn(healthPersistence, 'hydrateHealthReportFromDisk').mockResolvedValue(true);
+		vi.spyOn(healthPersistence, 'saveHealthReportCache').mockResolvedValue(undefined);
+		vi.spyOn(duplicateMergeFixer, 'proposeDuplicateMerge').mockResolvedValue({
+			pairId: 'dup-1',
+			keepPath: 'Notes/Alpha.md',
+			archivePath: 'Notes/Beta.md',
+			archiveFolder: 'Archive/Duplicates',
+			originalKeepContent: 'alpha',
+			mergedContent: 'alpha + beta',
+			diffLines: [{ type: 'added', text: 'alpha + beta' }],
+			backlinkPaths: [],
+			tokensUsed: 20,
+			cleanupMode: 'archive',
+			preserveContextAlias: false,
+			baselineKeepMtime: 1000,
+			baselineArchiveMtime: 1000,
+		});
+
+		const report = createSampleReport();
+		report.duplicates[0].mtimeA = 1000;
+		report.duplicates[0].mtimeB = 1000;
+		setHealthReport(report, DEFAULT_PROJECT_ID);
+		setHealthActiveTab('duplicates');
+
+		const plugin = createMockPlugin();
+		mounted = mount(VaultHealthPanel, { target: container, props: { plugin } });
+		flushSync();
+
+		(container.querySelector('.is-pro-action') as HTMLButtonElement).click();
+		flushSync();
+
+		const draftBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+			b.textContent?.includes(t('vaultHealth.mergeDraftBtn')),
+		) as HTMLButtonElement;
+		draftBtn.click();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(container.querySelector('.lumina-health-merge-preview')).not.toBeNull();
+		});
+
+		const aliasCheckbox = container.querySelector<HTMLInputElement>(
+			'.lumina-health-checkbox-label input[type="checkbox"]',
+		)!;
+		aliasCheckbox.click();
+		flushSync();
+		expect(aliasCheckbox.checked).toBe(true);
+
+		// 개요 탭으로 이동 후 다시 중복 노트 탭으로 복귀
+		const overviewTab = container.querySelector(
+			'.lumina-health-tab[data-tab="overview"]',
+		) as HTMLButtonElement;
+		overviewTab.click();
+		flushSync();
+		expect(container.querySelector('.lumina-health-merge-preview')).toBeNull();
+
+		const dupTab = container.querySelector(
+			'.lumina-health-tab[data-tab="duplicates"]',
+		) as HTMLButtonElement;
+		dupTab.click();
+		flushSync();
+
+		// 초안 미리보기와 체크박스 상태가 그대로 복원되어야 함
+		expect(container.querySelector('.lumina-health-merge-preview')).not.toBeNull();
+		expect(container.textContent).toContain('alpha + beta');
+		const restoredCheckbox = container.querySelector<HTMLInputElement>(
+			'.lumina-health-checkbox-label input[type="checkbox"]',
+		)!;
+		expect(restoredCheckbox.checked).toBe(true);
+	});
+
+	it('totalDuplicates가 표시 상한(duplicates.length)보다 크면 개요·탭에 실제 전체 개수를 표시하고 중복 탭에 상한 안내를 렌더링한다', () => {
+		vi.spyOn(healthPersistence, 'hydrateHealthReportFromDisk').mockResolvedValue(true);
+		vi.spyOn(healthPersistence, 'saveHealthReportCache').mockResolvedValue(undefined);
+
+		const report = createSampleReport();
+		report.totalDuplicates = 142;
+		setHealthReport(report, DEFAULT_PROJECT_ID);
+
+		const plugin = createMockPlugin();
+		mounted = mount(VaultHealthPanel, { target: container, props: { plugin } });
+		flushSync();
+
+		const dupCardPill = container.querySelector(
+			'.lumina-health-card[data-category="duplicates"] .lumina-health-pill',
+		);
+		expect(dupCardPill?.textContent?.trim()).toBe('142');
+
+		const dupTab = container.querySelector(
+			'.lumina-health-tab[data-tab="duplicates"]',
+		) as HTMLButtonElement;
+		expect(dupTab.textContent).toContain('(142)');
+
+		dupTab.click();
+		flushSync();
+
+		const limitHint = container.querySelector('.lumina-health-limit-hint');
+		expect(limitHint?.textContent).toContain('142');
+		expect(limitHint?.textContent).toContain('1');
 	});
 });

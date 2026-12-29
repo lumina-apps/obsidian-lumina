@@ -6,6 +6,8 @@ import { TFile, Platform, type App } from 'obsidian';
 import type LuminaPlugin from '../../../../main';
 import { DEFAULT_SETTINGS } from '../../../../core/settings/defaultSettings';
 import { resetBatchStore, getBatchState } from '../../../../core/store/batchStore';
+import { initProjectStore, setActiveProject } from '../../../../core/store/projectStore';
+import { DEFAULT_PROJECT_ID } from '../../../../shared/types/project.types';
 import { BATCH_STUDIO_VIEW_TYPE } from '../../../../shared/constants/viewTypes';
 import * as viewHelper from '../../../../core/views/viewHelper';
 import { DEFAULT_ORPHAN_PREFERENCES } from '../../../../shared/utils/orphanUtils';
@@ -632,5 +634,112 @@ describe('BatchOrphanTab HITL 확인 다이얼로그 (ORP-10)', () => {
 		});
 
 		await unmount(component);
+	});
+
+	it('활성 프로젝트 전환 시 체크·선택·확인 바 상태를 초기화하고 새 프로젝트 제외 경로로 재스캔한다', async () => {
+		initProjectStore(
+			[
+				{
+					id: DEFAULT_PROJECT_ID,
+					name: 'Default',
+					ragIncludedPaths: [],
+					ragExcludedPaths: [],
+					historySubfolder: '',
+					defaultProviderId: '',
+					defaultModelId: '',
+					systemPromptId: '',
+					createdAt: 0,
+				},
+				{
+					id: 'proj-b',
+					name: 'Project B',
+					ragIncludedPaths: [],
+					ragExcludedPaths: ['Orphan'],
+					historySubfolder: '',
+					defaultProviderId: '',
+					defaultModelId: '',
+					systemPromptId: '',
+					createdAt: 0,
+				},
+			],
+			DEFAULT_PROJECT_ID,
+		);
+
+		const orphanA = makeFile('Orphan/a.md', 150);
+		const keepB = makeFile('ProjB/b.md', 180);
+		const allFiles = [orphanA, keepB];
+		const mockApp = {
+			vault: {
+				configDir: '.obsidian',
+				getMarkdownFiles: () => allFiles,
+				getAllLoadedFiles: () => allFiles,
+				getAbstractFileByPath: (p: string) => allFiles.find((f) => f.path === p) ?? null,
+				read: vi.fn(async () => '본문'),
+				cachedRead: vi.fn(async () => '본문'),
+				on: vi.fn(() => ({})),
+				offref: vi.fn(),
+			},
+			metadataCache: {
+				resolvedLinks: {},
+				getFileCache: () => null,
+				on: vi.fn(() => ({})),
+				offref: vi.fn(),
+			},
+			fileManager: { trashFile: vi.fn() },
+			workspace: { openLinkText: vi.fn() },
+		} as unknown as App;
+
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
+		settings.orphanNotes = { ...DEFAULT_ORPHAN_PREFERENCES, gracePeriodDays: 0 };
+
+		const mockPlugin = {
+			app: mockApp,
+			settings,
+			saveSettings: vi.fn(async () => undefined),
+		} as unknown as LuminaPlugin;
+
+		const component = mount(BatchOrphanTab, {
+			target: container,
+			props: { plugin: mockPlugin },
+		});
+
+		try {
+			await vi.waitFor(() => {
+				flushSync();
+				expect(container.querySelectorAll('.lumina-orphan-item')).toHaveLength(2);
+			});
+
+			// 체크박스 선택 후 일괄 삭제 확인 바를 열어 둠
+			const cb = container.querySelector('.lumina-orphan-item input[type="checkbox"]') as HTMLInputElement;
+			cb.checked = true;
+			cb.dispatchEvent(new Event('change', { bubbles: true }));
+			flushSync();
+			(container.querySelector('.lumina-orphan-bulk-bar .lumina-orphan-btn.is-danger') as HTMLButtonElement).click();
+			flushSync();
+			expect(container.querySelector('.lumina-orphan-confirm-row')).not.toBeNull();
+
+			// 프로젝트 전환 -> 확인 바·체크 초기화 + Orphan 폴더 제외 재스캔
+			setActiveProject('proj-b');
+
+			await vi.waitFor(() => {
+				flushSync();
+				const rendered = Array.from(container.querySelectorAll('.lumina-orphan-item'));
+				expect(rendered).toHaveLength(1);
+				expect(rendered[0].textContent).toContain('b');
+			});
+			expect(container.querySelector('.lumina-orphan-confirm-row')).toBeNull();
+			const bulkButtons = Array.from(
+				container.querySelectorAll<HTMLButtonElement>('.lumina-orphan-bulk-bar button'),
+			);
+			expect(bulkButtons.length).toBeGreaterThan(0);
+			expect(bulkButtons.every((b) => b.disabled)).toBe(true);
+			const itemCheckbox = container.querySelector(
+				'.lumina-orphan-item input[type="checkbox"]',
+			) as HTMLInputElement;
+			expect(itemCheckbox.checked).toBe(false);
+		} finally {
+			initProjectStore([], DEFAULT_PROJECT_ID);
+			await unmount(component);
+		}
 	});
 });

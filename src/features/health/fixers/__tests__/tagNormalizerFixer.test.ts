@@ -83,6 +83,23 @@ describe('tagNormalizerFixer', () => {
 		);
 	});
 
+	it('마크다운 헤딩 앵커 링크·이미지·위키링크 앵커는 보존하고 괄호 안 일반 태그는 정규화한다', () => {
+		const raw = [
+			'[개요](#AI)와 [문서](note.md#AI)와 ![img](pic.png#AI)는 유지됩니다.',
+			'위키링크 [[#AI]], [[#AI|개요]], [[note#AI]], ![[note#AI]]도 유지됩니다.',
+			'하지만 괄호 (#AI) 및 일반 태그 #AI 와 [라벨](#AI) 옆 #AI 는 정규화됩니다.',
+		].join('\n');
+
+		const updated = replaceTagsInMarkdown(raw, ['AI', 'ai'], 'ai');
+		expect(updated).toBe(
+			[
+				'[개요](#AI)와 [문서](note.md#AI)와 ![img](pic.png#AI)는 유지됩니다.',
+				'위키링크 [[#AI]], [[#AI|개요]], [[note#AI]], ![[note#AI]]도 유지됩니다.',
+				'하지만 괄호 (#ai) 및 일반 태그 #ai 와 [라벨](#AI) 옆 #ai 는 정규화됩니다.',
+			].join('\n'),
+		);
+	});
+
 	it('미리보기·일괄 적용 후 공용 히스토리에서 원클릭 롤백이 가능하다', async () => {
 		const fileA = makeFile('Notes/a.md');
 		const original = '---\ntags: [AI]\n---\nHello #AI\n';

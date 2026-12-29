@@ -4,7 +4,9 @@ import type LuminaPlugin from '../../../main';
 import { createProvider } from '../../../core/llm-providers';
 import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
 import {
+	addBatchHistoryEntry,
 	batchQueueCounts,
+	clearBatchQueue,
 	getBatchState,
 	patchBatchState,
 	resetBatchStore,
@@ -1559,5 +1561,73 @@ describe('BatchStudioController', () => {
 		expect(state.sampleResult).toBeNull();
 		expect(state.sampleNoChanges).toBe(false);
 		expect(state.sampleError).toBeNull();
+	});
+
+	it('clearBatchQueue / clearCompletedQueue는 실행·일시정지·반영 중에는 차단되고 완료 상태에서는 하단 큐만 정리한다', () => {
+		const controller = new BatchStudioController(mockPlugin);
+		addBatchHistoryEntry({
+			id: 'hist-keep',
+			timestamp: Date.now(),
+			recipeId: 'frontmatter',
+			appliedCount: 1,
+			rolledBack: false,
+			snapshots: [{ path: 'a.md', originalRawContent: 'orig' }],
+		});
+		patchBatchState({
+			activeRecipeId: 'autolink',
+			activeRunRecipeId: 'frontmatter',
+			activeRunHistoryId: 'hist-keep',
+			isConfigCollapsed: true,
+			queueFilter: 'staged',
+			selectedPath: 'a.md',
+			scopeConfig: {
+				scopeMode: 'folder',
+				folderPath: 'Notes',
+				tagFilter: '#work',
+				skipIfAlreadyHasTarget: false,
+				minContentLength: 120,
+				orphanFilter: 'isolated',
+			},
+			queue: [
+				{
+					path: 'a.md',
+					basename: 'a',
+					status: 'staged',
+					selected: true,
+				},
+			],
+		});
+
+		// running / paused / isApplying 중에는 차단됨
+		patchBatchState({ runState: 'running' });
+		expect(clearBatchQueue()).toBe(false);
+		expect(getBatchState().queue).toHaveLength(1);
+
+		patchBatchState({ runState: 'paused' });
+		expect(controller.clearCompletedQueue()).toBe(false);
+		expect(getBatchState().queue).toHaveLength(1);
+
+		patchBatchState({ runState: 'completed', isApplying: true });
+		expect(controller.clearCompletedQueue()).toBe(false);
+		expect(getBatchState().queue).toHaveLength(1);
+
+		// 완료 & 비반영 상태에서는 하단 큐만 정리하고 히스토리·상단 설정·선택 레시피는 보존
+		patchBatchState({ runState: 'completed', isApplying: false });
+		expect(controller.clearCompletedQueue()).toBe(true);
+
+		const cleared = getBatchState();
+		expect(cleared.queue).toEqual([]);
+		expect(cleared.runState).toBe('idle');
+		expect(cleared.activeRunRecipeId).toBeNull();
+		expect(cleared.selectedPath).toBeNull();
+		expect(cleared.queueFilter).toBe('all');
+		expect(cleared.activeRunHistoryId).toBeNull();
+		expect(cleared.isConfigCollapsed).toBe(false);
+		expect(cleared.activeRecipeId).toBe('autolink');
+		expect(cleared.scopeConfig.folderPath).toBe('Notes');
+		expect(cleared.history).toHaveLength(1);
+
+		// 이미 비어 있으면 false 반환
+		expect(controller.clearCompletedQueue()).toBe(false);
 	});
 });

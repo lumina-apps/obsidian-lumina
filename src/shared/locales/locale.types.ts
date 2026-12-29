@@ -1706,6 +1706,9 @@ export interface TranslationBatchStudioExecution {
   rateLimitWaiting: string;
   alreadyRunningNotice: string;
   confirmOverwriteStaged: string;
+  recipeGroupAria: string;
+  clearResultsBtn: string;
+  confirmClearResults: string;
 }
 
 export interface TranslationBatchStudioQueue {
@@ -2428,6 +2431,8 @@ export interface TranslationVaultHealth {
   mergeCleanupTrash: string;
   mergeTrashWarning: string;
   mergePreserveAliasLabel: string;
+  mergePreserveAliasHint: string;
+  mergePreserveAliasGenericHint: string;
   mergeApplyTrashBtn: string;
   mergeShowAllDiffBtn: string;
   mergeCollapseDiffBtn: string;
@@ -2489,6 +2494,7 @@ export interface TranslationVaultHealth {
   waitingMetadataCache: string;
   inboxSelectAllLabel: string;
   frontmatterCustomKeyHint: string;
+  duplicatesTopLimitHint: string;
 }
 
 export interface TranslationSourceCapture {

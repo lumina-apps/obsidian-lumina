@@ -9,7 +9,10 @@ import type { App } from 'obsidian';
 import type LuminaPlugin from '../../../main';
 import { resolveVaultHealthPreferences, type HealthScanReport } from '../../../shared/types/health.types';
 import { calculateHealthScore } from '../../../shared/utils/healthScoreUtils';
-import { resolveOrphanPreferences } from '../../../shared/utils/orphanUtils';
+import {
+	resolveEffectiveHealthIgnoredFolders,
+	resolveOrphanPreferences,
+} from '../../../shared/utils/orphanUtils';
 import { scanOrphanNotes } from '../orphans/orphanScanner';
 import { scanBrokenLinks } from './brokenLinkScanner';
 import { detectDuplicateNotes } from './duplicateDetector';
@@ -44,6 +47,7 @@ export async function runVaultHealthScan(
 	const activeProj = plugin.settings?.projects?.list?.find((p) => p.id === activeProjectId);
 	const excludedPaths = activeProj?.ragExcludedPaths ?? [];
 	const orphanPrefs = resolveOrphanPreferences(plugin.settings?.orphanNotes);
+	const effectiveIgnoredFolders = resolveEffectiveHealthIgnoredFolders(orphanPrefs);
 	const healthPrefs = resolveVaultHealthPreferences(plugin.settings?.vaultHealth);
 
 	opts.onProgress?.('orphans', 15);
@@ -57,7 +61,7 @@ export async function runVaultHealthScan(
 		showIgnored: false,
 		sortBy: 'mtime-desc',
 		ignoredPaths: orphanPrefs.ignoredPaths,
-		ignoredFolders: orphanPrefs.ignoredFolders,
+		ignoredFolders: effectiveIgnoredFolders,
 		ignoredTags: orphanPrefs.ignoredTags,
 		excludedPaths,
 	});
@@ -68,14 +72,14 @@ export async function runVaultHealthScan(
 	opts.onProgress?.('broken-links', 35);
 	const brokenLinks = scanBrokenLinks(plugin.app, {
 		excludedPaths,
-		ignoredFolders: orphanPrefs.ignoredFolders,
+		ignoredFolders: effectiveIgnoredFolders,
 		ignoredTags: orphanPrefs.ignoredTags,
 	});
 
 	opts.onProgress?.('tags', 50);
 	const tagRes = scanTagHygiene(plugin.app, {
 		excludedPaths,
-		ignoredFolders: orphanPrefs.ignoredFolders,
+		ignoredFolders: effectiveIgnoredFolders,
 		ignoredTags: orphanPrefs.ignoredTags,
 		requiredFrontmatterKeys: healthPrefs.requiredFrontmatterKeys,
 	});
@@ -84,7 +88,7 @@ export async function runVaultHealthScan(
 	const staleTasks = scanStaleTasksAndInbox(plugin.app, {
 		excludedPaths,
 		ignoredPaths: orphanPrefs.ignoredPaths,
-		ignoredFolders: orphanPrefs.ignoredFolders,
+		ignoredFolders: effectiveIgnoredFolders,
 		ignoredTags: orphanPrefs.ignoredTags,
 		staleTaskDays: healthPrefs.staleTaskDays,
 		inboxFolders: healthPrefs.inboxFolders,
@@ -95,7 +99,7 @@ export async function runVaultHealthScan(
 	const dupRes = await detectDuplicateNotes(plugin.app, plugin, {
 		excludedPaths,
 		ignoredPaths: orphanPrefs.ignoredPaths,
-		ignoredFolders: orphanPrefs.ignoredFolders,
+		ignoredFolders: effectiveIgnoredFolders,
 		ignoredTags: orphanPrefs.ignoredTags,
 		signal: opts.signal,
 		onProgress: (p) => opts.onProgress?.('duplicates', 75 + Math.round(p * 0.25)),
@@ -104,11 +108,12 @@ export async function runVaultHealthScan(
 		throw new DOMException('Aborted', 'AbortError');
 	}
 
+	const totalDuplicates = dupRes.totalPairs;
 	const tagHygieneIssueCount = tagRes.tagFragments.length + tagRes.missingFrontmatter.length;
 	const { score, breakdown } = calculateHealthScore(
 		orphanRes.totalMarkdown,
 		{
-			duplicates: dupRes.pairs.length,
+			duplicates: totalDuplicates,
 			orphans: orphanRes.items.length,
 			brokenLinks: brokenLinks.length,
 			tagHygiene: tagHygieneIssueCount,
@@ -118,7 +123,7 @@ export async function runVaultHealthScan(
 	);
 
 	const totalIssues =
-		dupRes.pairs.length +
+		totalDuplicates +
 		orphanRes.items.length +
 		brokenLinks.length +
 		tagHygieneIssueCount +
@@ -133,6 +138,7 @@ export async function runVaultHealthScan(
 		totalIssues,
 		ragAvailable: dupRes.ragAvailable,
 		duplicates: dupRes.pairs,
+		totalDuplicates,
 		orphans: orphanRes.items,
 		brokenLinks,
 		tagFragments: tagRes.tagFragments,

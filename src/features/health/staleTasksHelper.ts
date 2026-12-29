@@ -57,12 +57,13 @@ export function computeRemovedInboxFolder(
 	};
 }
 
-/** 볼트 건강검진 설정을 정규화하여 저장하고 스토어를 동기화합니다. */
+/** 볼트 건강검진 설정의 변경된 필드만 최신 설정에 병합하여 저장하고 스토어를 동기화합니다. */
 export async function persistVaultHealthPreferences(
 	plugin: LuminaPlugin,
-	next: VaultHealthPreferences,
+	patch: Partial<VaultHealthPreferences>,
 ): Promise<VaultHealthPreferences> {
-	const resolved = resolveVaultHealthPreferences(next);
+	const base = resolveVaultHealthPreferences(plugin.settings?.vaultHealth);
+	const resolved = resolveVaultHealthPreferences({ ...base, ...patch });
 	if (plugin.settings) {
 		plugin.settings.vaultHealth = { ...resolved };
 		if (typeof plugin.saveSettings === 'function') {

@@ -4,7 +4,8 @@
 	import type LuminaPlugin from "../../../main";
 	import type { MocGroupBy } from "../../../core/mcp/server/handlers/utils/mocUtils";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
-	import { activeProject } from "../../../core/store/projectStore";
+	import { activeProject, activeProjectId } from "../../../core/store/projectStore";
+	import { settingsStore } from "../../../core/store/settingsStore";
 	import type {
 		OrphanAiLinkProposal,
 		OrphanDetectionMode,
@@ -16,6 +17,7 @@
 	} from "../../../shared/types/orphan.types";
 	import {
 		DEFAULT_ORPHAN_PREFERENCES,
+		resolveEffectiveHealthIgnoredFolders,
 		resolveOrphanPreferences,
 	} from "../../../shared/utils/orphanUtils";
 	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
@@ -65,6 +67,19 @@
 	let prefs = $state<OrphanNotesPreferences>(
 		untrack(() => resolveOrphanPreferences(plugin.settings?.orphanNotes)),
 	);
+
+	// 외부 또는 타 뷰에서 orphanNotes 설정이 변경되면 로컬 상태를 동기화합니다.
+	let lastSettingsOrphanRef: unknown = undefined;
+	$effect(() => {
+		const external = $settingsStore?.orphanNotes;
+		if (lastSettingsOrphanRef === undefined) {
+			lastSettingsOrphanRef = external;
+			return;
+		}
+		if (external === lastSettingsOrphanRef) return;
+		lastSettingsOrphanRef = external;
+		prefs = resolveOrphanPreferences(plugin.settings?.orphanNotes ?? external);
+	});
 	let emptyOnly = $state(false);
 	let showIgnored = $state(false);
 	let folderFilter = $state("");
@@ -140,9 +155,9 @@
 		aiProposal ? computeLineDiff(aiProposal.beforeContent, aiProposal.afterContent) : [],
 	);
 
-	async function persistPreferences(next: OrphanNotesPreferences): Promise<void> {
-		prefs = next;
-		await persistOrphanPreferences(plugin, next);
+	async function persistPreferences(patch: Partial<OrphanNotesPreferences>): Promise<void> {
+		const resolved = await persistOrphanPreferences(plugin, patch);
+		prefs = resolved;
 	}
 
 	let cancelAiAction: () => void = () => {
@@ -162,7 +177,7 @@
 			showIgnored,
 			sortBy,
 			ignoredPaths: prefs.ignoredPaths,
-			ignoredFolders: prefs.ignoredFolders,
+			ignoredFolders: resolveEffectiveHealthIgnoredFolders(prefs),
 			ignoredTags: prefs.ignoredTags,
 			excludedPaths: $activeProject?.ragExcludedPaths ?? [],
 		}),
@@ -274,28 +289,48 @@
 		void coordinator.loadInspectorForPath(path);
 	});
 
+	// 활성 프로젝트 전환 시 선택·체크·확인 바·AI 제안을 초기화하고 새 프로젝트 기준으로 재스캔합니다.
+	let lastProjectId: string | null = null;
+	$effect(() => {
+		const nextPid = $activeProjectId ?? "";
+		if (lastProjectId === null) {
+			lastProjectId = nextPid;
+			return;
+		}
+		if (nextPid === lastProjectId) return;
+		lastProjectId = nextPid;
+		untrack(() => {
+			actions.cancelAiProposal();
+			checkedPaths = [];
+			selectedPath = null;
+			confirmBulkTrash = false;
+			mocFormOpen = false;
+			mobilePane = "list";
+			void coordinator.runScan();
+		});
+	});
+
 	function handleModeChange(mode: OrphanDetectionMode): void {
-		void persistPreferences({ ...prefs, mode })
+		void persistPreferences({ mode })
 			.then(() => coordinator.runScan())
 			.then(() => onRescan?.());
 	}
 
 	function handleGraceDaysChange(val: number): void {
 		const safe = Number.isFinite(val) ? Math.max(0, Math.floor(val)) : 7;
-		void persistPreferences({ ...prefs, gracePeriodDays: safe })
+		void persistPreferences({ gracePeriodDays: safe })
 			.then(() => coordinator.runScan())
 			.then(() => onRescan?.());
 	}
 
 	function handleCanvasToggle(checked: boolean): void {
-		void persistPreferences({ ...prefs, includeCanvasRefs: checked })
+		void persistPreferences({ includeCanvasRefs: checked })
 			.then(() => coordinator.runScan())
 			.then(() => onRescan?.());
 	}
 
 	function handleArchiveFolderChange(val: string): void {
 		void persistPreferences({
-			...prefs,
 			archiveFolder: val.trim() || DEFAULT_ORPHAN_PREFERENCES.archiveFolder,
 		});
 	}
@@ -308,14 +343,15 @@
 		const { next, added } = computeAddedIgnoredFolder(prefs, source);
 		if (!added) return;
 
-		await persistPreferences(next);
+		await persistPreferences({ ignoredFolders: next.ignoredFolders });
 		await coordinator.runScan();
 		onRescan?.();
 	}
 
 	/** 제외 폴더를 목록에서 제거하고 재스캔합니다. */
 	async function handleRemoveIgnoredFolder(folder: string): Promise<void> {
-		await persistPreferences(computeRemovedIgnoredFolder(prefs, folder));
+		const next = computeRemovedIgnoredFolder(prefs, folder);
+		await persistPreferences({ ignoredFolders: next.ignoredFolders });
 		await coordinator.runScan();
 		onRescan?.();
 	}
@@ -328,14 +364,15 @@
 		const { next, added } = computeAddedIgnoredTag(prefs, source);
 		if (!added) return;
 
-		await persistPreferences(next);
+		await persistPreferences({ ignoredTags: next.ignoredTags });
 		await coordinator.runScan();
 		onRescan?.();
 	}
 
 	/** 제외 태그를 목록에서 제거하고 재스캔합니다. */
 	async function handleRemoveIgnoredTag(tag: string): Promise<void> {
-		await persistPreferences(computeRemovedIgnoredTag(prefs, tag));
+		const next = computeRemovedIgnoredTag(prefs, tag);
+		await persistPreferences({ ignoredTags: next.ignoredTags });
 		await coordinator.runScan();
 		onRescan?.();
 	}

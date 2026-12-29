@@ -22,6 +22,7 @@
 	import { debugLogger } from "../../../shared/debugLogger";
 	import { tStore } from "../../../shared/locales/index";
 	import {
+		getTotalDuplicatesCount,
 		resolveVaultHealthPreferences,
 		type VaultHealthTab,
 	} from "../../../shared/types/health.types";
@@ -50,6 +51,7 @@
 	const state = $derived($healthStore);
 	const batchState = $derived($batchStore);
 	const report = $derived(state.report);
+	const totalDuplicates = $derived(report ? getTotalDuplicatesCount(report) : 0);
 	const healthHistory = $derived(
 		batchState.history.filter((h) => h.source === "orphan" || h.source === "health"),
 	);
@@ -71,9 +73,77 @@
 	let panelMounted = false;
 	let metadataResolvedRef: EventRef | null = null;
 	let metadataReadyFallbackTimer: number | null = null;
+	let postMutationResolvedRef: EventRef | null = null;
+	let postMutationChangedRef: EventRef | null = null;
+	let postMutationFallbackTimer: number | null = null;
+	let postMutationSettleTimer: number | null = null;
 
 	const METADATA_CACHE_READY_TIMEOUT_MS = 15_000;
 	const ORPHAN_FULL_RESCAN_DEBOUNCE_MS = 2_500;
+	const POST_MUTATION_RESCAN_FALLBACK_MS = 800;
+	const POST_MUTATION_CHANGED_SETTLE_MS = 250;
+
+	function clearPostMutationRescan(): void {
+		if (postMutationFallbackTimer !== null) {
+			window.clearTimeout(postMutationFallbackTimer);
+			postMutationFallbackTimer = null;
+		}
+		if (postMutationSettleTimer !== null) {
+			window.clearTimeout(postMutationSettleTimer);
+			postMutationSettleTimer = null;
+		}
+		if (postMutationResolvedRef) {
+			plugin.app.metadataCache?.offref?.(postMutationResolvedRef);
+			postMutationResolvedRef = null;
+		}
+		if (postMutationChangedRef) {
+			plugin.app.metadataCache?.offref?.(postMutationChangedRef);
+			postMutationChangedRef = null;
+		}
+	}
+
+	/**
+	 * 파일 수정·이동·롤백 직후 Obsidian `metadataCache`가 갱신된 뒤 재스캔하도록 예약합니다.
+	 * `resolved` 즉시 또는 `changed` 안정화(250ms), 이벤트 누락 시 폴백(800ms) 후 1회 실행합니다.
+	 */
+	function schedulePostMutationRescan(): void {
+		clearPostMutationRescan();
+		clearDebouncedRescan();
+		if (!panelMounted) return;
+		if (typeof plugin.app.metadataCache?.on !== "function") {
+			void runScan();
+			return;
+		}
+
+		const triggerScan = () => {
+			clearPostMutationRescan();
+			if (!panelMounted) return;
+			void runScan();
+		};
+
+		postMutationResolvedRef = plugin.app.metadataCache.on("resolved", triggerScan);
+		postMutationChangedRef = plugin.app.metadataCache.on("changed", () => {
+			if (postMutationSettleTimer !== null) {
+				window.clearTimeout(postMutationSettleTimer);
+			}
+			postMutationSettleTimer = window.setTimeout(
+				triggerScan,
+				POST_MUTATION_CHANGED_SETTLE_MS,
+			);
+		});
+		postMutationFallbackTimer = window.setTimeout(
+			triggerScan,
+			POST_MUTATION_RESCAN_FALLBACK_MS,
+		);
+	}
+
+	function handlePaneRescan(opts?: { waitForMetadata?: boolean }): void {
+		if (opts?.waitForMetadata) {
+			schedulePostMutationRescan();
+			return;
+		}
+		void runScan();
+	}
 
 	function clearDebouncedRescan(): void {
 		if (orphanRescanTimer !== null) {
@@ -141,6 +211,7 @@
 
 	async function runScan(): Promise<void> {
 		clearDebouncedRescan();
+		clearPostMutationRescan();
 		isWaitingMetadataReady = false;
 		scanAbortController?.abort();
 		const controller = new AbortController();
@@ -216,6 +287,7 @@
 		lastPanelProjectId = nextPid;
 		autoRescannedAfterRagReady = false;
 		clearDebouncedRescan();
+		clearPostMutationRescan();
 		scanAbortController?.abort();
 
 		const currentState = getHealthState();
@@ -287,6 +359,7 @@
 			cancelled = true;
 			panelMounted = false;
 			clearDebouncedRescan();
+			clearPostMutationRescan();
 			cleanupMetadataCacheWait();
 			scanAbortController?.abort();
 			scanAbortController = null;
@@ -307,7 +380,7 @@
 			id: "duplicates",
 			icon: "copy",
 			label: $tStore("vaultHealth.duplicatesTab"),
-			suffix: report && report.duplicates.length > 0 ? `(${report.duplicates.length})` : undefined,
+			suffix: totalDuplicates > 0 ? `(${totalDuplicates})` : undefined,
 		},
 		{
 			id: "orphans",
@@ -431,8 +504,9 @@
 				{plugin}
 				ragAvailable={report?.ragAvailable ?? false}
 				pairs={report?.duplicates ?? []}
+				totalCount={totalDuplicates}
 				focusedPath={state.focusedDuplicatePath}
-				onRescan={() => void runScan()}
+				onRescan={handlePaneRescan}
 			/>
 		{/if}
 	{:else if state.activeTab === "orphans"}
@@ -449,7 +523,7 @@
 			<HealthBrokenLinksPane
 				{plugin}
 				issues={report?.brokenLinks ?? []}
-				onRescan={() => void runScan()}
+				onRescan={handlePaneRescan}
 			/>
 		{/if}
 	{:else if state.activeTab === "tags"}
@@ -463,7 +537,7 @@
 					? report.tagFragmentSuggestions
 					: []}
 				missingFrontmatter={report?.missingFrontmatter ?? []}
-				onRescan={() => void runScan()}
+				onRescan={handlePaneRescan}
 			/>
 		{/if}
 	{:else if state.activeTab === "stale-tasks"}
@@ -476,7 +550,7 @@
 				items={report?.staleTasks ?? []}
 				initialOpenReport={autoOpenGardenerReport}
 				onConsumedInitialOpenReport={() => (autoOpenGardenerReport = false)}
-				onRescan={() => void runScan()}
+				onRescan={handlePaneRescan}
 			/>
 		{/if}
 	{:else if state.activeTab === "history"}
@@ -485,7 +559,7 @@
 			onRollback={async (historyId) => {
 				const restored = await rollbackHistoryEntryById(plugin.app, historyId);
 				if (restored > 0) {
-					void runScan();
+					schedulePostMutationRescan();
 				}
 				return restored;
 			}}
@@ -495,6 +569,7 @@
 			{report}
 			{staleTaskDays}
 			isScanning={state.isScanning}
+			{isWaitingMetadataReady}
 			scanProgress={state.scanProgress}
 			lastError={state.lastError}
 			onRescan={() => void runScan()}

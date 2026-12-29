@@ -1712,7 +1712,10 @@
       "alreadyRunningNotice": "Un traitement par lots est déjà en cours. Veuillez attendre ou l'arrêter avant de changer de dossier.",
       "startBtnFreeLimited": "Démarrer le lot (Top {{free}} · +{{locked}} PRO)",
       "confirmOverwriteStaged": "{{count}} proposition(s) non vérifiée(s) seront abandonnées. Lancer un nouveau lot ?",
-      "runQueuedBtn": "Exécuter la file ({{count}})"
+      "runQueuedBtn": "Exécuter la file ({{count}})",
+      "recipeGroupAria": "Recette de traitement par lot",
+      "clearResultsBtn": "Fermer les résultats",
+      "confirmClearResults": "Fermer cette liste de résultats ? ({{count}} élément(s) non terminé(s) seront effacés)"
     },
     "queue": {
       "title": "File d'attente",
@@ -2434,7 +2437,9 @@
     "mergeCleanupArchive": "Déplacer vers le dossier d’archive",
     "mergeCleanupTrash": "Déplacer vers la corbeille",
     "mergeTrashWarning": "La note secondaire sera mise à la corbeille après redirection des rétroliens (annulable).",
-    "mergePreserveAliasLabel": "Conserver le libellé du lien dans les autres notes ([[Note gardée|Ancien nom]])",
+    "mergePreserveAliasLabel": "Conserver le texte du lien d'origine dans les autres notes",
+    "mergePreserveAliasHint": "Garde « {{absorbed}} » affiché dans les autres notes et ouvre « {{kept}} » au clic ([[{{kept}}|{{absorbed}}]]).",
+    "mergePreserveAliasGenericHint": "Garde le titre de la note absorbée affiché dans les autres notes et ouvre la note conservée au clic ([[Conservée|Absorbée]]).",
     "mergeApplyTrashBtn": "Fusionner et mettre à la corbeille",
     "mergeShowAllDiffBtn": "Afficher tout le diff ({{count}} lignes)",
     "mergeCollapseDiffBtn": "Réduire le diff",
@@ -2480,7 +2485,8 @@
     "brokenLinkCollapsePreviewsBtn": "Afficher moins de fichiers",
     "waitingMetadataCache": "En attente du chargement de l’index de liens Obsidian...",
     "inboxSelectAllLabel": "Tout sélectionner dans la boîte de réception ({{selected}}/{{total}})",
-    "frontmatterCustomKeyHint": "Les clés personnalisées ({{keys}}) peuvent être remplies individuellement avec la recette de prompt personnalisé (mode clé frontmatter)."
+    "frontmatterCustomKeyHint": "Les clés personnalisées ({{keys}}) peuvent être remplies individuellement avec la recette de prompt personnalisé (mode clé frontmatter).",
+    "duplicatesTopLimitHint": "Affichage des {{shown}} paires les plus similaires sur {{total}} détectées."
   },
   "sourceCapture": {
     "title": "Source vers Note",

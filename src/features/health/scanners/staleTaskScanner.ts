@@ -35,8 +35,19 @@ export interface LoadedStaleTaskLine {
 	text: string;
 }
 
+/** 아카이브 루트 폴더명 목록 (자동 인박스 감지 제외 대상) */
+const ARCHIVE_ROOT_SEGMENTS = new Set(['archive', 'archives', '_archive']);
+
+/** 폴더 경로가 아카이브 루트(`Archive/...` 등) 하위인지 판별합니다. */
+function isUnderArchiveRoot(folderPath: string): boolean {
+	const cleaned = folderPath.trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+	const firstSeg = cleaned.split('/')[0]?.toLowerCase() ?? '';
+	return ARCHIVE_ROOT_SEGMENTS.has(firstSeg);
+}
+
 /**
  * 설정된 인박스 폴더 + 자동감시(BatchWatch) 소스 폴더 + 이름 기반 Inbox 폴더를 취합합니다.
+ * 아카이브 루트 하위 폴더(`Archive/Inbox` 등)는 무한 재감지 루프를 막기 위해 자동 감지에서 제외합니다.
  */
 export function resolveInboxFolders(
 	app: App,
@@ -57,6 +68,7 @@ export function resolveInboxFolders(
 	}
 
 	for (const folder of listVaultFolders(app)) {
+		if (isUnderArchiveRoot(folder)) continue;
 		const lastSeg = folder.split('/').pop()?.toLowerCase() ?? '';
 		if (lastSeg === 'inbox' || lastSeg.endsWith('_inbox') || lastSeg.endsWith('-inbox')) {
 			folderSet.add(normalizePath(folder));

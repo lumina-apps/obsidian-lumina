@@ -44,7 +44,7 @@
 	}: {
 		plugin: LuminaPlugin;
 		issues: BrokenLinkIssue[];
-		onRescan?: () => void;
+		onRescan?: (opts?: { waitForMetadata?: boolean }) => void;
 	} = $props();
 
 	const isProHealth = hasProFeature("vault-health");
@@ -332,7 +332,7 @@
 			new Notice($tStore("vaultHealth.brokenLinkApplyDone", { count: res.modifiedCount }));
 			previews = [];
 			showFixWorkspace = false;
-			onRescan?.();
+			onRescan?.({ waitForMetadata: true });
 		} catch (err) {
 			if (err instanceof HealthPreviewStaleError) {
 				new Notice(err.message);
@@ -447,7 +447,7 @@
 			new Notice($tStore("vaultHealth.brokenLinkApplyDone", { count: res.modifiedCount }));
 			singlePreviewLink = null;
 			singlePreviews = [];
-			onRescan?.();
+			onRescan?.({ waitForMetadata: true });
 		} catch (err) {
 			if (err instanceof HealthPreviewStaleError) {
 				new Notice(err.message);

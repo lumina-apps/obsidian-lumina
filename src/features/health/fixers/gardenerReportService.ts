@@ -18,7 +18,12 @@ import {
 import { callBatchLlm } from '../../../core/vault/vaultLlmHelper';
 import type LuminaPlugin from '../../../main';
 import type { BatchDiffLine, BatchSnapshotEntry } from '../../../shared/types/batch.types';
-import type { HealthScanReport, StaleTaskFileItem } from '../../../shared/types/health.types';
+import {
+	DEFAULT_INBOX_ARCHIVE_FOLDER,
+	getTotalDuplicatesCount,
+	type HealthScanReport,
+	type StaleTaskFileItem,
+} from '../../../shared/types/health.types';
 import { ensureFolderExists, sanitizeFilename } from '../../../shared/utils/fileUtils';
 import { computeLineDiff } from '../../../shared/utils/lineDiff';
 import { loadStaleTaskLines } from '../scanners/staleTaskScanner';
@@ -27,8 +32,7 @@ import { assertVaultHealthPro } from '../healthProGuard';
 /** 주간 정원사 리포트 기본 저장 폴더 */
 export const DEFAULT_GARDENER_REPORT_FOLDER = 'Reports/Gardener';
 
-/** 방치된 인박스 노트 일괄 이관 기본 아카이브 폴더 */
-export const DEFAULT_INBOX_ARCHIVE_FOLDER = 'Archive/Inbox';
+export { DEFAULT_INBOX_ARCHIVE_FOLDER };
 
 /** AI 주간 정원사 리포트 생성 출력 토큰 한도 */
 const GARDENER_REPORT_MAX_OUTPUT_TOKENS = 2500;
@@ -194,7 +198,7 @@ export async function proposeWeeklyGardenerReport(
 				`Date: ${dateStr}`,
 				`Vault Health Score: ${report.score}/100 (total issues: ${report.totalIssues})`,
 				`Total Markdown Files: ${report.totalMarkdown}`,
-				`Duplicates: ${report.duplicates.length} pairs`,
+				`Duplicates: ${getTotalDuplicatesCount(report)} pairs`,
 				`Orphan Notes: ${report.orphans.length}`,
 				`Broken Links: ${report.brokenLinks.length} targets`,
 				`Tag Hygiene: ${report.tagFragments.length} inconsistent clusters, Missing Frontmatter: ${report.missingFrontmatter.length}`,

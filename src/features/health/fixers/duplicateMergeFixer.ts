@@ -17,8 +17,14 @@ import { restoreBatchSnapshots } from '../../../core/vault/snapshotRollback';
 import { callBatchLlm, isBatchLlmTruncatedError } from '../../../core/vault/vaultLlmHelper';
 import { debugLogger } from '../../../shared/debugLogger';
 import { t } from '../../../shared/locales/helpers';
-import type { BatchDiffLine, BatchSnapshotEntry } from '../../../shared/types/batch.types';
-import type { DuplicateNotePair } from '../../../shared/types/health.types';
+import type { BatchSnapshotEntry } from '../../../shared/types/batch.types';
+import {
+	DEFAULT_DUPLICATE_ARCHIVE_FOLDER,
+	type AffectedBacklinkSummary,
+	type DuplicateCleanupMode,
+	type DuplicateMergeProposal,
+	type DuplicateNotePair,
+} from '../../../shared/types/health.types';
 import { computeLineDiff } from '../../../shared/utils/lineDiff';
 import {
 	extractHeadingsAndBlockIds,
@@ -34,14 +40,15 @@ import {
 import { replaceWikiLinkTargetInMarkdown } from './wikilinkRewriter';
 import { assertVaultHealthPro } from '../healthProGuard';
 
-/** 기본 중복 노트 아카이브 폴더 */
-export const DEFAULT_DUPLICATE_ARCHIVE_FOLDER = 'Archive/Duplicates';
+export {
+	DEFAULT_DUPLICATE_ARCHIVE_FOLDER,
+	type AffectedBacklinkSummary,
+	type DuplicateCleanupMode,
+	type DuplicateMergeProposal,
+};
 
 /** LLM 본문 병합 시 조용한 잘림을 방지하기 위한 합산 본문 최대 길이(문자 수) */
 export const MAX_SAFE_MERGE_INPUT_CHARS = 40_000;
-
-/** 흡수 노트 정리 방식 */
-export type DuplicateCleanupMode = 'archive' | 'trash';
 
 /** 유지/흡수 노트 비교 지표 */
 export interface DuplicateNoteMetrics {
@@ -56,37 +63,6 @@ export interface KeepSideRecommendation {
 	recommendedSide: 'A' | 'B';
 	metricsA: DuplicateNoteMetrics;
 	metricsB: DuplicateNoteMetrics;
-}
-
-/** 영향받는 백링크 파일별 사전 분석 요약 */
-export interface AffectedBacklinkSummary {
-	path: string;
-	isCanvas: boolean;
-	replacedCount: number;
-	hasEmbed: boolean;
-	lostSubpaths: string[];
-	staleCacheSkipped: boolean;
-}
-
-/** 중복 병합 AI 초안 및 영향 범위 제안 */
-export interface DuplicateMergeProposal {
-	pairId: string;
-	keepPath: string;
-	archivePath: string;
-	archiveFolder: string;
-	originalKeepContent: string;
-	mergedContent: string;
-	diffLines: BatchDiffLine[];
-	backlinkPaths: string[];
-	tokensUsed: number;
-	cleanupMode?: DuplicateCleanupMode;
-	preserveContextAlias?: boolean;
-	baselineKeepRaw?: string;
-	baselineArchiveRaw?: string;
-	baselineKeepMtime?: number;
-	baselineArchiveMtime?: number;
-	affectedBacklinks?: AffectedBacklinkSummary[];
-	mergedAliasesAdded?: string[];
 }
 
 /**

@@ -71,4 +71,54 @@ describe('staleTaskScanner', () => {
 			{ line: 4, text: 'Send email' },
 		]);
 	});
+
+	it('Archive 하위 인박스 폴더는 자동 감지에서 제외하고 명시적 inboxFolders 설정은 존중한다', () => {
+		const now = 100 * MS_PER_DAY;
+		const oldMtime = now - 45 * MS_PER_DAY;
+		const realInboxFile = makeFile('Inbox/item.md', oldMtime);
+		const archivedInboxFile = makeFile('Archive/Inbox/done.md', oldMtime);
+		const processedFile = makeFile('Archive/Processed/done.md', oldMtime);
+		const customArchivedInboxFile = makeFile('Archive/CustomInbox/keep.md', oldMtime);
+
+		const folders = [
+			Object.assign(new TFolder(), { path: 'Inbox', children: [] }),
+			Object.assign(new TFolder(), { path: 'Archive/Inbox', children: [] }),
+			Object.assign(new TFolder(), { path: 'Archive/Processed', children: [] }),
+			Object.assign(new TFolder(), { path: 'Archive/CustomInbox', children: [] }),
+			Object.assign(new TFolder(), { path: '_archive/old_inbox', children: [] }),
+		];
+		const app = {
+			vault: {
+				getMarkdownFiles: () => [
+					realInboxFile,
+					archivedInboxFile,
+					processedFile,
+					customArchivedInboxFile,
+				],
+				getAllLoadedFiles: () => [
+					...folders,
+					realInboxFile,
+					archivedInboxFile,
+					processedFile,
+					customArchivedInboxFile,
+				],
+			},
+			metadataCache: {
+				getFileCache: () => null,
+			},
+		} as unknown as App;
+
+		const autoOnly = scanStaleTasksAndInbox(app, { staleTaskDays: 30, nowMs: now });
+		expect(autoOnly.map((item) => item.path)).toEqual(['Inbox/item.md']);
+
+		const withExplicit = scanStaleTasksAndInbox(app, {
+			staleTaskDays: 30,
+			nowMs: now,
+			inboxFolders: ['Archive/CustomInbox'],
+		});
+		expect(withExplicit.map((item) => item.path)).toEqual([
+			'Archive/CustomInbox/keep.md',
+			'Inbox/item.md',
+		]);
+	});
 });

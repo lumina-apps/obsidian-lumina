@@ -4,6 +4,10 @@
  */
 
 import { App, TFile, normalizePath } from 'obsidian';
+import {
+	DEFAULT_DUPLICATE_ARCHIVE_FOLDER,
+	DEFAULT_INBOX_ARCHIVE_FOLDER,
+} from '../types/health.types';
 import type { OrphanDetectionMode, OrphanNotesPreferences } from '../types/orphan.types';
 import { isExcluded } from './exclusions';
 import { normalizeFrontmatterTags } from './frontmatterSanitizer';
@@ -187,6 +191,36 @@ export function resolveOrphanPreferences(
 		ignoredFolders: Array.isArray(prefs?.ignoredFolders) ? [...prefs.ignoredFolders] : [],
 		ignoredTags: Array.isArray(prefs?.ignoredTags) ? [...prefs.ignoredTags] : [],
 	};
+}
+
+/**
+ * 사용자 지정 무시 폴더와 기본·설정 아카이브 폴더를 합쳐
+ * 볼트 건강검진·고아 탐지 전반에서 일관되게 제외할 폴더 목록을 반환합니다.
+ * (`DEFAULT_ORPHAN_PREFERENCES.ignoredFolders` 원본 설정은 변경하지 않습니다.)
+ */
+export function resolveEffectiveHealthIgnoredFolders(
+	orphanPrefs?: Partial<OrphanNotesPreferences> | null,
+): string[] {
+	const resolved = resolveOrphanPreferences(orphanPrefs);
+	const rawFolders = [
+		...resolved.ignoredFolders,
+		resolved.archiveFolder,
+		DEFAULT_DUPLICATE_ARCHIVE_FOLDER,
+		DEFAULT_INBOX_ARCHIVE_FOLDER,
+	];
+	const seen = new Set<string>();
+	const result: string[] = [];
+
+	for (const raw of rawFolders) {
+		const cleaned = raw.trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+		if (!cleaned) continue;
+		const norm = normalizePath(cleaned);
+		if (!norm || seen.has(norm)) continue;
+		seen.add(norm);
+		result.push(norm);
+	}
+
+	return result;
 }
 
 /**

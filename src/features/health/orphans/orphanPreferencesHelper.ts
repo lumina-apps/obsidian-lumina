@@ -8,6 +8,7 @@ import { syncSettingsStore } from '../../../core/store/settingsStore';
 import { debugLogger } from '../../../shared/debugLogger';
 import type { OrphanNotesPreferences } from '../../../shared/types/orphan.types';
 import { normalizeError } from '../../../shared/utils/errorUtils';
+import { resolveOrphanPreferences } from '../../../shared/utils/orphanUtils';
 
 /** 제외 폴더 입력값을 볼트 상대 경로 형식으로 정규화합니다. */
 export function normalizeExcludeFolder(raw: string): string {
@@ -32,13 +33,15 @@ export function formatOrphanDate(ts: number): string {
 	return new Date(ts).toLocaleDateString();
 }
 
-/** 고아노트 환경설정을 플러그인 설정과 스토어에 반영·저장합니다. */
+/** 고아노트 환경설정의 변경된 필드만 최신 설정에 병합하여 반영·저장합니다. */
 export async function persistOrphanPreferences(
 	plugin: LuminaPlugin,
-	next: OrphanNotesPreferences,
-): Promise<void> {
-	if (!plugin.settings) return;
-	plugin.settings.orphanNotes = { ...next };
+	patch: Partial<OrphanNotesPreferences>,
+): Promise<OrphanNotesPreferences> {
+	const base = resolveOrphanPreferences(plugin.settings?.orphanNotes);
+	const resolved = resolveOrphanPreferences({ ...base, ...patch });
+	if (!plugin.settings) return resolved;
+	plugin.settings.orphanNotes = { ...resolved };
 	if (typeof plugin.saveSettings === 'function') {
 		try {
 			await plugin.saveSettings();
@@ -47,6 +50,7 @@ export async function persistOrphanPreferences(
 			debugLogger.logError('batch', normalizeError(err, 'Orphan settings save failed'));
 		}
 	}
+	return resolved;
 }
 
 /** 제외 폴더 목록에 새 폴더를 중복 없이 추가한 다음 설정 객체를 계산합니다. */

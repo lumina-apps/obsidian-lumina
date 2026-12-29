@@ -806,4 +806,105 @@ describe('BatchStudioPanel Phase 2 UI 테스트 (TGT-09, APP-07, APP-12, APP-13)
 
 		await unmount(component);
 	});
+
+	it('레시피 토글 그룹(A안) 접근성·실행 레시피 배지·접힘 요약바 일치 및 결과 닫기 동작을 검증한다', async () => {
+		const files = [makeFile('Notes/a.md'), makeFile('Notes/b.md')];
+		const mockPlugin = createMockPlugin(files);
+
+		patchBatchState({
+			activeMainTab: 'workspace',
+			activeRecipeId: 'frontmatter',
+			activeRunRecipeId: 'frontmatter',
+			runState: 'completed',
+			isConfigCollapsed: true,
+			queue: [
+				makeQueueItem('Notes/a.md', 'applied'),
+				makeQueueItem('Notes/b.md', 'skipped', { cancelledByUser: true }),
+			],
+			selectedPath: 'Notes/a.md',
+		});
+
+		const component = mount(BatchStudioPanel, {
+			target: container,
+			props: { plugin: mockPlugin },
+		});
+		flushSync();
+
+		// 1) 레시피 바는 radiogroup/radio 역할을 가지며 기존 .lumina-batch-recipe-tab 5개를 유지
+		const recipeGroup = container.querySelector('.lumina-batch-recipes[role="radiogroup"]');
+		expect(recipeGroup).not.toBeNull();
+		const recipeBtns = Array.from(
+			container.querySelectorAll('.lumina-batch-recipe-tab[role="radio"]'),
+		) as HTMLButtonElement[];
+		expect(recipeBtns).toHaveLength(5);
+		expect(recipeBtns[0].getAttribute('aria-checked')).toBe('true');
+		expect(recipeBtns[1].getAttribute('aria-checked')).toBe('false');
+
+		// 초기에는 상단·하단 레시피가 동일하므로 배지에 is-different 없음
+		const badgeBefore = container.querySelector('.lumina-batch-run-recipe-badge');
+		expect(badgeBefore?.textContent).toContain(t('batchStudio.recipes.frontmatter'));
+		expect(badgeBefore?.classList.contains('is-different')).toBe(false);
+
+		// 2) 중단된 큐가 남은 상태에서 상단 레시피를 자동 위키링크로 전환
+		recipeBtns[1].click();
+		flushSync();
+		expect(recipeBtns[1].getAttribute('aria-checked')).toBe('true');
+
+		const badgeAfter = container.querySelector('.lumina-batch-run-recipe-badge');
+		expect(badgeAfter?.textContent).toContain(t('batchStudio.recipes.frontmatter'));
+		expect(badgeAfter?.classList.contains('is-different')).toBe(true);
+
+		// 설정을 접어도 접힘 요약바는 실제 하단 큐의 실행 레시피(프론트매터)를 표시
+		patchBatchState({ isConfigCollapsed: true });
+		flushSync();
+		const collapsedText = container.querySelector('.lumina-batch-collapsed-bar__summary')?.textContent ?? '';
+		expect(collapsedText).toContain(t('batchStudio.recipes.frontmatter'));
+
+		// 3) isApplying 중에는 결과 닫기 버튼 비활성화
+		patchBatchState({ isApplying: true });
+		flushSync();
+		const clearBtnDisabled = container.querySelector('.lumina-batch-clear-results-btn') as HTMLButtonElement;
+		expect(clearBtnDisabled).not.toBeNull();
+		expect(clearBtnDisabled.disabled).toBe(true);
+
+		// 4) 중단 항목(cancelled)이 남아 있을 때 결과 닫기 클릭 -> 인라인 확인 -> 취소 시 유지 / 확인 시 닫힘
+		patchBatchState({ isApplying: false });
+		flushSync();
+		const clearBtn = container.querySelector('.lumina-batch-clear-results-btn') as HTMLButtonElement;
+		clearBtn.click();
+		flushSync();
+		const confirmWrap = container.querySelector('.lumina-batch-progress-bar-wrap .lumina-batch-confirm-inline');
+		expect(confirmWrap).not.toBeNull();
+		expect(confirmWrap?.textContent).toContain(
+			t('batchStudio.execution.confirmClearResults', { count: 1 }),
+		);
+
+		// 취소 클릭 -> 큐 유지
+		(confirmWrap?.querySelector('button:not(.mod-warning)') as HTMLButtonElement).click();
+		flushSync();
+		expect(container.querySelector('.lumina-batch-workbench')).not.toBeNull();
+
+		// 다시 결과 닫기 -> 확인 클릭 -> 하단 영역 닫힘 및 설정 자동 펼침
+		(container.querySelector('.lumina-batch-clear-results-btn') as HTMLButtonElement).click();
+		flushSync();
+		(container.querySelector('.lumina-batch-progress-bar-wrap .mod-warning') as HTMLButtonElement).click();
+		flushSync();
+		expect(container.querySelector('.lumina-batch-workbench')).toBeNull();
+		expect(container.querySelector('.lumina-batch-setup-grid')).not.toBeNull();
+
+		// 5) staged/cancelled가 0건인 완료 큐는 확인 없이 클릭 즉시 닫힘
+		patchBatchState({
+			runState: 'completed',
+			activeRunRecipeId: 'autolink',
+			isConfigCollapsed: true,
+			queue: [makeQueueItem('Notes/a.md', 'applied')],
+		});
+		flushSync();
+		expect(container.querySelector('.lumina-batch-workbench')).not.toBeNull();
+		(container.querySelector('.lumina-batch-clear-results-btn') as HTMLButtonElement).click();
+		flushSync();
+		expect(container.querySelector('.lumina-batch-workbench')).toBeNull();
+
+		await unmount(component);
+	});
 });

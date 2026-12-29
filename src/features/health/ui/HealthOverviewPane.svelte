@@ -1,6 +1,7 @@
 <script lang="ts">
 	import {
 		DEFAULT_VAULT_HEALTH_PREFERENCES,
+		getTotalDuplicatesCount,
 		type HealthScanReport,
 		type VaultHealthTab,
 	} from "../../../shared/types/health.types";
@@ -11,6 +12,7 @@
 		report,
 		staleTaskDays = DEFAULT_VAULT_HEALTH_PREFERENCES.staleTaskDays,
 		isScanning,
+		isWaitingMetadataReady = false,
 		scanProgress,
 		lastError,
 		onRescan,
@@ -20,6 +22,7 @@
 		report: HealthScanReport | null;
 		staleTaskDays?: number;
 		isScanning: boolean;
+		isWaitingMetadataReady?: boolean;
 		scanProgress: { phase: string; percent: number } | null;
 		lastError: string | null;
 		onRescan: () => void;
@@ -35,7 +38,9 @@
 	});
 
 	const formattedTime = $derived.by(() => {
-		if (!report) return $tStore("vaultHealth.notScannedYet");
+		if (!report) {
+			return isWaitingMetadataReady ? "" : $tStore("vaultHealth.notScannedYet");
+		}
 		const scannedDate = new Date(report.scannedAt);
 		const now = new Date();
 		const isSameDay =
@@ -47,6 +52,7 @@
 		});
 	});
 
+	const duplicateCount = $derived(report ? getTotalDuplicatesCount(report) : 0);
 	const tagHygieneCount = $derived(
 		report ? report.tagFragments.length + report.missingFrontmatter.length : 0,
 	);
@@ -67,6 +73,8 @@
 						{#if scanProgress}
 							({scanProgress.percent}%)
 						{/if}
+					{:else if isWaitingMetadataReady}
+						{$tStore("vaultHealth.waitingMetadataCache")}
 					{:else if report}
 						{report.totalIssues > 0
 							? $tStore("vaultHealth.issuesCount", { count: report.totalIssues })
@@ -76,7 +84,9 @@
 						{$tStore("vaultHealth.notScannedYet")}
 					{/if}
 				</div>
-				<div class="lumina-health-hero__time">{formattedTime}</div>
+				{#if formattedTime}
+					<div class="lumina-health-hero__time">{formattedTime}</div>
+				{/if}
 				{#if lastError}
 					<div class="lumina-health-hero__error">{lastError}</div>
 				{/if}
@@ -97,7 +107,7 @@
 			<button
 				type="button"
 				class="mod-cta lumina-health-rescan-btn"
-				disabled={isScanning}
+				disabled={isScanning || isWaitingMetadataReady}
 				onclick={onRescan}
 			>
 				<span class="lumina-health-btn-icon" use:icon={"refresh-cw"}></span>
@@ -122,9 +132,9 @@
 				{:else}
 					<span
 						class="lumina-health-pill"
-						class:is-alert={Boolean(report && report.duplicates.length > 0)}
+						class:is-alert={Boolean(report && duplicateCount > 0)}
 					>
-						{report ? report.duplicates.length : "–"}
+						{report ? duplicateCount : "–"}
 					</span>
 				{/if}
 			</div>

@@ -8,9 +8,12 @@ import {
 	hydrateHealthReport,
 	isCurrentHealthScan,
 	openVaultHealthAt,
+	patchDuplicateMergeOptions,
+	patchDuplicateMergeSession,
 	patchHealthState,
 	resetHealthStore,
 	setBrokenLinkRagCandidates,
+	setDuplicateMergeSession,
 	setHealthActiveTab,
 	setHealthError,
 	setHealthReport,
@@ -245,5 +248,100 @@ describe('healthStore', () => {
 		expect(updated?.brokenLinks).toHaveLength(1);
 		expect(updated?.totalIssues).toBe(1);
 		expect(updated?.score).toBe(83);
+	});
+
+	it('duplicateMergeSession은 탭 전환 시 유지되고 리포트 변경/파일 수정/초기화 시 안전하게 정리된다', () => {
+		const baseReport: HealthScanReport = {
+			scannedAt: 4000,
+			totalMarkdown: 10,
+			score: 85,
+			totalIssues: 1,
+			ragAvailable: true,
+			duplicates: [
+				{
+					id: 'dup-1',
+					pathA: 'Notes/A.md',
+					pathB: 'Notes/B.md',
+					basenameA: 'A',
+					basenameB: 'B',
+					similarity: 0.92,
+					sizeA: 100,
+					sizeB: 90,
+					mtimeA: 1000,
+					mtimeB: 2000,
+				},
+			],
+			orphans: [],
+			brokenLinks: [],
+			tagFragments: [],
+			missingFrontmatter: [],
+			staleTasks: [],
+			breakdown: {
+				duplicates: { count: 1, penalty: 5, maxPenalty: 25 },
+				orphans: { count: 0, penalty: 0, maxPenalty: 20 },
+				brokenLinks: { count: 0, penalty: 0, maxPenalty: 25 },
+				tagHygiene: { count: 0, penalty: 0, maxPenalty: 15 },
+				staleTasks: { count: 0, penalty: 0, maxPenalty: 15 },
+			},
+		};
+
+		setHealthReport(baseReport);
+		setDuplicateMergeSession({
+			pairId: 'dup-1',
+			keepSide: 'A',
+			showFullDiff: false,
+			proposal: {
+				pairId: 'dup-1',
+				keepPath: 'Notes/A.md',
+				archivePath: 'Notes/B.md',
+				archiveFolder: 'Archive/Duplicates',
+				originalKeepContent: 'a',
+				mergedContent: 'ab',
+				diffLines: [{ type: 'added', text: 'ab' }],
+				backlinkPaths: [],
+				tokensUsed: 12,
+				preserveContextAlias: false,
+				baselineKeepMtime: 1000,
+				baselineArchiveMtime: 2000,
+			},
+		});
+
+		// 탭 이동 후에도 초안 세션 유지 + 부분 갱신 확인
+		patchDuplicateMergeSession({ showFullDiff: true });
+		setHealthActiveTab('overview');
+		setHealthActiveTab('duplicates');
+		expect(getHealthState().duplicateMergeSession?.showFullDiff).toBe(true);
+		expect(getHealthState().duplicateMergeSession?.proposal?.mergedContent).toBe('ab');
+
+		// 공통 병합 설정 변경 시 열린 proposal 옵션까지 동기화되고, 재스캔 이후에도 공통 설정은 유지됨
+		patchDuplicateMergeOptions({
+			preserveContextAlias: true,
+			archiveFolder: 'Archive/Custom',
+			providerId: 'prov-1',
+			modelId: 'gpt-4.1-mini',
+		});
+		expect(getHealthState().duplicateMergeOptions.preserveContextAlias).toBe(true);
+		expect(getHealthState().duplicateMergeOptions.archiveFolder).toBe('Archive/Custom');
+		expect(getHealthState().duplicateMergeOptions.modelId).toBe('gpt-4.1-mini');
+		expect(getHealthState().duplicateMergeSession?.proposal?.preserveContextAlias).toBe(true);
+		expect(getHealthState().duplicateMergeSession?.proposal?.archiveFolder).toBe('Archive/Custom');
+
+		// 동일 pairId·동일 mtime으로 재스캔되면 초안 유지
+		setHealthReport({ ...baseReport, scannedAt: 4100 });
+		expect(getHealthState().duplicateMergeSession?.proposal?.mergedContent).toBe('ab');
+
+		// 대상 파일 mtime이 변경된 리포트가 들어오면 stale proposal만 무효화
+		setHealthReport({
+			...baseReport,
+			duplicates: [{ ...baseReport.duplicates[0], mtimeA: 1500 }],
+		});
+		expect(getHealthState().duplicateMergeSession?.pairId).toBe('dup-1');
+		expect(getHealthState().duplicateMergeSession?.proposal).toBeNull();
+
+		// pair가 목록에서 사라지면 세션만 정리되고 공통 병합 설정은 유지
+		setHealthReport({ ...baseReport, duplicates: [] });
+		expect(getHealthState().duplicateMergeSession).toBeNull();
+		expect(getHealthState().duplicateMergeOptions.archiveFolder).toBe('Archive/Custom');
+		expect(getHealthState().duplicateMergeOptions.preserveContextAlias).toBe(true);
 	});
 });

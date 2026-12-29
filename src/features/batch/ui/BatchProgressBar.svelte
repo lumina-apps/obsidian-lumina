@@ -2,6 +2,7 @@
 	import { tStore } from "../../../shared/locales/index";
 	import type { BatchHistoryEntry } from "../../../shared/types/batch.types";
 	import { icon } from "../../../shared/utils/iconAction";
+	import { useConfirmState } from "../../../shared/utils/useConfirmState.svelte.ts";
 	import type { BatchStudioController } from "../batchController";
 
 	let {
@@ -10,13 +11,18 @@
 		doneCount,
 		totalCount,
 		queuedCount = 0,
+		stagedCount = 0,
 		cancelledCount,
 		lockedCount,
 		failedCount,
 		progressPercent,
 		rateLimitCountdownSec,
 		isProBatch,
+		isApplying = false,
 		activeRollbackEntry,
+		runRecipeLabel,
+		runRecipeIcon,
+		isRunRecipeDifferent = false,
 		confirmRollbackId = $bindable<string | null>(null),
 	}: {
 		controller: BatchStudioController;
@@ -24,17 +30,44 @@
 		doneCount: number;
 		totalCount: number;
 		queuedCount?: number;
+		stagedCount?: number;
 		cancelledCount: number;
 		lockedCount: number;
 		failedCount: number;
 		progressPercent: number;
 		rateLimitCountdownSec: number | null;
 		isProBatch: boolean;
+		isApplying?: boolean;
 		activeRollbackEntry: BatchHistoryEntry | null;
+		runRecipeLabel?: string;
+		runRecipeIcon?: string;
+		isRunRecipeDifferent?: boolean;
 		confirmRollbackId: string | null;
 	} = $props();
 
 	let rollingBackId = $state<string | null>(null);
+	const clearConfirm = useConfirmState();
+	const pendingClearCount = $derived(stagedCount + cancelledCount);
+
+	$effect(() => {
+		if (
+			runState === "running" ||
+			runState === "paused" ||
+			isApplying ||
+			confirmRollbackId !== null
+		) {
+			clearConfirm.reset();
+		}
+	});
+
+	/** 미완료 항목(검수 대기·중단)이 남아 있으면 인라인 확인 후, 없으면 즉시 하단 작업 결과를 닫습니다. */
+	function requestClearResults(): void {
+		if (isApplying || rollingBackId !== null) return;
+		confirmRollbackId = null;
+		clearConfirm.confirmOrArm(() => {
+			controller.clearCompletedQueue();
+		}, pendingClearCount > 0);
+	}
 
 	/** 중복 클릭으로 동일 스냅샷이 동시 복원되지 않도록 잠금 상태로 롤백을 실행합니다. */
 	async function handleConfirmRollback(historyId: string): Promise<void> {
@@ -54,6 +87,17 @@
 <section class="lumina-batch-progress-bar-wrap">
 	<div class="lumina-batch-progress-meta">
 		<div class="lumina-batch-progress-meta__left">
+			{#if runRecipeLabel}
+				<span
+					class="lumina-batch-run-recipe-badge"
+					class:is-different={isRunRecipeDifferent}
+				>
+					{#if runRecipeIcon}
+						<span class="lumina-batch-tab-icon" use:icon={runRecipeIcon}></span>
+					{/if}
+					<span>{runRecipeLabel}</span>
+				</span>
+			{/if}
 			<span class="lumina-batch-status-pill is-{runState}">
 				{#if runState === "running"}
 					{$tStore("batchStudio.execution.statusRunning")}
@@ -177,7 +221,10 @@
 							type="button"
 							class="lumina-batch-btn"
 							disabled={rollingBackId !== null}
-							onclick={() => (confirmRollbackId = activeRollbackEntry.id)}
+							onclick={() => {
+								clearConfirm.reset();
+								confirmRollbackId = activeRollbackEntry.id;
+							}}
 						>
 							<span class="lumina-batch-tab-icon" use:icon={"rotate-ccw"}></span>
 							<span>
@@ -198,6 +245,44 @@
 								count: failedCount,
 							})}
 						</span>
+					</button>
+				{/if}
+				{#if clearConfirm.confirming}
+					<div class="lumina-batch-confirm-inline">
+						<span class="lumina-batch-confirm-inline__text">
+							{$tStore("batchStudio.execution.confirmClearResults", {
+								count: pendingClearCount,
+							})}
+						</span>
+						<button
+							type="button"
+							class="mod-warning"
+							disabled={isApplying || rollingBackId !== null}
+							onclick={() => {
+								clearConfirm.reset();
+								controller.clearCompletedQueue();
+							}}
+						>
+							{$tStore("batchStudio.execution.clearResultsBtn")}
+						</button>
+						<button
+							type="button"
+							disabled={isApplying || rollingBackId !== null}
+							onclick={() => clearConfirm.reset()}
+						>
+							{$tStore("common.cancel")}
+						</button>
+					</div>
+				{:else}
+					<button
+						type="button"
+						class="lumina-batch-btn-ghost lumina-batch-clear-results-btn"
+						disabled={isApplying || rollingBackId !== null}
+						title={$tStore("batchStudio.execution.clearResultsBtn")}
+						onclick={requestClearResults}
+					>
+						<span class="lumina-batch-tab-icon" use:icon={"x"}></span>
+						<span>{$tStore("batchStudio.execution.clearResultsBtn")}</span>
 					</button>
 				{/if}
 			{/if}
@@ -229,7 +314,28 @@
 	.lumina-batch-progress-actions {
 		display: flex;
 		align-items: center;
+		flex-wrap: wrap;
 		gap: 8px;
+	}
+
+	.lumina-batch-run-recipe-badge {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		padding: 2px 8px;
+		border-radius: 6px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-primary);
+		color: var(--text-normal);
+		font-size: 11px;
+		font-weight: 600;
+		white-space: nowrap;
+	}
+
+	.lumina-batch-run-recipe-badge.is-different {
+		border-color: color-mix(in srgb, var(--text-warning) 55%, var(--background-modifier-border));
+		background: color-mix(in srgb, var(--text-warning) 12%, var(--background-primary));
+		color: var(--text-warning);
 	}
 
 	.lumina-batch-progress-text {

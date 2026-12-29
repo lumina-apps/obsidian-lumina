@@ -1712,7 +1712,10 @@
       "rateLimitWaiting": "API 요청 한도 도달 — {{seconds}}초 후 자동 재개...",
       "alreadyRunningNotice": "이미 배치 작업이 진행 중입니다. 완료 또는 중단 후 새 폴더를 선택해 주세요.",
       "confirmOverwriteStaged": "미검수 제안 {{count}}건이 초기화됩니다. 새 배치를 시작할까요?",
-      "runQueuedBtn": "등록된 큐 실행 ({{count}})"
+      "runQueuedBtn": "등록된 큐 실행 ({{count}})",
+      "recipeGroupAria": "배치 작업 유형",
+      "clearResultsBtn": "결과 닫기",
+      "confirmClearResults": "미완료 항목 {{count}}건이 남아 있습니다. 결과 목록을 닫을까요?"
     },
     "queue": {
       "title": "작업 큐",
@@ -2439,7 +2442,9 @@
     "mergeCleanupArchive": "아카이브 폴더로 이동",
     "mergeCleanupTrash": "휴지통으로 이동",
     "mergeTrashWarning": "백링크를 모두 이전한 뒤 흡수 노트를 휴지통으로 이동합니다 (롤백으로 복원 가능).",
-    "mergePreserveAliasLabel": "다른 노트의 링크 표시명 유지 ([[유지 노트|기존 이름]])",
+    "mergePreserveAliasLabel": "다른 노트의 기존 링크 글자 그대로 유지",
+    "mergePreserveAliasHint": "다른 노트에서 \"{{absorbed}}\" 글자는 유지하고, 클릭 시 \"{{kept}}\"로 이동합니다. ([[{{kept}}|{{absorbed}}]])",
+    "mergePreserveAliasGenericHint": "다른 노트에서 흡수 노트 이름 글자는 유지하고, 클릭 시 유지 노트로 이동합니다. ([[유지|흡수]])",
     "mergeApplyTrashBtn": "병합 적용 및 휴지통 이동",
     "mergeShowAllDiffBtn": "전체 Diff 펼치기 ({{count}}줄)",
     "mergeCollapseDiffBtn": "Diff 접기",
@@ -2480,7 +2485,8 @@
     "brokenLinkCollapsePreviewsBtn": "미리보기 접기",
     "waitingMetadataCache": "Obsidian 링크 인덱스 로딩이 완료되기를 기다리는 중...",
     "inboxSelectAllLabel": "인박스 노트 전체 선택 ({{selected}}/{{total}})",
-    "frontmatterCustomKeyHint": "커스텀 키({{keys}})는 사용자 지정 프롬프트 레시피(프론트매터 키 모드)에서 개별적으로 채울 수 있습니다."
+    "frontmatterCustomKeyHint": "커스텀 키({{keys}})는 사용자 지정 프롬프트 레시피(프론트매터 키 모드)에서 개별적으로 채울 수 있습니다.",
+    "duplicatesTopLimitHint": "전체 {{total}}건 중 유사도 상위 {{shown}}건을 표시하고 있습니다."
   },
   "sourceCapture": {
     "title": "소스 노트화",

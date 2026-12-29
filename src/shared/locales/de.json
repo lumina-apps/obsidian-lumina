@@ -1712,7 +1712,10 @@
       "alreadyRunningNotice": "Ein Batch-Vorgang läuft bereits. Bitte warten Sie oder stoppen Sie ihn, bevor Sie einen neuen Ordner wählen.",
       "startBtnFreeLimited": "Batch starten (Top {{free}} · +{{locked}} PRO)",
       "confirmOverwriteStaged": "{{count}} ungeprüfte(r) Vorschlag/Vorschläge werden verworfen. Neuen Batch starten?",
-      "runQueuedBtn": "Warteschlange ausführen ({{count}})"
+      "runQueuedBtn": "Warteschlange ausführen ({{count}})",
+      "recipeGroupAria": "Batch-Rezept",
+      "clearResultsBtn": "Ergebnisse schließen",
+      "confirmClearResults": "Diese Ergebnisliste schließen? ({{count}} unerledigte Einträge werden verworfen)"
     },
     "queue": {
       "title": "Warteschlange",
@@ -2434,7 +2437,9 @@
     "mergeCleanupArchive": "In Archivordner verschieben",
     "mergeCleanupTrash": "In Papierkorb verschieben",
     "mergeTrashWarning": "Die sekundäre Notiz wird nach der Backlink-Umleitung in den Papierkorb verschoben (Rollback möglich).",
-    "mergePreserveAliasLabel": "Linktext in anderen Notizen behalten ([[Behaltene Notiz|Alter Name]])",
+    "mergePreserveAliasLabel": "Ursprünglichen Linktext in anderen Notizen beibehalten",
+    "mergePreserveAliasHint": "Zeigt in anderen Notizen weiter „{{absorbed}}“ an und verlinkt beim Klick auf „{{kept}}“ ([[{{kept}}|{{absorbed}}]]).",
+    "mergePreserveAliasGenericHint": "Zeigt in anderen Notizen weiter den Namen der zusammengeführten Notiz an und verlinkt auf die behaltene Notiz ([[Behalten|Zusammengeführt]]).",
     "mergeApplyTrashBtn": "Zusammenführen & Papierkorb",
     "mergeShowAllDiffBtn": "Vollständigen Diff zeigen ({{count}} Zeilen)",
     "mergeCollapseDiffBtn": "Diff einklappen",
@@ -2480,7 +2485,8 @@
     "brokenLinkCollapsePreviewsBtn": "Weniger Dateien anzeigen",
     "waitingMetadataCache": "Warte auf den Abschluss des Obsidian-Linkindex...",
     "inboxSelectAllLabel": "Alle Inbox-Notizen auswählen ({{selected}}/{{total}})",
-    "frontmatterCustomKeyHint": "Benutzerdefinierte Schlüssel ({{keys}}) können einzeln mit dem Rezept für benutzerdefinierte Prompts (Frontmatter-Key-Modus) ausgefüllt werden."
+    "frontmatterCustomKeyHint": "Benutzerdefinierte Schlüssel ({{keys}}) können einzeln mit dem Rezept für benutzerdefinierte Prompts (Frontmatter-Key-Modus) ausgefüllt werden.",
+    "duplicatesTopLimitHint": "Zeige die {{shown}} ähnlichsten von insgesamt {{total}} erkannten Paaren."
   },
   "sourceCapture": {
     "title": "Quelle zu Notiz",

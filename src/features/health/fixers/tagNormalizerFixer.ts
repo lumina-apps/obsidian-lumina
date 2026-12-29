@@ -227,7 +227,162 @@ function replaceTagsInFrontmatterBlock(
 }
 
 /**
- * 코드블록·인라인 코드를 제외한 일반 마크다운 본문에서 `#태그`를 치환합니다.
+ * 단일 라인에서 인라인 코드, 위키링크(`[[...]]`), 마크다운 링크(`[...](...)`)를
+ * 치환 보호 세그먼트로 분리합니다.
+ */
+function splitProtectedInlineSegments(line: string): Array<{ text: string; protected: boolean }> {
+	const segments: Array<{ text: string; protected: boolean }> = [];
+	const len = line.length;
+	let plainStart = 0;
+	let i = 0;
+
+	const flushPlain = (end: number) => {
+		if (end > plainStart) {
+			segments.push({ text: line.slice(plainStart, end), protected: false });
+		}
+	};
+
+	const findWikiLinkEnd = (startIdx: number): number => {
+		// startIdx는 '[[' 시작 위치
+		const closeIdx = line.indexOf(']]', startIdx + 2);
+		return closeIdx >= 0 ? closeIdx + 2 : -1;
+	};
+
+	const findMarkdownLinkEnd = (labelOpenIdx: number): number => {
+		// labelOpenIdx는 '[' 시작 위치 (중첩 대괄호 및 이스케이프 허용)
+		let depth = 1;
+		let p = labelOpenIdx + 1;
+		while (p < len && depth > 0) {
+			const ch = line[p];
+			if (ch === '\\' && p + 1 < len) {
+				p += 2;
+				continue;
+			}
+			if (ch === '`') {
+				let tickEnd = p;
+				while (tickEnd < len && line[tickEnd] === '`') tickEnd++;
+				const tickLen = tickEnd - p;
+				const close = line.indexOf('`'.repeat(tickLen), tickEnd);
+				if (close >= 0) {
+					p = close + tickLen;
+					continue;
+				}
+			}
+			if (ch === '[') {
+				depth++;
+			} else if (ch === ']') {
+				depth--;
+				if (depth === 0) break;
+			}
+			p++;
+		}
+		if (depth !== 0 || p + 1 >= len || line[p + 1] !== '(') {
+			return -1;
+		}
+
+		// '(' 이후 닫는 ')'까지 균형 괄호 및 <...> 목적지 지원
+		let parenDepth = 1;
+		let inAngle = false;
+		let q = p + 2;
+		while (q < len && parenDepth > 0) {
+			const ch = line[q];
+			if (ch === '\\' && q + 1 < len) {
+				q += 2;
+				continue;
+			}
+			if (inAngle) {
+				if (ch === '>') inAngle = false;
+			} else if (ch === '<') {
+				inAngle = true;
+			} else if (ch === '(') {
+				parenDepth++;
+			} else if (ch === ')') {
+				parenDepth--;
+				if (parenDepth === 0) {
+					return q + 1;
+				}
+			}
+			q++;
+		}
+		return -1;
+	};
+
+	while (i < len) {
+		const ch = line[i];
+
+		// 1. 인라인 코드 스팬 (`...`)
+		if (ch === '`') {
+			let tickEnd = i;
+			while (tickEnd < len && line[tickEnd] === '`') tickEnd++;
+			const ticks = line.slice(i, tickEnd);
+			const closeIdx = line.indexOf(ticks, tickEnd);
+			if (closeIdx >= 0) {
+				const end = closeIdx + ticks.length;
+				flushPlain(i);
+				segments.push({ text: line.slice(i, end), protected: true });
+				i = end;
+				plainStart = end;
+				continue;
+			}
+			i = tickEnd;
+			continue;
+		}
+
+		// 2. 임베드 위키링크 (`![[...]]`) 또는 임베드 마크다운 링크 (`![...](...)`)
+		if (ch === '!' && i + 1 < len && line[i + 1] === '[') {
+			if (i + 2 < len && line[i + 2] === '[') {
+				const end = findWikiLinkEnd(i + 1);
+				if (end >= 0) {
+					flushPlain(i);
+					segments.push({ text: line.slice(i, end), protected: true });
+					i = end;
+					plainStart = end;
+					continue;
+				}
+			} else {
+				const end = findMarkdownLinkEnd(i + 1);
+				if (end >= 0) {
+					flushPlain(i);
+					segments.push({ text: line.slice(i, end), protected: true });
+					i = end;
+					plainStart = end;
+					continue;
+				}
+			}
+		}
+
+		// 3. 위키링크 (`[[...]]`) 또는 마크다운 링크 (`[...](...)`)
+		if (ch === '[') {
+			if (i + 1 < len && line[i + 1] === '[') {
+				const end = findWikiLinkEnd(i);
+				if (end >= 0) {
+					flushPlain(i);
+					segments.push({ text: line.slice(i, end), protected: true });
+					i = end;
+					plainStart = end;
+					continue;
+				}
+			} else {
+				const end = findMarkdownLinkEnd(i);
+				if (end >= 0) {
+					flushPlain(i);
+					segments.push({ text: line.slice(i, end), protected: true });
+					i = end;
+					plainStart = end;
+					continue;
+				}
+			}
+		}
+
+		i++;
+	}
+
+	flushPlain(len);
+	return segments;
+}
+
+/**
+ * 코드블록·인라인 코드·마크다운/위키링크를 제외한 일반 마크다운 본문에서 `#태그`를 치환합니다.
  */
 function replaceInlineTagsOutsideCode(
 	body: string,
@@ -266,14 +421,13 @@ function replaceInlineTagsOutsideCode(
 			return line;
 		}
 
-		// 인라인 코드 스팬(`...`)을 분리해 코드 내부는 건드리지 않음
-		const segments = line.split(/(`+[^`]*`+)/g);
-		return segments
-			.map((seg, idx) => {
-				if (idx % 2 === 1 && seg.startsWith('`')) {
-					return seg;
+		// 인라인 코드·위키링크·마크다운 링크 내부의 `#` 앵커는 치환에서 제외
+		return splitProtectedInlineSegments(line)
+			.map((seg) => {
+				if (seg.protected) {
+					return seg.text;
 				}
-				return seg.replace(tagPattern, (_full, prefix: string) => `${prefix}#${targetTag}`);
+				return seg.text.replace(tagPattern, (_full, prefix: string) => `${prefix}#${targetTag}`);
 			})
 			.join('');
 	});

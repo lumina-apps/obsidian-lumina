@@ -37,7 +37,7 @@
 		plugin: LuminaPlugin;
 		report: HealthScanReport | null;
 		items: StaleTaskFileItem[];
-		onRescan?: () => void;
+		onRescan?: (opts?: { waitForMetadata?: boolean }) => void;
 		initialOpenReport?: boolean;
 		onConsumedInitialOpenReport?: () => void;
 	} = $props();

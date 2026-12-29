@@ -1712,7 +1712,10 @@
       "alreadyRunningNotice": "Пакетная обработка уже выполняется. Дождитесь завершения или остановите её перед выбором другой папки.",
       "startBtnFreeLimited": "Запустить пакет (первые {{free}} · ещё {{locked}} PRO)",
       "confirmOverwriteStaged": "{{count}} непроверенных предложений будет сброшено. Запустить новый пакет?",
-      "runQueuedBtn": "Запустить очередь ({{count}})"
+      "runQueuedBtn": "Запустить очередь ({{count}})",
+      "recipeGroupAria": "Рецепт пакетной обработки",
+      "clearResultsBtn": "Закрыть результаты",
+      "confirmClearResults": "Закрыть этот список результатов? ({{count}} незавершённых элементов будут очищены)"
     },
     "queue": {
       "title": "Очередь",
@@ -2434,7 +2437,9 @@
     "mergeCleanupArchive": "Переместить в папку архива",
     "mergeCleanupTrash": "Переместить в корзину",
     "mergeTrashWarning": "Вторая заметка будет перемещена в корзину после обновления ссылок (можно откатить).",
-    "mergePreserveAliasLabel": "Сохранить текст ссылки в других заметках ([[Оставленная|Старое имя]])",
+    "mergePreserveAliasLabel": "Сохранять исходный текст ссылки в других заметках",
+    "mergePreserveAliasHint": "Оставляет текст «{{absorbed}}» в других заметках, а при клике открывает «{{kept}}» ([[{{kept}}|{{absorbed}}]]).",
+    "mergePreserveAliasGenericHint": "Оставляет название объединённой заметки в других заметках, а при клике открывает сохранённую ([[Сохранённая|Объединённая]]).",
     "mergeApplyTrashBtn": "Объединить и в корзину",
     "mergeShowAllDiffBtn": "Показать весь diff ({{count}} строк)",
     "mergeCollapseDiffBtn": "Свернуть diff",
@@ -2480,7 +2485,8 @@
     "brokenLinkCollapsePreviewsBtn": "Свернуть список файлов",
     "waitingMetadataCache": "Ожидание завершения загрузки индекса ссылок Obsidian...",
     "inboxSelectAllLabel": "Выбрать все заметки из входящих ({{selected}}/{{total}})",
-    "frontmatterCustomKeyHint": "Пользовательские ключи ({{keys}}) можно заполнять отдельно с помощью рецепта пользовательского промпта (режим ключа frontmatter)."
+    "frontmatterCustomKeyHint": "Пользовательские ключи ({{keys}}) можно заполнять отдельно с помощью рецепта пользовательского промпта (режим ключа frontmatter).",
+    "duplicatesTopLimitHint": "Показаны {{shown}} наиболее похожих пар из {{total}} найденных."
   },
   "sourceCapture": {
     "title": "Источник в заметку",

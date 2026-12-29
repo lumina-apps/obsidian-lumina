@@ -211,6 +211,41 @@ export function resetBatchStore(): void {
 	batchStore.set(createInitialState());
 }
 
+/**
+ * 완료/중단/대기 상태의 하단 작업 결과(큐)만 비우고 상단 설정 패널을 펼칩니다.
+ * 실행·일시정지·파일 반영 중에는 아무 동작도 하지 않고 false를 반환하며,
+ * 히스토리·상단 설정값·선택된 레시피는 그대로 유지합니다.
+ */
+export function clearBatchQueue(): boolean {
+	let cleared = false;
+	batchStore.update((state) => {
+		if (
+			state.runState === 'running' ||
+			state.runState === 'paused' ||
+			state.isApplying ||
+			state.applyingPaths.length > 0
+		) {
+			return state;
+		}
+		if (state.queue.length === 0) {
+			return state;
+		}
+		cleared = true;
+		return {
+			...state,
+			queue: [],
+			runState: 'idle',
+			activeRunRecipeId: null,
+			selectedPath: null,
+			queueFilter: 'all',
+			rateLimitCountdownSec: null,
+			activeRunHistoryId: null,
+			isConfigCollapsed: false,
+		};
+	});
+	return cleared;
+}
+
 /** Batch Studio 최상위 상태 일부를 부분 패치 */
 export function patchBatchState(patch: Partial<BatchStudioState>): void {
 	batchStore.update((state) => ({

@@ -11,7 +11,10 @@
 		type VaultHealthQuickSummary,
 	} from '../../../../shared/utils/healthQuickUtils';
 	import { calculateHealthScore } from '../../../../shared/utils/healthScoreUtils';
-	import { resolveOrphanPreferences } from '../../../../shared/utils/orphanUtils';
+	import {
+		resolveEffectiveHealthIgnoredFolders,
+		resolveOrphanPreferences,
+	} from '../../../../shared/utils/orphanUtils';
 	import { iconAction } from '../../../../shared/utils/domUtils';
 	import { tStore } from '../../../../shared/locales/index';
 
@@ -110,7 +113,7 @@
 			gracePeriodDays: prefs.gracePeriodDays,
 			excludedPaths,
 			ignoredPaths: prefs.ignoredPaths,
-			ignoredFolders: prefs.ignoredFolders,
+			ignoredFolders: resolveEffectiveHealthIgnoredFolders(prefs),
 			ignoredTags: prefs.ignoredTags,
 		});
 	}

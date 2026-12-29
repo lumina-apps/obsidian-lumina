@@ -20,6 +20,7 @@ import {
 	hasAnyIgnoredTag,
 	isOrphanByCounts,
 	matchesAnyFolderPrefix,
+	resolveEffectiveHealthIgnoredFolders,
 } from '../../shared/utils/orphanUtils';
 import { estimateTokens } from '../../shared/utils/tokenEstimator';
 import { listVaultFolders, listVaultTags } from '../../shared/utils/vaultQueryUtils';
@@ -188,7 +189,9 @@ export function resolveTargetFiles(
 		orphanMode && orphanPreferences?.ignoredPaths
 			? new Set(orphanPreferences.ignoredPaths.map((p) => normalizePath(p)))
 			: null;
-	const ignoredOrphanFolders = orphanMode ? (orphanPreferences?.ignoredFolders ?? []) : [];
+	const ignoredOrphanFolders = orphanMode
+		? resolveEffectiveHealthIgnoredFolders(orphanPreferences)
+		: [];
 	const ignoredOrphanTags = orphanMode ? (orphanPreferences?.ignoredTags ?? []) : [];
 
 	for (const file of allFiles) {

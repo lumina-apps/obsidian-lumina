@@ -1712,7 +1712,10 @@
       "alreadyRunningNotice": "Ya hay un lote en ejecución. Espera a que termine o deténlo antes de cambiar de carpeta.",
       "startBtnFreeLimited": "Iniciar lote (Top {{free}} · +{{locked}} PRO)",
       "confirmOverwriteStaged": "Se descartarán {{count}} propuesta(s) sin revisar. ¿Iniciar un nuevo lote?",
-      "runQueuedBtn": "Ejecutar cola ({{count}})"
+      "runQueuedBtn": "Ejecutar cola ({{count}})",
+      "recipeGroupAria": "Receta de lote",
+      "clearResultsBtn": "Cerrar resultados",
+      "confirmClearResults": "¿Cerrar esta lista de resultados? (Se descartarán {{count}} elemento(s) pendiente(s))"
     },
     "queue": {
       "title": "Cola de Tareas",
@@ -2434,7 +2437,9 @@
     "mergeCleanupArchive": "Mover a carpeta de archivo",
     "mergeCleanupTrash": "Mover a la papelera",
     "mergeTrashWarning": "La nota secundaria se moverá a la papelera tras redirigir los retroenlaces (reversible).",
-    "mergePreserveAliasLabel": "Mantener texto del enlace en otras notas ([[Nota mantenida|Nombre anterior]])",
+    "mergePreserveAliasLabel": "Mantener el texto original del enlace en otras notas",
+    "mergePreserveAliasHint": "Mantiene visible \"{{absorbed}}\" en otras notas y abre \"{{kept}}\" al hacer clic ([[{{kept}}|{{absorbed}}]]).",
+    "mergePreserveAliasGenericHint": "Mantiene visible el nombre de la nota absorbida en otras notas y abre la nota conservada al hacer clic ([[Conservada|Absorbida]]).",
     "mergeApplyTrashBtn": "Aplicar fusión y enviar a papelera",
     "mergeShowAllDiffBtn": "Mostrar diff completo ({{count}} líneas)",
     "mergeCollapseDiffBtn": "Contraer diff",
@@ -2480,7 +2485,8 @@
     "brokenLinkCollapsePreviewsBtn": "Mostrar menos archivos",
     "waitingMetadataCache": "Esperando a que termine de cargarse el índice de enlaces de Obsidian...",
     "inboxSelectAllLabel": "Seleccionar todas las notas de la bandeja ({{selected}}/{{total}})",
-    "frontmatterCustomKeyHint": "Las claves personalizadas ({{keys}}) se pueden completar individualmente con la receta de prompt personalizado (modo clave frontmatter)."
+    "frontmatterCustomKeyHint": "Las claves personalizadas ({{keys}}) se pueden completar individualmente con la receta de prompt personalizado (modo clave frontmatter).",
+    "duplicatesTopLimitHint": "Mostrando los {{shown}} pares más similares de {{total}} detectados."
   },
   "sourceCapture": {
     "title": "Fuente a Nota",

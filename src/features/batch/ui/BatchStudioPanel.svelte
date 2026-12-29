@@ -361,6 +361,16 @@
 		recipeDefs.find((r) => r.id === state.activeRecipeId) ?? recipeDefs[0],
 	);
 
+	// 하단 큐를 생성한 실제 실행 레시피 정보 (상단에서 다른 레시피를 탐색할 때도 하단 출처를 일관되게 표시)
+	const activeRunRecipeDef = $derived(
+		state.activeRunRecipeId
+			? (recipeDefs.find((r) => r.id === state.activeRunRecipeId) ?? activeRecipeDef)
+			: activeRecipeDef,
+	);
+	const isRunRecipeDifferent = $derived(
+		Boolean(state.activeRunRecipeId && state.activeRunRecipeId !== state.activeRecipeId),
+	);
+
 	function handleInspectorKeydown(e: KeyboardEvent): void {
 		// 비활성 탭(자동감시·히스토리) 또는 좁은 모바일 목록 화면에서는 숨겨진 작업 공간 제안 반영을 차단합니다.
 		if (state.activeMainTab !== "workspace") return;
@@ -454,6 +464,7 @@
 			{resourceEstimate}
 			{recipeDefs}
 			{activeRecipeDef}
+			{activeRunRecipeDef}
 			{sampleLineDiff}
 		/>
 
@@ -470,6 +481,8 @@
 			{selectedLineDiff}
 			{progressPercent}
 			{activeRollbackEntry}
+			{activeRunRecipeDef}
+			{isRunRecipeDifferent}
 			onOpenNote={openNoteInWorkspace}
 		/>
 	{/if}

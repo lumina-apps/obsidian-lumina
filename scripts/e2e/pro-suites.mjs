@@ -5249,8 +5249,9 @@ export async function runVaultHealthProSuite(client, input, reporter, mockServer
 					}
 					const rolesFinal = Array.from(targetItem.querySelectorAll('[data-merge-role]')).map((el) => el.getAttribute('data-merge-role'));
 
-					// 보관 폴더 설정 후 AI 초안 생성
-					const archiveIn = targetItem.querySelector('.lumina-health-merge-box .lumina-folder-select__input');
+					// 보관 폴더 설정 후 AI 초안 생성 (상단 공통 바의 아카이브 폴더 입력칸 사용)
+					const archiveIn = health.querySelector('.lumina-health-dup-bar .lumina-folder-select__input')
+						|| targetItem.querySelector('.lumina-health-merge-box .lumina-folder-select__input');
 					if (archiveIn) {
 						setter.call(archiveIn, '__lumina_e2e_health_archive__');
 						archiveIn.dispatchEvent(new Event('input', { bubbles: true }));

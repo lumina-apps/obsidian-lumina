@@ -39,7 +39,7 @@
 		inboxTargetFolder: string;
 		onToggleSelectAll?: () => void;
 		onClearSelection: () => void;
-		onRescan?: () => void;
+		onRescan?: (opts?: { waitForMetadata?: boolean }) => void;
 	} = $props();
 
 	let isMovingInbox = $state(false);
@@ -83,7 +83,7 @@
 					}),
 				);
 				onClearSelection();
-				onRescan?.();
+				onRescan?.({ waitForMetadata: true });
 			} else {
 				new Notice(
 					$tStore("vaultHealth.inboxAlreadyInFolderNotice", {

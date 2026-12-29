@@ -1712,7 +1712,10 @@
       "alreadyRunningNotice": "バッチ処理がすでに実行中です。完了または停止してから新しいフォルダを選択してください。",
       "startBtnFreeLimited": "バッチ開始（上位{{free}}件・残り{{locked}}件はPRO）",
       "confirmOverwriteStaged": "未確認の提案 {{count}} 件が破棄されます。新しいバッチを開始しますか？",
-      "runQueuedBtn": "登録済みキューを実行 ({{count}})"
+      "runQueuedBtn": "登録済みキューを実行 ({{count}})",
+      "recipeGroupAria": "バッチレシピ",
+      "clearResultsBtn": "結果を閉じる",
+      "confirmClearResults": "未完了の項目が{{count}}件残っています。結果一覧を閉じますか？"
     },
     "queue": {
       "title": "処理キュー",
@@ -2434,7 +2437,9 @@
     "mergeCleanupArchive": "アーカイブフォルダへ移動",
     "mergeCleanupTrash": "ゴミ箱へ移動",
     "mergeTrashWarning": "バックリンク移行後に吸収ノートをゴミ箱へ移動します（ロールバックで復元可能）。",
-    "mergePreserveAliasLabel": "他ノートのリンク表示名を維持 ([[保持ノート|元の名前]])",
+    "mergePreserveAliasLabel": "他ノートの元のリンク表記をそのまま維持",
+    "mergePreserveAliasHint": "他ノートでは「{{absorbed}}」の表示を保ち、クリック時は「{{kept}}」を開きます ([[{{kept}}|{{absorbed}}]])。",
+    "mergePreserveAliasGenericHint": "他ノートでは統合元ノートの表記を保ち、クリック時は保持ノートを開きます ([[保持|統合元]])。",
     "mergeApplyTrashBtn": "統合を適用してゴミ箱へ移動",
     "mergeShowAllDiffBtn": "すべてのDiffを表示 ({{count}}行)",
     "mergeCollapseDiffBtn": "Diffを折りたたむ",
@@ -2480,7 +2485,8 @@
     "brokenLinkCollapsePreviewsBtn": "プレビューを折りたたむ",
     "waitingMetadataCache": "Obsidianのリンクインデックス読み込み完了を待機中...",
     "inboxSelectAllLabel": "受信箱ノートをすべて選択 ({{selected}}/{{total}})",
-    "frontmatterCustomKeyHint": "カスタムキー({{keys}})はカスタムプロンプトレシピ(フロントマターキーモード)で個別に補完できます。"
+    "frontmatterCustomKeyHint": "カスタムキー({{keys}})はカスタムプロンプトレシピ(フロントマターキーモード)で個別に補完できます。",
+    "duplicatesTopLimitHint": "検出された全{{total}}件のうち、類似度上位{{shown}}件を表示しています。"
   },
   "sourceCapture": {
     "title": "ソースからノート作成",

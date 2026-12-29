@@ -47,6 +47,8 @@ export interface DuplicateScanOptions {
 export interface DuplicateScanResult {
 	ragAvailable: boolean;
 	pairs: DuplicateNotePair[];
+	/** 상위 상한(`MAX_TOTAL_PAIRS`) 절단 전 실제 탐지된 전체 고유 중복 쌍 수 */
+	totalPairs: number;
 }
 
 interface DocVectorEntry {
@@ -96,7 +98,7 @@ export async function detectDuplicateNotes(
 	const useCentroids = Boolean(!hasInlineChunkEmbeddings && centroids && centroids.size > 0);
 	const hasAnyEmbeddings = useCentroids || hasInlineChunkEmbeddings;
 	if (!hasAnyEmbeddings) {
-		return { ragAvailable: false, pairs: [] };
+		return { ragAvailable: false, pairs: [], totalPairs: 0 };
 	}
 
 	const excludedPaths = opts.excludedPaths ? [...opts.excludedPaths] : [];
@@ -162,7 +164,7 @@ export async function detectDuplicateNotes(
 	}
 
 	if (docEntries.length < 2) {
-		return { ragAvailable: true, pairs: [] };
+		return { ragAvailable: true, pairs: [], totalPairs: 0 };
 	}
 
 	// 대용량 볼트에서는 최근 수정된 노트 중심으로 상한 적용
@@ -245,5 +247,5 @@ export async function detectDuplicateNotes(
 		.slice(0, MAX_TOTAL_PAIRS);
 
 	opts.onProgress?.(100);
-	return { ragAvailable: true, pairs: sortedPairs };
+	return { ragAvailable: true, pairs: sortedPairs, totalPairs: uniquePairs.size };
 }

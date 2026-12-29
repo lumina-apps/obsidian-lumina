@@ -7,10 +7,14 @@
  */
 
 import { get, writable } from 'svelte/store';
-import type {
-	BrokenLinkCandidate,
-	HealthScanReport,
-	VaultHealthTab,
+import {
+	DEFAULT_DUPLICATE_ARCHIVE_FOLDER,
+	getTotalDuplicatesCount,
+	type BrokenLinkCandidate,
+	type DuplicateMergeOptionsState,
+	type DuplicateMergeSessionState,
+	type HealthScanReport,
+	type VaultHealthTab,
 } from '../../shared/types/health.types';
 import type { OrphanNoteItem } from '../../shared/types/orphan.types';
 import { calculateHealthScore } from '../../shared/utils/healthScoreUtils';
@@ -33,6 +37,10 @@ export interface VaultHealthState {
 	reportSettingsSignature: string | null;
 	/** 깨진 링크 탭에서 RAG 매칭으로 찾은 대체 후보 캐시 (targetLink -> 후보 목록) */
 	brokenLinkRagCandidates: Record<string, BrokenLinkCandidate[]>;
+	/** 중복 노트 탭의 공통 병합 설정 (연속 병합·재스캔·탭 전환 시 유지) */
+	duplicateMergeOptions: DuplicateMergeOptionsState;
+	/** 중복 노트 탭의 지능형 통합 초안 세션 (탭 이동 시 유지) */
+	duplicateMergeSession: DuplicateMergeSessionState | null;
 	isScanning: boolean;
 	scanProgress: HealthScanProgress | null;
 	lastError: string | null;
@@ -42,6 +50,16 @@ export interface VaultHealthState {
 /** 다중 패널/지연 언마운트 경합을 방지하기 위한 전역 스캔 시퀀스 */
 let activeScanSeq = 0;
 
+function createDefaultDuplicateMergeOptions(): DuplicateMergeOptionsState {
+	return {
+		cleanupMode: 'archive',
+		archiveFolder: DEFAULT_DUPLICATE_ARCHIVE_FOLDER,
+		preserveContextAlias: false,
+		providerId: '',
+		modelId: '',
+	};
+}
+
 function createInitialHealthState(): VaultHealthState {
 	return {
 		activeTab: 'overview',
@@ -49,6 +67,8 @@ function createInitialHealthState(): VaultHealthState {
 		reportProjectId: null,
 		reportSettingsSignature: null,
 		brokenLinkRagCandidates: {},
+		duplicateMergeOptions: createDefaultDuplicateMergeOptions(),
+		duplicateMergeSession: null,
 		isScanning: false,
 		scanProgress: null,
 		lastError: null,
@@ -95,6 +115,7 @@ export function setHealthReport(
 				reportProjectId: null,
 				reportSettingsSignature: null,
 				brokenLinkRagCandidates: {},
+				duplicateMergeSession: null,
 				lastError: null,
 			};
 		}
@@ -105,6 +126,30 @@ export function setHealthReport(
 				prunedCandidates[targetLink] = cands;
 			}
 		}
+		let nextMergeSession = state.duplicateMergeSession;
+		if (nextMergeSession) {
+			const matchedPair = report.duplicates.find((p) => p.id === nextMergeSession?.pairId);
+			if (!matchedPair) {
+				nextMergeSession = null;
+			} else if (nextMergeSession.proposal) {
+				const keepMtime =
+					nextMergeSession.keepSide === 'A' ? matchedPair.mtimeA : matchedPair.mtimeB;
+				const archiveMtime =
+					nextMergeSession.keepSide === 'A' ? matchedPair.mtimeB : matchedPair.mtimeA;
+				const baselineKeepMtime = nextMergeSession.proposal.baselineKeepMtime;
+				const baselineArchiveMtime = nextMergeSession.proposal.baselineArchiveMtime;
+				if (
+					(baselineKeepMtime !== undefined && keepMtime !== baselineKeepMtime) ||
+					(baselineArchiveMtime !== undefined && archiveMtime !== baselineArchiveMtime)
+				) {
+					nextMergeSession = {
+						...nextMergeSession,
+						proposal: null,
+						showFullDiff: false,
+					};
+				}
+			}
+		}
 		return {
 			...state,
 			report,
@@ -112,6 +157,7 @@ export function setHealthReport(
 			reportSettingsSignature:
 				settingsSignature !== undefined ? settingsSignature : state.reportSettingsSignature,
 			brokenLinkRagCandidates: prunedCandidates,
+			duplicateMergeSession: nextMergeSession,
 			lastError: null,
 		};
 	});
@@ -131,8 +177,62 @@ export function hydrateHealthReport(
 		reportSettingsSignature:
 			settingsSignature !== undefined ? settingsSignature : state.reportSettingsSignature,
 		brokenLinkRagCandidates: { ...brokenLinkRagCandidates },
+		duplicateMergeSession: null,
 		lastError: null,
 	}));
+}
+
+/** 중복 노트 지능형 통합의 탭 공통 설정을 갱신하고, 열린 초안이 있으면 적용 옵션을 동기화합니다. */
+export function patchDuplicateMergeOptions(
+	patch: Partial<DuplicateMergeOptionsState>,
+): void {
+	healthStore.update((state) => {
+		const nextOptions: DuplicateMergeOptionsState = {
+			...state.duplicateMergeOptions,
+			...patch,
+		};
+		let nextSession = state.duplicateMergeSession;
+		if (nextSession?.proposal) {
+			nextSession = {
+				...nextSession,
+				proposal: {
+					...nextSession.proposal,
+					cleanupMode: nextOptions.cleanupMode,
+					archiveFolder: nextOptions.archiveFolder,
+					preserveContextAlias: nextOptions.preserveContextAlias,
+				},
+			};
+		}
+		return {
+			...state,
+			duplicateMergeOptions: nextOptions,
+			duplicateMergeSession: nextSession,
+		};
+	});
+}
+
+/** 중복 노트 지능형 통합 세션 상태를 설정하거나 초기화합니다. */
+export function setDuplicateMergeSession(session: DuplicateMergeSessionState | null): void {
+	healthStore.update((state) => ({
+		...state,
+		duplicateMergeSession: session,
+	}));
+}
+
+/** 현재 열려 있는 중복 노트 지능형 통합 세션 상태를 부분 갱신합니다. */
+export function patchDuplicateMergeSession(
+	patch: Partial<DuplicateMergeSessionState>,
+): void {
+	healthStore.update((state) => {
+		if (!state.duplicateMergeSession) return state;
+		return {
+			...state,
+			duplicateMergeSession: {
+				...state.duplicateMergeSession,
+				...patch,
+			},
+		};
+	});
 }
 
 /** 깨진 링크 RAG 매칭 후보 캐시를 갱신합니다. */
@@ -161,11 +261,12 @@ export function syncHealthReportOrphans(
 			typeof totalMarkdown === 'number' && Number.isFinite(totalMarkdown)
 				? totalMarkdown
 				: report.totalMarkdown;
+		const duplicateCount = getTotalDuplicatesCount(report);
 		const tagHygieneCount = report.tagFragments.length + report.missingFrontmatter.length;
 		const { score, breakdown } = calculateHealthScore(
 			nextTotalMarkdown,
 			{
-				duplicates: report.duplicates.length,
+				duplicates: duplicateCount,
 				orphans: orphans.length,
 				brokenLinks: report.brokenLinks.length,
 				tagHygiene: tagHygieneCount,
@@ -174,7 +275,7 @@ export function syncHealthReportOrphans(
 			report.ragAvailable,
 		);
 		const totalIssues =
-			report.duplicates.length +
+			duplicateCount +
 			orphans.length +
 			report.brokenLinks.length +
 			tagHygieneCount +

@@ -1712,7 +1712,10 @@
       "alreadyRunningNotice": "Um lote já está em andamento. Aguarde ou interrompa-o antes de selecionar outra pasta.",
       "startBtnFreeLimited": "Iniciar lote (Top {{free}} · +{{locked}} PRO)",
       "confirmOverwriteStaged": "{{count}} proposta(s) não revisada(s) serão descartadas. Iniciar um novo lote?",
-      "runQueuedBtn": "Executar fila ({{count}})"
+      "runQueuedBtn": "Executar fila ({{count}})",
+      "recipeGroupAria": "Receita em lote",
+      "clearResultsBtn": "Fechar resultados",
+      "confirmClearResults": "Fechar esta lista de resultados? ({{count}} item(ns) pendente(s) serão descartados)"
     },
     "queue": {
       "title": "Fila do Lote",
@@ -2434,7 +2437,9 @@
     "mergeCleanupArchive": "Mover para pasta de arquivo",
     "mergeCleanupTrash": "Mover para a lixeira",
     "mergeTrashWarning": "A nota secundária irá para a lixeira após redirecionar os backlinks (reversível).",
-    "mergePreserveAliasLabel": "Manter texto do link em outras notas ([[Nota mantida|Nome antigo]])",
+    "mergePreserveAliasLabel": "Manter o texto original do link em outras notas",
+    "mergePreserveAliasHint": "Mantém \"{{absorbed}}\" visível em outras notas e abre \"{{kept}}\" ao clicar ([[{{kept}}|{{absorbed}}]]).",
+    "mergePreserveAliasGenericHint": "Mantém o título da nota absorvida visível em outras notas e abre a nota mantida ao clicar ([[Mantida|Absorvida]]).",
     "mergeApplyTrashBtn": "Aplicar mesclagem e enviar à lixeira",
     "mergeShowAllDiffBtn": "Mostrar diff completo ({{count}} linhas)",
     "mergeCollapseDiffBtn": "Recolher diff",
@@ -2480,7 +2485,8 @@
     "brokenLinkCollapsePreviewsBtn": "Mostrar menos arquivos",
     "waitingMetadataCache": "Aguardando o carregamento do índice de links do Obsidian...",
     "inboxSelectAllLabel": "Selecionar todas as notas da caixa de entrada ({{selected}}/{{total}})",
-    "frontmatterCustomKeyHint": "Chaves personalizadas ({{keys}}) podem ser preenchidas individualmente com a receita de prompt personalizado (modo frontmatter-key)."
+    "frontmatterCustomKeyHint": "Chaves personalizadas ({{keys}}) podem ser preenchidas individualmente com a receita de prompt personalizado (modo frontmatter-key).",
+    "duplicatesTopLimitHint": "Exibindo os {{shown}} pares mais semelhantes de {{total}} detectados."
   },
   "sourceCapture": {
     "title": "Fonte para Nota",

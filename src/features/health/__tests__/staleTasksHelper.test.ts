@@ -92,6 +92,25 @@ describe('staleTasksHelper', () => {
 		expect(logSpy).toHaveBeenCalledWith('health', expect.any(Error));
 	});
 
+	it('부분 패치 저장 시 최신 설정의 다른 필드를 덮어쓰지 않고 보존한다', async () => {
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
+		settings.vaultHealth = {
+			staleTaskDays: 14,
+			inboxFolders: ['Capture'],
+			requiredFrontmatterKeys: ['tags', 'status'],
+		};
+		const saveSettings = vi.fn(async () => undefined);
+		const plugin = { settings, saveSettings } as unknown as LuminaPlugin;
+
+		const updated = await persistVaultHealthPreferences(plugin, { staleTaskDays: 60 });
+		expect(updated).toEqual({
+			staleTaskDays: 60,
+			inboxFolders: ['Capture'],
+			requiredFrontmatterKeys: ['tags', 'status'],
+		});
+		expect(settings.vaultHealth).toEqual(updated);
+	});
+
 	it('유효한 경로 집합 기준으로 선택 집합을 정리한다', () => {
 		expect(pruneSelectedInboxPaths(new Set(), new Set(['a.md']))).toBeNull();
 		expect(pruneSelectedInboxPaths(new Set(['a.md']), new Set(['a.md', 'b.md']))).toBeNull();
