@@ -1617,7 +1617,7 @@
       "scopeVault": "整个仓库",
       "scopeFolder": "指定文件夹",
       "folderPlaceholder": "输入或选择文件夹路径 (例: Projects/Notes)",
-      "tagFilterPlaceholder": "按 #标签筛选 (可选)",
+      "tagFilterPlaceholder": "仅包含带有 #标签 的笔记（如 #meeting，可选）",
       "skipExistingFm": "跳过已包含目标属性的笔记",
       "skipExistingCallout": "跳过已包含摘要标注块的笔记",
       "minCharsLabel": "最少字数",
@@ -1632,7 +1632,10 @@
       "orphanFilterLabel": "链接状态",
       "folderRequiredHint": "请选择目标文件夹。",
       "filteringSummary": "正在检查是否已有摘要标注...",
-      "minCharsTooltip": "预览按文件大小（字节）快速估算；执行时按不含 frontmatter 的正文字数判断。设为 0 可关闭最小长度限制。"
+      "minCharsTooltip": "预览按文件大小（字节）快速估算；执行时按不含 frontmatter 的正文字数判断。设为 0 可关闭最小长度限制。",
+      "applyHealthIgnoreRules": "应用知识库体检的忽略文件夹与标签",
+      "showMatchedListBtn": "查看目标列表 ({{count}})",
+      "hideMatchedListBtn": "收起列表"
     },
     "options": {
       "sectionTitle": "2. 任务选项与单篇预览",
@@ -2513,7 +2516,8 @@
     "brokenLinkSortRefsDesc": "按引用次数降序",
     "brokenLinkSortNoCandidatesFirst": "无候选优先",
     "brokenLinkSortScoreDesc": "按匹配度降序",
-    "brokenLinkSortNameAsc": "按名称排序"
+    "brokenLinkSortNameAsc": "按名称排序",
+    "proFrontmatterFillCustomKeyBtn": "填充 \"{{key}}\" 字段"
   },
   "sourceCapture": {
     "title": "多源笔记捕获",

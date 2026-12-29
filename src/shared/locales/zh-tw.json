@@ -1617,7 +1617,7 @@
       "scopeVault": "整個儲存庫",
       "scopeFolder": "指定資料夾",
       "folderPlaceholder": "輸入或選擇資料夾路徑 (例: Projects/Notes)",
-      "tagFilterPlaceholder": "依 #標籤 篩選 (選填)",
+      "tagFilterPlaceholder": "僅包含帶有 #標籤 的筆記（如 #meeting，選填）",
       "skipExistingFm": "跳過已有目標屬性的筆記",
       "skipExistingCallout": "跳過已有摘要標註區塊的筆記",
       "minCharsLabel": "最少字數",
@@ -1632,7 +1632,10 @@
       "orphanFilterLabel": "連結狀態",
       "folderRequiredHint": "請選擇目標資料夾。",
       "filteringSummary": "正在檢查是否已有摘要標註...",
-      "minCharsTooltip": "預覽依檔案大小（位元組）快速估算；執行時依不含 frontmatter 的內文字數判斷。設為 0 可關閉最小長度限制。"
+      "minCharsTooltip": "預覽依檔案大小（位元組）快速估算；執行時依不含 frontmatter 的內文字數判斷。設為 0 可關閉最小長度限制。",
+      "applyHealthIgnoreRules": "套用知識庫健檢的忽略資料夾與標籤",
+      "showMatchedListBtn": "檢視目標清單 ({{count}})",
+      "hideMatchedListBtn": "收合清單"
     },
     "options": {
       "sectionTitle": "2. 任務選項與單篇預覽",
@@ -2513,7 +2516,8 @@
     "brokenLinkSortRefsDesc": "依引用次數降冪",
     "brokenLinkSortNoCandidatesFirst": "無候選優先",
     "brokenLinkSortScoreDesc": "依符合度降冪",
-    "brokenLinkSortNameAsc": "依名稱排序"
+    "brokenLinkSortNameAsc": "依名稱排序",
+    "proFrontmatterFillCustomKeyBtn": "填補「{{key}}」欄位"
   },
   "sourceCapture": {
     "title": "多源筆記擷取",

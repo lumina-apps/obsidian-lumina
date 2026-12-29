@@ -116,6 +116,25 @@
 	});
 	let newRequiredKeyInput = $state("");
 
+	const requiredBuiltinKeys = $derived(
+		healthPrefs.requiredFrontmatterKeys.filter((k) => {
+			const lower = k.trim().toLowerCase();
+			return lower === "tags" || lower === "tag" || lower === "description";
+		}),
+	);
+	const requiredCustomKeys = $derived(
+		healthPrefs.requiredFrontmatterKeys
+			.map((k) => k.trim())
+			.filter((k) => {
+				const lower = k.toLowerCase();
+				return lower !== "" && lower !== "tags" && lower !== "tag" && lower !== "description";
+			}),
+	);
+	const showPerCustomKeyActions = $derived(
+		(requiredBuiltinKeys.length > 0 && requiredCustomKeys.length > 0) ||
+			requiredCustomKeys.length > 1,
+	);
+
 	/** 필수 프론트매터 키 변경분만 최신 설정에 병합 저장하고 즉시 재스캔합니다. */
 	async function persistRequiredKeys(nextKeys: string[]): Promise<void> {
 		await persistVaultHealthPreferences(plugin, { requiredFrontmatterKeys: nextKeys });
@@ -265,30 +284,20 @@
 		}
 	}
 
-	function handleOpenBatchFrontmatter(): void {
-		const requiredKeys = healthPrefs.requiredFrontmatterKeys;
-		const ok = sendFrontmatterMissingToWorkspace(requiredKeys);
+	/** 지정한 프론트매터 키 목록으로 Batch Studio 작업 공간을 엽니다. */
+	function openBatchFrontmatterForKeys(keys: readonly string[]): void {
+		const ok = sendFrontmatterMissingToWorkspace(keys);
 		if (!ok) {
 			new Notice($tStore("batchStudio.execution.alreadyRunningNotice"));
 			return;
 		}
-		// 내장 키(tags/description)와 커스텀 키가 함께 있는 경우 커스텀 키 처리 방법을 안내
-		const customKeys = requiredKeys.filter((k) => {
-			const lower = k.trim().toLowerCase();
-			return lower !== "" && lower !== "tags" && lower !== "tag" && lower !== "description";
-		});
-		const hasBuiltinKeys = requiredKeys.some((k) => {
-			const lower = k.trim().toLowerCase();
-			return lower === "tags" || lower === "tag" || lower === "description";
-		});
-		if (hasBuiltinKeys && customKeys.length > 0) {
-			new Notice(
-				$tStore("vaultHealth.frontmatterCustomKeyHint", {
-					keys: customKeys.join(", "),
-				}),
-			);
-		}
 		void activateMainView(plugin.app.workspace, BATCH_STUDIO_VIEW_TYPE);
+	}
+
+	function handleOpenBatchFrontmatter(): void {
+		const keysToSend =
+			requiredBuiltinKeys.length > 0 ? requiredBuiltinKeys : healthPrefs.requiredFrontmatterKeys;
+		openBatchFrontmatterForKeys(keysToSend);
 	}
 
 	function openNote(path: string): void {
@@ -522,14 +531,34 @@
 				<span class="lumina-health-toolbar__count">
 					{$tStore("vaultHealth.issuesCount", { count: missingFrontmatter.length })}
 				</span>
-				<button
-					type="button"
-					class="mod-cta lumina-health-btn"
-					onclick={handleOpenBatchFrontmatter}
-				>
-					<span class="lumina-health-btn-icon" use:icon={"lumina-batch-studio"}></span>
-					<span>{$tStore("vaultHealth.proFrontmatterFillBtn")}</span>
-				</button>
+				<div class="lumina-health-toolbar__actions">
+					{#if requiredBuiltinKeys.length > 0 || requiredCustomKeys.length <= 1}
+						<button
+							type="button"
+							class="mod-cta lumina-health-btn"
+							onclick={handleOpenBatchFrontmatter}
+						>
+							<span class="lumina-health-btn-icon" use:icon={"lumina-batch-studio"}></span>
+							<span>{$tStore("vaultHealth.proFrontmatterFillBtn")}</span>
+						</button>
+					{/if}
+					{#if showPerCustomKeyActions}
+						{#each requiredCustomKeys as customKey (customKey)}
+							<button
+								type="button"
+								class="lumina-health-btn lumina-health-custom-key-batch-btn"
+								onclick={() => openBatchFrontmatterForKeys([customKey])}
+							>
+								<span class="lumina-health-btn-icon" use:icon={"lumina-batch-studio"}></span>
+								<span>
+									{$tStore("vaultHealth.proFrontmatterFillCustomKeyBtn", {
+										key: customKey,
+									})}
+								</span>
+							</button>
+						{/each}
+					{/if}
+				</div>
 			</div>
 
 			<div class="lumina-health-list">
@@ -616,6 +645,13 @@
 		font-size: 12.5px;
 		color: var(--text-muted);
 		font-weight: 600;
+	}
+
+	.lumina-health-toolbar__actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
 	}
 
 	.lumina-health-list {

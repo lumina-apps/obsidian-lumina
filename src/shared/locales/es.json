@@ -1617,7 +1617,7 @@
       "scopeVault": "Todo el Vault",
       "scopeFolder": "Carpeta Específica",
       "folderPlaceholder": "Ruta de carpeta (ej: Projects/Notes)",
-      "tagFilterPlaceholder": "Filtrar por #etiqueta (opcional)",
+      "tagFilterPlaceholder": "Incluir notas con #etiqueta (ej. #meeting, opcional)",
       "skipExistingFm": "Omitir notas que ya tienen las propiedades objetivo",
       "skipExistingCallout": "Omitir notas que ya tienen un bloque de resumen",
       "minCharsLabel": "Caracteres mínimos",
@@ -1632,7 +1632,10 @@
       "orphanFilterLabel": "Estado de enlaces",
       "folderRequiredHint": "Selecciona una carpeta de destino.",
       "filteringSummary": "Comprobando callouts de resumen existentes...",
-      "minCharsTooltip": "La vista previa filtra rápidamente por tamaño de archivo (bytes); la ejecución comprueba la longitud del cuerpo sin frontmatter. Usa 0 para desactivar el mínimo."
+      "minCharsTooltip": "La vista previa filtra rápidamente por tamaño de archivo (bytes); la ejecución comprueba la longitud del cuerpo sin frontmatter. Usa 0 para desactivar el mínimo.",
+      "applyHealthIgnoreRules": "Aplicar carpetas y etiquetas ignoradas de Salud del Vault",
+      "showMatchedListBtn": "Ver notas ({{count}})",
+      "hideMatchedListBtn": "Ocultar lista"
     },
     "options": {
       "sectionTitle": "2. Opciones y Vista Previa",
@@ -2513,7 +2516,8 @@
     "brokenLinkSortRefsDesc": "Más referencias",
     "brokenLinkSortNoCandidatesFirst": "Sin candidatos primero",
     "brokenLinkSortScoreDesc": "Mayor coincidencia",
-    "brokenLinkSortNameAsc": "Nombre (A–Z)"
+    "brokenLinkSortNameAsc": "Nombre (A–Z)",
+    "proFrontmatterFillCustomKeyBtn": "Rellenar \"{{key}}\" en Batch Studio"
   },
   "sourceCapture": {
     "title": "Fuente a Nota",

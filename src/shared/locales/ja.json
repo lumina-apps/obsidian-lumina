@@ -1617,7 +1617,7 @@
       "scopeVault": "保管庫全体",
       "scopeFolder": "特定フォルダ",
       "folderPlaceholder": "フォルダパスを入力 (例: Projects/Notes)",
-      "tagFilterPlaceholder": "#タグで絞り込み (任意)",
+      "tagFilterPlaceholder": "含める #タグ (例: #meeting、任意)",
       "skipExistingFm": "対象プロパティが既にあるノートをスキップ",
       "skipExistingCallout": "要約コールアウトが既にあるノートをスキップ",
       "minCharsLabel": "最小文字数",
@@ -1632,7 +1632,10 @@
       "orphanFilterLabel": "リンク状態",
       "folderRequiredHint": "対象フォルダを選択してください。",
       "filteringSummary": "既存の要約コールアウトを確認中...",
-      "minCharsTooltip": "プレビューはファイルサイズ（バイト）で高速に近似し、実行時はフロントマターを除いた本文文字数で判定します。0にすると下限を無効にします。"
+      "minCharsTooltip": "プレビューはファイルサイズ（バイト）で高速に近似し、実行時はフロントマターを除いた本文文字数で判定します。0にすると下限を無効にします。",
+      "applyHealthIgnoreRules": "ボールト健康診断の除外フォルダ・タグを適用",
+      "showMatchedListBtn": "対象ノートを表示 ({{count}})",
+      "hideMatchedListBtn": "一覧を閉じる"
     },
     "options": {
       "sectionTitle": "2. レシピ設定とサンプルテスト",
@@ -2513,7 +2516,8 @@
     "brokenLinkSortRefsDesc": "参照数が多い順",
     "brokenLinkSortNoCandidatesFirst": "候補なしを先頭に",
     "brokenLinkSortScoreDesc": "一致率が高い順",
-    "brokenLinkSortNameAsc": "名前順"
+    "brokenLinkSortNameAsc": "名前順",
+    "proFrontmatterFillCustomKeyBtn": "「{{key}}」キーを補完"
   },
   "sourceCapture": {
     "title": "ソースからノート作成",

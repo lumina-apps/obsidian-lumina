@@ -3,6 +3,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import { TFile, type App } from 'obsidian';
 import type LuminaPlugin from '../../../main';
 import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
+import { getBatchState, resetBatchStore } from '../../../core/store/batchStore';
 import { resetEntitlementState, setEntitlementState } from '../../../core/store/entitlementStore';
 import { resetHealthStore } from '../../../core/store/healthStore';
 import { initProjectStore, setActiveProject } from '../../../core/store/projectStore';
@@ -884,6 +885,76 @@ describe('Vault Health 안전장치 UI 회귀 테스트', () => {
 		expect(container.querySelector('.lumina-health-diff-stack')).toBeNull();
 		expect(previewBtn.getAttribute('aria-expanded')).toBe('false');
 
+		await unmount(comp);
+	});
+
+	it('HealthTagHygienePane: 누락 프론트매터에 내장 키와 커스텀 키가 함께 있으면 커스텀 키별 배치 이동 버튼으로 각 키를 연결한다', async () => {
+		resetBatchStore();
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+		settings.vaultHealth = {
+			staleTaskDays: 14,
+			inboxFolders: ['Inbox'],
+			...settings.vaultHealth,
+			requiredFrontmatterKeys: ['tags', 'asd', 'qwe'],
+		};
+		const plugin = {
+			app: {
+				vault: {},
+				workspace: {
+					getLeavesOfType: () => [],
+					getLeaf: () => ({
+						setViewState: vi.fn().mockResolvedValue(undefined),
+					}),
+					revealLeaf: vi.fn(),
+				},
+			} as unknown as App,
+			settings,
+		} as unknown as LuminaPlugin;
+
+		const comp = mount(HealthTagHygienePane, {
+			target: container,
+			props: {
+				plugin,
+				tagFragments: [],
+				tagFragmentSuggestions: [],
+				missingFrontmatter: [
+					{
+						path: 'Notes/Missing.md',
+						basename: 'Missing',
+						folder: 'Notes',
+						missingKeys: ['tags', 'asd', 'qwe'],
+						mtime: 100,
+					},
+				],
+				onRescan: vi.fn(),
+			},
+		});
+		flushSync();
+
+		// 누락 프론트매터 서브탭으로 전환
+		const subtabs = container.querySelectorAll<HTMLButtonElement>('.lumina-health-subtab');
+		subtabs[1].click();
+		flushSync();
+
+		// 커스텀 키별 버튼(asd, qwe) 2개가 노출되어야 함
+		const customBtns = Array.from(
+			container.querySelectorAll<HTMLButtonElement>('.lumina-health-custom-key-batch-btn'),
+		);
+		expect(customBtns).toHaveLength(2);
+		expect(customBtns[0].textContent).toContain('asd');
+		expect(customBtns[1].textContent).toContain('qwe');
+
+		// qwe 버튼 클릭 시 custom-prompt + customFrontmatterKey='qwe' + minContentLength=0 + applyHealthIgnoreRules=true 세팅
+		customBtns[1].click();
+		flushSync();
+		const state = getBatchState();
+		expect(state.activeRecipeId).toBe('custom-prompt');
+		expect(state.recipeOptions.customOutputMode).toBe('frontmatter-key');
+		expect(state.recipeOptions.customFrontmatterKey).toBe('qwe');
+		expect(state.scopeConfig.minContentLength).toBe(0);
+		expect(state.scopeConfig.applyHealthIgnoreRules).toBe(true);
+
+		resetBatchStore();
 		await unmount(comp);
 	});
 });

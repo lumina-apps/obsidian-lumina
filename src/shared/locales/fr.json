@@ -1617,7 +1617,7 @@
       "scopeVault": "Tout le Coffre",
       "scopeFolder": "Dossier Spécifique",
       "folderPlaceholder": "Chemin du dossier (ex : Projects/Notes)",
-      "tagFilterPlaceholder": "Filtrer par #tag (optionnel)",
+      "tagFilterPlaceholder": "Inclure les notes avec #tag (ex. #meeting, facultatif)",
       "skipExistingFm": "Ignorer les notes ayant déjà les propriétés cibles",
       "skipExistingCallout": "Ignorer les notes ayant déjà un résumé",
       "minCharsLabel": "Caractères min.",
@@ -1632,7 +1632,10 @@
       "orphanFilterLabel": "État des liens",
       "folderRequiredHint": "Veuillez sélectionner un dossier cible.",
       "filteringSummary": "Vérification des encadrés de résumé existants...",
-      "minCharsTooltip": "L’aperçu filtre rapidement par taille de fichier (octets) ; l’exécution vérifie la longueur du corps hors frontmatter. Définissez 0 pour désactiver la limite."
+      "minCharsTooltip": "L’aperçu filtre rapidement par taille de fichier (octets) ; l’exécution vérifie la longueur du corps hors frontmatter. Définissez 0 pour désactiver la limite.",
+      "applyHealthIgnoreRules": "Appliquer les dossiers et tags ignorés de Santé du coffre",
+      "showMatchedListBtn": "Voir les notes ({{count}})",
+      "hideMatchedListBtn": "Masquer la liste"
     },
     "options": {
       "sectionTitle": "2. Options & Aperçu sur 1 Note",
@@ -2513,7 +2516,8 @@
     "brokenLinkSortRefsDesc": "Plus de références",
     "brokenLinkSortNoCandidatesFirst": "Sans candidat d’abord",
     "brokenLinkSortScoreDesc": "Meilleure correspondance",
-    "brokenLinkSortNameAsc": "Nom (A–Z)"
+    "brokenLinkSortNameAsc": "Nom (A–Z)",
+    "proFrontmatterFillCustomKeyBtn": "Remplir « {{key}} » dans Batch Studio"
   },
   "sourceCapture": {
     "title": "Source vers Note",

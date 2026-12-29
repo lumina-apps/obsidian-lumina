@@ -1617,7 +1617,7 @@
       "scopeVault": "Entire Vault",
       "scopeFolder": "Specific Folder",
       "folderPlaceholder": "Select or type folder path (e.g., Projects/Notes)",
-      "tagFilterPlaceholder": "Filter by #tag (optional)",
+      "tagFilterPlaceholder": "Include notes with #tag (e.g., #meeting, optional)",
       "skipExistingFm": "Skip notes that already have the target properties",
       "skipExistingCallout": "Skip notes that already have a summary callout",
       "skipExistingFolder": "Skip notes already in the target folder",
@@ -1632,7 +1632,10 @@
       "orphanFilterNoBacklinks": "No Backlinks",
       "folderRequiredHint": "Please select a target folder.",
       "filteringSummary": "Checking existing summary callouts...",
-      "minCharsTooltip": "Preview filters quickly by file size (bytes); execution checks body character length excluding frontmatter. Set to 0 to disable minimum length filtering."
+      "minCharsTooltip": "Preview filters quickly by file size (bytes); execution checks body character length excluding frontmatter. Set to 0 to disable minimum length filtering.",
+      "applyHealthIgnoreRules": "Apply Vault Health ignored folders & tags",
+      "showMatchedListBtn": "View notes ({{count}})",
+      "hideMatchedListBtn": "Hide notes"
     },
     "options": {
       "sectionTitle": "2. Recipe Options & Sample Preview",
@@ -2513,7 +2516,8 @@
     "brokenLinkSortRefsDesc": "Most references",
     "brokenLinkSortNoCandidatesFirst": "No candidates first",
     "brokenLinkSortScoreDesc": "Highest match rate",
-    "brokenLinkSortNameAsc": "Name (A–Z)"
+    "brokenLinkSortNameAsc": "Name (A–Z)",
+    "proFrontmatterFillCustomKeyBtn": "Fill \"{{key}}\" in Batch Studio"
   },
   "sourceCapture": {
     "title": "Source to Note",

@@ -41,6 +41,8 @@ export interface BatchScopeConfig {
 	minContentLength: number;
 	/** 고아노트 필터 (전체 / 완전 고립 / 백링크 없음) */
 	orphanFilter?: 'all' | 'isolated' | 'no-backlinks';
+	/** 볼트 건강검진 제외 폴더·제외 태그 규칙 적용 여부 */
+	applyHealthIgnoreRules?: boolean;
 }
 
 /** 레시피별 세부 실행 옵션 */

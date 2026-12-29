@@ -1617,7 +1617,7 @@
       "scopeVault": "Todo o Vault",
       "scopeFolder": "Pasta Específica",
       "folderPlaceholder": "Caminho da pasta (ex: Projects/Notes)",
-      "tagFilterPlaceholder": "Filtrar por #tag (opcional)",
+      "tagFilterPlaceholder": "Incluir notas com #tag (ex.: #meeting, opcional)",
       "skipExistingFm": "Ignorar notas que já possuem as propriedades alvo",
       "skipExistingCallout": "Ignorar notas que já possuem callout de resumo",
       "minCharsLabel": "Caracteres mín.",
@@ -1632,7 +1632,10 @@
       "orphanFilterLabel": "Estado dos links",
       "folderRequiredHint": "Selecione uma pasta de destino.",
       "filteringSummary": "Verificando callouts de resumo existentes...",
-      "minCharsTooltip": "A prévia filtra rapidamente por tamanho do arquivo (bytes); a execução verifica o comprimento do corpo sem frontmatter. Use 0 para desativar o mínimo."
+      "minCharsTooltip": "A prévia filtra rapidamente por tamanho do arquivo (bytes); a execução verifica o comprimento do corpo sem frontmatter. Use 0 para desativar o mínimo.",
+      "applyHealthIgnoreRules": "Aplicar pastas e tags ignoradas da Saúde do Cofre",
+      "showMatchedListBtn": "Ver notas ({{count}})",
+      "hideMatchedListBtn": "Ocultar lista"
     },
     "options": {
       "sectionTitle": "2. Opções e Prévia (1 Nota)",
@@ -2513,7 +2516,8 @@
     "brokenLinkSortRefsDesc": "Mais referências",
     "brokenLinkSortNoCandidatesFirst": "Sem candidatos primeiro",
     "brokenLinkSortScoreDesc": "Maior correspondência",
-    "brokenLinkSortNameAsc": "Nome (A–Z)"
+    "brokenLinkSortNameAsc": "Nome (A–Z)",
+    "proFrontmatterFillCustomKeyBtn": "Preencher \"{{key}}\" no Batch Studio"
   },
   "sourceCapture": {
     "title": "Fonte para Nota",

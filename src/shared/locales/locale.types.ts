@@ -1623,6 +1623,9 @@ export interface TranslationBatchStudioTarget {
   orphanFilterAll: string;
   orphanFilterIsolated: string;
   orphanFilterNoBacklinks: string;
+  applyHealthIgnoreRules: string;
+  showMatchedListBtn: string;
+  hideMatchedListBtn: string;
 }
 
 export interface TranslationBatchStudioOptions {
@@ -2389,6 +2392,7 @@ export interface TranslationVaultHealth {
   proBrokenLinkTooltip: string;
   proTagNormalizeBtn: string;
   proFrontmatterFillBtn: string;
+  proFrontmatterFillCustomKeyBtn: string;
   proWeeklyReportBtn: string;
   phase2ComingNotice: string;
   tagCanonicalLabel: string;

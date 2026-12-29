@@ -23,6 +23,7 @@
 	import { icon } from "../../../shared/utils/iconAction";
 	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
 	import { useConfirmState } from "../../../shared/utils/useConfirmState.svelte.ts";
+	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
 	import type { BatchStudioController } from "../batchController";
 	import { sanitizeFolderPath } from "../watch/folderMover";
 	import BatchRecipeOptions from "./BatchRecipeOptions.svelte";
@@ -300,10 +301,12 @@
 				{isSummaryFiltering}
 				{vaultFolders}
 				{showSkipExistingCheckbox}
+				matchedFiles={resolvedMatchedFiles}
 				matchedCount={resolvedMatchedFiles.length}
 				skippedCount={resolvedSkippedCount}
 				{totalScanned}
 				{resourceEstimate}
+				onOpenNote={(path) => void openLinkTextSafely(plugin.app, path, "", false)}
 			/>
 
 			<!-- Step 2: 레시피 옵션 & 1개 샘플 테스트 -->

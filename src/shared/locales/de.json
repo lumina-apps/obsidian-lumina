@@ -1617,7 +1617,7 @@
       "scopeVault": "Gesamter Vault",
       "scopeFolder": "Bestimmter Ordner",
       "folderPlaceholder": "Ordnerpfad eingeben (z. B. Projects/Notes)",
-      "tagFilterPlaceholder": "Nach #Tag filtern (optional)",
+      "tagFilterPlaceholder": "Nur Notizen mit #Tag (z. B. #meeting, optional)",
       "skipExistingFm": "Notizen mit vorhandenen Zieleigenschaften überspringen",
       "skipExistingCallout": "Notizen mit vorhandenem Callout überspringen",
       "minCharsLabel": "Mindestzeichen",
@@ -1632,7 +1632,10 @@
       "orphanFilterLabel": "Verknüpfung",
       "folderRequiredHint": "Bitte wähle einen Zielordner aus.",
       "filteringSummary": "Vorhandene Zusammenfassungs-Callouts werden geprüft...",
-      "minCharsTooltip": "Die Vorschau filtert schnell nach Dateigröße (Bytes); die Ausführung prüft die Textlänge ohne Frontmatter. 0 deaktiviert die Mindestlänge."
+      "minCharsTooltip": "Die Vorschau filtert schnell nach Dateigröße (Bytes); die Ausführung prüft die Textlänge ohne Frontmatter. 0 deaktiviert die Mindestlänge.",
+      "applyHealthIgnoreRules": "Ignorierte Ordner & Tags aus Vault-Check anwenden",
+      "showMatchedListBtn": "Notizen anzeigen ({{count}})",
+      "hideMatchedListBtn": "Liste ausblenden"
     },
     "options": {
       "sectionTitle": "2. Rezeptoptionen & Beispielvorschau",
@@ -2513,7 +2516,8 @@
     "brokenLinkSortRefsDesc": "Meiste Verweise",
     "brokenLinkSortNoCandidatesFirst": "Ohne Kandidaten zuerst",
     "brokenLinkSortScoreDesc": "Höchste Übereinstimmung",
-    "brokenLinkSortNameAsc": "Name (A–Z)"
+    "brokenLinkSortNameAsc": "Name (A–Z)",
+    "proFrontmatterFillCustomKeyBtn": "\"{{key}}\" im Batch Studio füllen"
   },
   "sourceCapture": {
     "title": "Quelle zu Notiz",

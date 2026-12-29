@@ -159,13 +159,24 @@ describe('batchStore', () => {
 	});
 
 	it('sendFrontmatterMissingToWorkspace는 대기 상태에서 frontmatter 레시피로 전환하고 실행 중엔 거부한다', () => {
-		patchBatchState({ activeMainTab: 'history', activeRecipeId: 'autolink', isConfigCollapsed: true });
+		patchBatchState({
+			activeMainTab: 'history',
+			activeRecipeId: 'autolink',
+			isConfigCollapsed: true,
+			recipeOptions: {
+				...getBatchState().recipeOptions,
+				fmMergeMode: 'overwrite',
+			},
+		});
 		expect(sendFrontmatterMissingToWorkspace()).toBe(true);
 		expect(getBatchState().activeMainTab).toBe('workspace');
 		expect(getBatchState().activeRecipeId).toBe('frontmatter');
 		expect(getBatchState().isConfigCollapsed).toBe(false);
+		expect(getBatchState().recipeOptions.fmMergeMode).toBe('empty-only');
 		expect(getBatchState().scopeConfig.skipIfAlreadyHasTarget).toBe(true);
+		expect(getBatchState().scopeConfig.minContentLength).toBe(0);
 		expect(getBatchState().scopeConfig.orphanFilter).toBe('all');
+		expect(getBatchState().scopeConfig.applyHealthIgnoreRules).toBe(true);
 
 		patchBatchState({ runState: 'paused' });
 		expect(sendFrontmatterMissingToWorkspace()).toBe(false);

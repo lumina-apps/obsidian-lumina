@@ -1,8 +1,12 @@
 <script lang="ts">
+	import type { TFile } from "obsidian";
 	import { setBatchScopeConfig } from "../../../core/store/batchStore";
 	import { tStore } from "../../../shared/locales/index";
 	import type { BatchRecipeId, BatchScopeConfig } from "../../../shared/types/batch.types";
 	import BatchFolderSelect from "../../../shared/ui/BatchFolderSelect.svelte";
+	import { icon } from "../../../shared/utils/iconAction";
+
+	const LIST_PAGE_SIZE = 50;
 
 	let {
 		scopeConfig,
@@ -12,10 +16,12 @@
 		isSummaryFiltering = false,
 		vaultFolders,
 		showSkipExistingCheckbox,
+		matchedFiles = [],
 		matchedCount,
 		skippedCount,
 		totalScanned,
 		resourceEstimate,
+		onOpenNote,
 	}: {
 		scopeConfig: BatchScopeConfig;
 		activeRecipeId: BatchRecipeId;
@@ -24,11 +30,39 @@
 		isSummaryFiltering?: boolean;
 		vaultFolders: string[];
 		showSkipExistingCheckbox: boolean;
+		matchedFiles?: TFile[];
 		matchedCount: number;
 		skippedCount: number;
 		totalScanned: number;
 		resourceEstimate: { estimatedTokens: number; estimatedSeconds: number };
+		onOpenNote?: (path: string) => void;
 	} = $props();
+
+	let isListExpanded = $state(false);
+	let visibleListCount = $state(LIST_PAGE_SIZE);
+
+	const isOrphanFilterActive = $derived(
+		scopeConfig.orphanFilter === "isolated" || scopeConfig.orphanFilter === "no-backlinks",
+	);
+	const effectiveHealthIgnoreChecked = $derived(
+		isOrphanFilterActive || Boolean(scopeConfig.applyHealthIgnoreRules),
+	);
+	const visibleMatchedFiles = $derived(matchedFiles.slice(0, visibleListCount));
+
+	$effect(() => {
+		if (matchedFiles.length === 0) {
+			isListExpanded = false;
+			visibleListCount = LIST_PAGE_SIZE;
+		} else if (visibleListCount > matchedFiles.length && visibleListCount > LIST_PAGE_SIZE) {
+			visibleListCount = Math.max(LIST_PAGE_SIZE, matchedFiles.length);
+		}
+	});
+
+	/** 볼트 상대 경로에서 상위 폴더 경로만 추출합니다. */
+	function getFolderLabel(path: string): string {
+		const slashIdx = path.lastIndexOf("/");
+		return slashIdx >= 0 ? path.slice(0, slashIdx) : "";
+	}
 </script>
 
 <!-- Step 1: 대상 노트 및 스마트 필터 -->
@@ -122,7 +156,10 @@
 	</div>
 
 	{#if showSkipExistingCheckbox}
-		<label class="lumina-batch-checkbox-row" class:is-disabled={isRunningOrPaused}>
+		<label
+			class="lumina-batch-checkbox-row lumina-batch-skip-existing-row"
+			class:is-disabled={isRunningOrPaused}
+		>
 			<input
 				type="checkbox"
 				disabled={isRunningOrPaused}
@@ -141,6 +178,22 @@
 			</span>
 		</label>
 	{/if}
+
+	<label
+		class="lumina-batch-checkbox-row lumina-batch-health-ignore-row"
+		class:is-disabled={isRunningOrPaused || isOrphanFilterActive}
+	>
+		<input
+			type="checkbox"
+			disabled={isRunningOrPaused || isOrphanFilterActive}
+			checked={effectiveHealthIgnoreChecked}
+			onchange={(e) =>
+				setBatchScopeConfig({
+					applyHealthIgnoreRules: (e.currentTarget as HTMLInputElement).checked,
+				})}
+		/>
+		<span>{$tStore("batchStudio.target.applyHealthIgnoreRules")}</span>
+	</label>
 
 	<div class="lumina-batch-field-row">
 		<span class="lumina-batch-row-label">
@@ -188,31 +241,87 @@
 	</div>
 
 	<div class="lumina-batch-target-summary">
-		<div class="lumina-batch-target-summary__main">
-			{#if isSummaryFiltering}
-				{$tStore("batchStudio.target.filteringSummary")}
-			{:else}
-				{$tStore("batchStudio.target.matchedSummary", {
-					matched: matchedCount,
-					skipped: skippedCount,
-					total: totalScanned,
-				})}
+		<div class="lumina-batch-target-summary__top">
+			<div class="lumina-batch-target-summary__text">
+				<div class="lumina-batch-target-summary__main">
+					{#if isSummaryFiltering}
+						{$tStore("batchStudio.target.filteringSummary")}
+					{:else}
+						{$tStore("batchStudio.target.matchedSummary", {
+							matched: matchedCount,
+							skipped: skippedCount,
+							total: totalScanned,
+						})}
+					{/if}
+				</div>
+				<div class="lumina-batch-target-summary__est">
+					{#if isSummaryFiltering}
+						—
+					{:else if isLocalOnlyRecipe}
+						{$tStore("batchStudio.execution.estimateLocalOnly", {
+							seconds: resourceEstimate.estimatedSeconds,
+						})}
+					{:else}
+						{$tStore("batchStudio.execution.estimateSummary", {
+							tokens: resourceEstimate.estimatedTokens.toLocaleString(),
+							seconds: resourceEstimate.estimatedSeconds,
+						})}
+					{/if}
+				</div>
+			</div>
+
+			{#if !isSummaryFiltering && matchedFiles.length > 0}
+				<button
+					type="button"
+					class="lumina-batch-target-list-toggle"
+					aria-expanded={isListExpanded}
+					onclick={() => (isListExpanded = !isListExpanded)}
+				>
+					<span
+						class="lumina-batch-target-list-toggle__icon"
+						use:icon={isListExpanded ? "chevron-up" : "chevron-down"}
+					></span>
+					<span>
+						{isListExpanded
+							? $tStore("batchStudio.target.hideMatchedListBtn")
+							: $tStore("batchStudio.target.showMatchedListBtn", {
+									count: matchedFiles.length,
+								})}
+					</span>
+				</button>
 			{/if}
 		</div>
-		<div class="lumina-batch-target-summary__est">
-			{#if isSummaryFiltering}
-				—
-			{:else if isLocalOnlyRecipe}
-				{$tStore("batchStudio.execution.estimateLocalOnly", {
-					seconds: resourceEstimate.estimatedSeconds,
-				})}
-			{:else}
-				{$tStore("batchStudio.execution.estimateSummary", {
-					tokens: resourceEstimate.estimatedTokens.toLocaleString(),
-					seconds: resourceEstimate.estimatedSeconds,
-				})}
-			{/if}
-		</div>
+
+		{#if isListExpanded && !isSummaryFiltering && matchedFiles.length > 0}
+			<div class="lumina-batch-target-list">
+				{#each visibleMatchedFiles as file (file.path)}
+					{@const folder = getFolderLabel(file.path)}
+					<button
+						type="button"
+						class="lumina-batch-target-list__item"
+						title={`${$tStore("common.openNote")}: ${file.path}`}
+						onclick={() => onOpenNote?.(file.path)}
+					>
+						<span class="lumina-batch-target-list__icon" use:icon={"file-text"}></span>
+						<span class="lumina-batch-target-list__name">{file.basename}</span>
+						{#if folder}
+							<span class="lumina-batch-target-list__folder">{folder}</span>
+						{/if}
+					</button>
+				{/each}
+				{#if matchedFiles.length > visibleMatchedFiles.length}
+					<button
+						type="button"
+						class="lumina-batch-target-list__more"
+						onclick={() => (visibleListCount += LIST_PAGE_SIZE)}
+					>
+						{$tStore("vaultHealth.showMoreBtn", {
+							count: matchedFiles.length - visibleMatchedFiles.length,
+						})}
+					</button>
+				{/if}
+			</div>
+		{/if}
 	</div>
 </div>
 
@@ -354,6 +463,18 @@
 		font-size: 12px;
 	}
 
+	.lumina-batch-target-summary__top {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+	}
+
+	.lumina-batch-target-summary__text {
+		min-width: 0;
+	}
+
 	.lumina-batch-target-summary__main {
 		font-weight: 600;
 	}
@@ -362,6 +483,118 @@
 		margin-top: 2px;
 		font-size: 11px;
 		color: var(--text-muted);
+	}
+
+	.lumina-batch-target-list-toggle {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		padding: 3px 8px;
+		border-radius: 5px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-secondary);
+		color: var(--text-normal);
+		font-size: 11.5px;
+		cursor: pointer;
+		height: auto;
+	}
+
+	.lumina-batch-target-list-toggle:hover {
+		border-color: var(--interactive-accent);
+		color: var(--interactive-accent);
+	}
+
+	.lumina-batch-target-list-toggle__icon {
+		display: inline-flex;
+		align-items: center;
+	}
+
+	.lumina-batch-target-list-toggle__icon :global(svg) {
+		width: 12px;
+		height: 12px;
+	}
+
+	.lumina-batch-target-list {
+		margin-top: 8px;
+		padding-top: 8px;
+		border-top: 1px solid var(--background-modifier-border);
+		max-height: 200px;
+		overflow-y: auto;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	.lumina-batch-target-list__item {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		width: 100%;
+		padding: 4px 6px;
+		border: none;
+		border-radius: 4px;
+		background: transparent;
+		box-shadow: none;
+		color: var(--text-normal);
+		text-align: left;
+		cursor: pointer;
+		height: auto;
+	}
+
+	.lumina-batch-target-list__item:hover {
+		background: var(--background-modifier-hover);
+	}
+
+	.lumina-batch-target-list__item:hover .lumina-batch-target-list__name {
+		color: var(--interactive-accent);
+		text-decoration: underline;
+	}
+
+	.lumina-batch-target-list__icon {
+		display: inline-flex;
+		align-items: center;
+		flex-shrink: 0;
+		color: var(--text-muted);
+	}
+
+	.lumina-batch-target-list__icon :global(svg) {
+		width: 13px;
+		height: 13px;
+	}
+
+	.lumina-batch-target-list__name {
+		font-size: 12px;
+		font-weight: 500;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.lumina-batch-target-list__folder {
+		font-size: 11px;
+		color: var(--text-muted);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		min-width: 0;
+	}
+
+	.lumina-batch-target-list__more {
+		align-self: center;
+		margin-top: 4px;
+		padding: 3px 10px;
+		border-radius: 5px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-secondary);
+		color: var(--text-muted);
+		font-size: 11px;
+		cursor: pointer;
+		height: auto;
+	}
+
+	.lumina-batch-target-list__more:hover {
+		color: var(--text-normal);
+		border-color: var(--interactive-accent);
 	}
 
 	.lumina-batch-field-hint {

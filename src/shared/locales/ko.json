@@ -1617,7 +1617,7 @@
       "scopeVault": "전체 볼트",
       "scopeFolder": "특정 폴더",
       "folderPlaceholder": "폴더 경로 선택 또는 입력 (예: Projects/Notes)",
-      "tagFilterPlaceholder": "#태그로 필터링 (선택 사항)",
+      "tagFilterPlaceholder": "포함할 #태그 (예: #meeting, 선택 사항)",
       "skipExistingFm": "이미 대상 속성이 채워진 노트 건너뛰기",
       "skipExistingCallout": "이미 요약 콜아웃이 있는 노트 건너뛰기",
       "skipExistingFolder": "이미 대상 폴더에 있는 노트 건너뛰기",
@@ -1632,7 +1632,10 @@
       "orphanFilterNoBacklinks": "백링크 없음만",
       "folderRequiredHint": "대상 폴더를 선택해 주세요.",
       "filteringSummary": "요약 콜아웃 보유 여부 확인 중...",
-      "minCharsTooltip": "미리보기는 파일 크기(바이트)로 빠르게 근사하고, 실행 시 프론트매터 제외 본문 글자 수로 판정합니다. 0이면 길이 제한을 끕니다."
+      "minCharsTooltip": "미리보기는 파일 크기(바이트)로 빠르게 근사하고, 실행 시 프론트매터 제외 본문 글자 수로 판정합니다. 0이면 길이 제한을 끕니다.",
+      "applyHealthIgnoreRules": "볼트 건강검진 제외 폴더·태그 적용",
+      "showMatchedListBtn": "대상 목록 보기 ({{count}})",
+      "hideMatchedListBtn": "목록 접기"
     },
     "options": {
       "sectionTitle": "2. 레시피 옵션 및 샘플 미리보기",
@@ -2513,7 +2516,8 @@
     "brokenLinkSortRefsDesc": "참조 많은 순",
     "brokenLinkSortNoCandidatesFirst": "후보 없는 항목 먼저",
     "brokenLinkSortScoreDesc": "일치율 높은 순",
-    "brokenLinkSortNameAsc": "이름순"
+    "brokenLinkSortNameAsc": "이름순",
+    "proFrontmatterFillCustomKeyBtn": "\"{{key}}\" 키 채우기"
   },
   "sourceCapture": {
     "title": "소스 노트화",

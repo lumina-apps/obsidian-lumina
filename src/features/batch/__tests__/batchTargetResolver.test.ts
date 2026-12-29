@@ -388,4 +388,81 @@ describe('batchTargetResolver', () => {
 		expect(third).toHaveLength(0);
 		expect(readCount).toBe(3);
 	});
+
+	it('frontmatter empty-only 스마트 스킵은 단수 tag 키와 본문 인라인 #태그를 건강검진과 동일하게 보유로 간주한다', () => {
+		const files = [
+			makeFile('Notes/missing.md', 10),
+			makeFile('Notes/singular-tag.md', 10),
+			makeFile('Notes/inline-tag.md', 10),
+		];
+		const app = makeMockApp(files, {
+			'Notes/missing.md': { frontmatter: {} },
+			'Notes/singular-tag.md': { frontmatter: { tag: 'solo' } },
+			'Notes/inline-tag.md': { tags: [{ tag: '#inline' }] },
+		});
+
+		const res = resolveTargetFiles(
+			app,
+			{ ...DEFAULT_SCOPE, minContentLength: 0, skipIfAlreadyHasTarget: true },
+			'frontmatter',
+			{
+				...DEFAULT_OPTIONS,
+				fmMergeMode: 'empty-only',
+				generateTags: true,
+				generateDescription: false,
+			},
+		);
+
+		expect(res.matched.map((f) => f.path)).toEqual(['Notes/missing.md']);
+		expect(res.skippedCount).toBe(2);
+	});
+
+	it('applyHealthIgnoreRules가 true이면 orphanFilter=all에서도 건강검진 제외 폴더·태그를 필터링한다', () => {
+		const files = [
+			makeFile('Notes/keep.md', 100),
+			makeFile('Drafts/ignored-folder.md', 100),
+			makeFile('Notes/ignored-tag.md', 100),
+		];
+		const app = makeMockApp(files, {
+			'Notes/keep.md': { frontmatter: {} },
+			'Drafts/ignored-folder.md': { frontmatter: {} },
+			'Notes/ignored-tag.md': { frontmatter: { tags: ['moc'] } },
+		});
+		const orphanPrefs = {
+			ignoredPaths: [],
+			ignoredFolders: ['Drafts'],
+			ignoredTags: ['moc'],
+		};
+
+		const withIgnore = resolveTargetFiles(
+			app,
+			{
+				...DEFAULT_SCOPE,
+				orphanFilter: 'all',
+				skipIfAlreadyHasTarget: false,
+				applyHealthIgnoreRules: true,
+			},
+			'frontmatter',
+			DEFAULT_OPTIONS,
+			[],
+			orphanPrefs,
+		);
+		expect(withIgnore.matched.map((f) => f.path)).toEqual(['Notes/keep.md']);
+		expect(withIgnore.skippedCount).toBe(2);
+
+		const withoutIgnore = resolveTargetFiles(
+			app,
+			{
+				...DEFAULT_SCOPE,
+				orphanFilter: 'all',
+				skipIfAlreadyHasTarget: false,
+				applyHealthIgnoreRules: false,
+			},
+			'frontmatter',
+			DEFAULT_OPTIONS,
+			[],
+			orphanPrefs,
+		);
+		expect(withoutIgnore.matched).toHaveLength(3);
+	});
 });

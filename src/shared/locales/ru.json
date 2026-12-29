@@ -1617,7 +1617,7 @@
       "scopeVault": "Всё хранилище",
       "scopeFolder": "Выбранная папка",
       "folderPlaceholder": "Путь к папке (напр.: Projects/Notes)",
-      "tagFilterPlaceholder": "Фильтр по #тегу (необяз.)",
+      "tagFilterPlaceholder": "Включить заметки с #тегом (напр., #meeting, необяз.)",
       "skipExistingFm": "Пропускать заметки с уже заполненными свойствами",
       "skipExistingCallout": "Пропускать заметки, где уже есть блок резюме",
       "minCharsLabel": "Мин. символов",
@@ -1632,7 +1632,10 @@
       "orphanFilterLabel": "Статус связей",
       "folderRequiredHint": "Выберите целевую папку.",
       "filteringSummary": "Проверка существующих callout-сводок...",
-      "minCharsTooltip": "Предпросмотр быстро фильтрует по размеру файла (байты); выполнение проверяет длину текста без frontmatter. Значение 0 отключает минимум."
+      "minCharsTooltip": "Предпросмотр быстро фильтрует по размеру файла (байты); выполнение проверяет длину текста без frontmatter. Значение 0 отключает минимум.",
+      "applyHealthIgnoreRules": "Применять игнорируемые папки и теги проверки хранилища",
+      "showMatchedListBtn": "Показать заметки ({{count}})",
+      "hideMatchedListBtn": "Скрыть список"
     },
     "options": {
       "sectionTitle": "2. Параметры и тест на 1 заметке",
@@ -2513,7 +2516,8 @@
     "brokenLinkSortRefsDesc": "По числу ссылок",
     "brokenLinkSortNoCandidatesFirst": "Сначала без кандидатов",
     "brokenLinkSortScoreDesc": "По точности совпадения",
-    "brokenLinkSortNameAsc": "По имени (A–Z)"
+    "brokenLinkSortNameAsc": "По имени (A–Z)",
+    "proFrontmatterFillCustomKeyBtn": "Заполнить «{{key}}» в Batch Studio"
   },
   "sourceCapture": {
     "title": "Источник в заметку",

@@ -72,6 +72,18 @@ function matchesTagFilter(app: App, file: TFile, rawTagFilter: string): boolean 
 	return allTags.some((tag) => tag === target || tag.startsWith(`${target}/`));
 }
 
+/** 단일 프론트매터 속성 값이 비어 있지 않고 유효한지 판별합니다. */
+function isNonEmptyFrontmatterValue(val: unknown): boolean {
+	if (val === null || val === undefined) return false;
+	if (typeof val === 'string') return val.trim().length > 0;
+	if (Array.isArray(val)) {
+		return val.some((item) =>
+			typeof item === 'string' ? item.trim().length > 0 : item !== null && item !== undefined,
+		);
+	}
+	return true;
+}
+
 /**
  * 메타데이터 캐시만으로 즉시 판별 가능한 스마트 스킵 여부를 확인합니다.
  */
@@ -85,8 +97,17 @@ function shouldSmartSkipFromCache(
 	const fm: Record<string, unknown> | undefined = cache?.frontmatter;
 
 	if (recipeId === 'frontmatter' && options.fmMergeMode === 'empty-only') {
-		const hasTags = normalizeFrontmatterTags(fm?.tags).length > 0;
-		const hasDesc = typeof fm?.description === 'string' && fm.description.trim().length > 0;
+		const hasInlineTags = (cache?.tags ?? []).some(
+			(inline) =>
+				inline &&
+				typeof inline.tag === 'string' &&
+				inline.tag.trim().replace(/^#+/, '').trim().length > 0,
+		);
+		const hasTags =
+			normalizeFrontmatterTags(fm?.tags).length > 0 ||
+			normalizeFrontmatterTags(fm?.tag).length > 0 ||
+			hasInlineTags;
+		const hasDesc = Boolean(fm && 'description' in fm && isNonEmptyFrontmatterValue(fm.description));
 		const tagsSatisfied = !options.generateTags || hasTags;
 		const descSatisfied = !options.generateDescription || hasDesc;
 		return tagsSatisfied && descSatisfied;
@@ -94,10 +115,8 @@ function shouldSmartSkipFromCache(
 
 	if (recipeId === 'custom-prompt' && options.customOutputMode === 'frontmatter-key') {
 		const key = options.customFrontmatterKey.trim();
-		if (!key || !fm) return false;
-		const existing = fm[key];
-		if (Array.isArray(existing)) return existing.length > 0;
-		return existing !== undefined && existing !== null && String(existing).trim().length > 0;
+		if (!key || !fm || !(key in fm)) return false;
+		return isNonEmptyFrontmatterValue(fm[key]);
 	}
 
 	if (recipeId === 'folder-move' && options.moveConfig?.mode === 'fixed') {
@@ -184,15 +203,16 @@ export function resolveTargetFiles(
 		config.orphanFilter === 'isolated' || config.orphanFilter === 'no-backlinks'
 			? config.orphanFilter
 			: null;
+	const applyHealthIgnore = Boolean(orphanMode || config.applyHealthIgnoreRules);
 	const linkCounts = orphanMode ? buildVaultLinkCounts(app) : null;
 	const ignoredOrphanPaths =
 		orphanMode && orphanPreferences?.ignoredPaths
 			? new Set(orphanPreferences.ignoredPaths.map((p) => normalizePath(p)))
 			: null;
-	const ignoredOrphanFolders = orphanMode
+	const ignoredOrphanFolders = applyHealthIgnore
 		? resolveEffectiveHealthIgnoredFolders(orphanPreferences)
 		: [];
-	const ignoredOrphanTags = orphanMode ? (orphanPreferences?.ignoredTags ?? []) : [];
+	const ignoredOrphanTags = applyHealthIgnore ? (orphanPreferences?.ignoredTags ?? []) : [];
 
 	for (const file of allFiles) {
 		// 백업/템플릿/채팅기록 등 시스템 제외 경로는 항상 보호
@@ -201,8 +221,8 @@ export function resolveTargetFiles(
 			continue;
 		}
 
-		// 고아노트 필터 (지정된 경우에만 검사, 고아노트 탭 제외 규칙도 동일 적용)
-		if (orphanMode && linkCounts) {
+		// 볼트 건강검진 제외 규칙 및 고아노트 필터 적용
+		if (applyHealthIgnore) {
 			const normPath = normalizePath(file.path);
 			if (
 				ignoredOrphanPaths?.has(normPath) ||
@@ -212,11 +232,13 @@ export function resolveTargetFiles(
 				skippedCount++;
 				continue;
 			}
-			const inCount = linkCounts.inlinks.get(normPath) ?? 0;
-			const outCount = linkCounts.outlinks.get(normPath) ?? 0;
-			if (!isOrphanByCounts(inCount, outCount, orphanMode)) {
-				skippedCount++;
-				continue;
+			if (orphanMode && linkCounts) {
+				const inCount = linkCounts.inlinks.get(normPath) ?? 0;
+				const outCount = linkCounts.outlinks.get(normPath) ?? 0;
+				if (!isOrphanByCounts(inCount, outCount, orphanMode)) {
+					skippedCount++;
+					continue;
+				}
 			}
 		}
 

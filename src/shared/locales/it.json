@@ -1617,7 +1617,7 @@
       "scopeVault": "Intero Vault",
       "scopeFolder": "Cartella Specifica",
       "folderPlaceholder": "Percorso cartella (es: Projects/Notes)",
-      "tagFilterPlaceholder": "Filtra per #tag (opzionale)",
+      "tagFilterPlaceholder": "Includi note con #tag (es. #meeting, opzionale)",
       "skipExistingFm": "Salta note che hanno già le proprietà target",
       "skipExistingCallout": "Salta note che hanno già un callout riassunto",
       "minCharsLabel": "Caratteri minimi",
@@ -1632,7 +1632,10 @@
       "orphanFilterLabel": "Stato collegamenti",
       "folderRequiredHint": "Seleziona una cartella di destinazione.",
       "filteringSummary": "Controllo dei callout di riepilogo esistenti...",
-      "minCharsTooltip": "L’anteprima filtra rapidamente per dimensione file (byte); l’esecuzione controlla la lunghezza del corpo senza frontmatter. Imposta 0 per disattivare il limite."
+      "minCharsTooltip": "L’anteprima filtra rapidamente per dimensione file (byte); l’esecuzione controlla la lunghezza del corpo senza frontmatter. Imposta 0 per disattivare il limite.",
+      "applyHealthIgnoreRules": "Applica cartelle e tag ignorati di Salute del Vault",
+      "showMatchedListBtn": "Mostra note ({{count}})",
+      "hideMatchedListBtn": "Nascondi elenco"
     },
     "options": {
       "sectionTitle": "2. Opzioni e Anteprima (1 Nota)",
@@ -2513,7 +2516,8 @@
     "brokenLinkSortRefsDesc": "Più riferimenti",
     "brokenLinkSortNoCandidatesFirst": "Senza candidati prima",
     "brokenLinkSortScoreDesc": "Corrispondenza più alta",
-    "brokenLinkSortNameAsc": "Nome (A–Z)"
+    "brokenLinkSortNameAsc": "Nome (A–Z)",
+    "proFrontmatterFillCustomKeyBtn": "Compila \"{{key}}\" in Batch Studio"
   },
   "sourceCapture": {
     "title": "Fonte in Nota",

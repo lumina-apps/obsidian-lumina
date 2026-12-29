@@ -75,6 +75,7 @@ function createInitialScopeConfig(): BatchScopeConfig {
 		skipIfAlreadyHasTarget: true,
 		minContentLength: 50,
 		orphanFilter: 'all',
+		applyHealthIgnoreRules: false,
 	};
 }
 
@@ -427,18 +428,21 @@ export function sendFrontmatterMissingToWorkspace(requiredKeys?: readonly string
 		updated = true;
 
 		let nextRecipeId: BatchRecipeId = 'frontmatter';
-		let nextRecipeOptions = state.recipeOptions;
+		let nextRecipeOptions: BatchRecipeOptions = {
+			...state.recipeOptions,
+			fmMergeMode: 'empty-only',
+		};
 		if (customKeys.length > 0 && !hasTags && !hasDescription) {
 			nextRecipeId = 'custom-prompt';
 			nextRecipeOptions = {
-				...state.recipeOptions,
+				...nextRecipeOptions,
 				customOutputMode: 'frontmatter-key',
 				customFrontmatterKey: customKeys[0],
 			};
 		} else if (hasTags || hasDescription) {
 			nextRecipeId = 'frontmatter';
 			nextRecipeOptions = {
-				...state.recipeOptions,
+				...nextRecipeOptions,
 				generateTags: hasTags,
 				generateDescription: hasDescription,
 			};
@@ -460,7 +464,9 @@ export function sendFrontmatterMissingToWorkspace(requiredKeys?: readonly string
 				folderPath: '',
 				tagFilter: '',
 				skipIfAlreadyHasTarget: true,
+				minContentLength: 0,
 				orphanFilter: 'all',
+				applyHealthIgnoreRules: true,
 			},
 		};
 	});

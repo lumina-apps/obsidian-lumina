@@ -388,7 +388,7 @@ describe('BatchStudioPanel Phase 2 UI 테스트 (TGT-09, APP-07, APP-12, APP-13)
 		const targetCard = () => container.querySelector('.lumina-batch-card');
 
 		// 기본(frontmatter + empty-only)에서는 프론트매터 건너뛰기 문구 노출 + 고아 필터 라벨·샘플 안내 노출
-		expect(targetCard()?.querySelector('.lumina-batch-checkbox-row')?.textContent).toContain(
+		expect(targetCard()?.querySelector('.lumina-batch-skip-existing-row')?.textContent).toContain(
 			t('batchStudio.target.skipExistingFm'),
 		);
 		expect(targetCard()?.querySelector('.lumina-batch-row-label')?.textContent?.trim()).toBe(
@@ -401,24 +401,24 @@ describe('BatchStudioPanel Phase 2 UI 테스트 (TGT-09, APP-07, APP-12, APP-13)
 		// frontmatter + overwrite 모드에서는 무효한 건너뛰기 체크박스 숨김
 		setBatchRecipeOptions({ fmMergeMode: 'overwrite' });
 		flushSync();
-		expect(targetCard()?.querySelector('.lumina-batch-checkbox-row')).toBeNull();
+		expect(targetCard()?.querySelector('.lumina-batch-skip-existing-row')).toBeNull();
 
 		// custom-prompt + append 모드에서는 숨김, frontmatter-key 모드에서는 다시 노출
 		patchBatchState({ activeRecipeId: 'custom-prompt' });
 		setBatchRecipeOptions({ customOutputMode: 'append' });
 		flushSync();
-		expect(targetCard()?.querySelector('.lumina-batch-checkbox-row')).toBeNull();
+		expect(targetCard()?.querySelector('.lumina-batch-skip-existing-row')).toBeNull();
 
 		setBatchRecipeOptions({ customOutputMode: 'frontmatter-key' });
 		flushSync();
-		expect(targetCard()?.querySelector('.lumina-batch-checkbox-row')?.textContent).toContain(
+		expect(targetCard()?.querySelector('.lumina-batch-skip-existing-row')?.textContent).toContain(
 			t('batchStudio.target.skipExistingFm'),
 		);
 
 		// folder-move(fixed) 모드에서는 폴더 전용 문구 노출
 		patchBatchState({ activeRecipeId: 'folder-move' });
 		flushSync();
-		expect(targetCard()?.querySelector('.lumina-batch-checkbox-row')?.textContent).toContain(
+		expect(targetCard()?.querySelector('.lumina-batch-skip-existing-row')?.textContent).toContain(
 			t('batchStudio.target.skipExistingFolder'),
 		);
 
@@ -904,6 +904,77 @@ describe('BatchStudioPanel Phase 2 UI 테스트 (TGT-09, APP-07, APP-12, APP-13)
 		(container.querySelector('.lumina-batch-clear-results-btn') as HTMLButtonElement).click();
 		flushSync();
 		expect(container.querySelector('.lumina-batch-workbench')).toBeNull();
+
+		await unmount(component);
+	});
+
+	it('BatchTargetFilterStep: 대상 목록 보기 토글로 실시간 매칭 노트를 펼쳐 클릭해 열 수 있고 건강검진 제외 규칙 토글이 동작한다', async () => {
+		const files = [makeFile('Notes/Alpha.md', 200), makeFile('Drafts/SkipMe.md', 200)];
+		const mockPlugin = createMockPlugin(files);
+		const openLinkText = vi.fn().mockResolvedValue(undefined);
+		mockPlugin.app.workspace.openLinkText = openLinkText;
+		mockPlugin.settings.orphanNotes = {
+			...(DEFAULT_SETTINGS.orphanNotes ?? {
+				mode: 'no-backlinks',
+				gracePeriodDays: 7,
+				includeCanvasRefs: true,
+				archiveFolder: 'Archive/Orphans',
+				ignoredPaths: [],
+				ignoredFolders: [],
+				ignoredTags: [],
+			}),
+			ignoredFolders: ['Drafts'],
+		};
+
+		patchBatchState({
+			activeMainTab: 'workspace',
+			activeRecipeId: 'frontmatter',
+			isConfigCollapsed: false,
+			scopeConfig: {
+				scopeMode: 'vault',
+				folderPath: '',
+				tagFilter: '',
+				skipIfAlreadyHasTarget: false,
+				minContentLength: 0,
+				orphanFilter: 'all',
+				applyHealthIgnoreRules: true,
+			},
+		});
+
+		const component = mount(BatchStudioPanel, {
+			target: container,
+			props: { plugin: mockPlugin },
+		});
+		flushSync();
+
+		// 건강검진 제외 폴더(Templates)가 적용되어 Alpha.md 1개만 매칭됨
+		const toggleBtn = container.querySelector<HTMLButtonElement>('.lumina-batch-target-list-toggle')!;
+		expect(toggleBtn).not.toBeNull();
+		expect(toggleBtn.textContent).toContain('(1)');
+		expect(container.querySelector('.lumina-batch-target-list')).toBeNull();
+
+		// 목록 펼치기 후 노트 클릭 시 openLinkText 호출
+		toggleBtn.click();
+		flushSync();
+		const listItems = container.querySelectorAll<HTMLButtonElement>('.lumina-batch-target-list__item');
+		expect(listItems).toHaveLength(1);
+		expect(listItems[0].textContent).toContain('Alpha');
+		listItems[0].click();
+		await vi.waitFor(() => {
+			expect(openLinkText).toHaveBeenCalledWith('Notes/Alpha.md', '', false);
+		});
+
+		// 건강검진 제외 규칙 체크박스 해제 시 2개로 실시간 갱신됨
+		const checkboxes = Array.from(
+			container.querySelectorAll<HTMLInputElement>('.lumina-batch-checkbox-row input[type="checkbox"]'),
+		);
+		const healthIgnoreCheckbox = checkboxes.find((cb) =>
+			cb.parentElement?.textContent?.includes(t('batchStudio.target.applyHealthIgnoreRules')),
+		)!;
+		expect(healthIgnoreCheckbox.checked).toBe(true);
+		healthIgnoreCheckbox.click();
+		flushSync();
+		expect(container.querySelectorAll('.lumina-batch-target-list__item')).toHaveLength(2);
 
 		await unmount(component);
 	});
