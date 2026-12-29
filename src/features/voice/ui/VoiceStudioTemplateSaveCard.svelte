@@ -33,6 +33,10 @@
 		isCreatingStarter,
 		displayedSaveMode,
 		displayedTargetNotePath,
+		isExistingTargetMissing = false,
+		existingTargetAttention = false,
+		existingTargetAttentionSeq = 0,
+		isShakingTargetAttention = false,
 		dailyNotePathPreview,
 		finalSavePathPreview,
 		audioPathPreview,
@@ -63,6 +67,10 @@
 		isCreatingStarter: boolean;
 		displayedSaveMode: VoiceStudioSaveMode;
 		displayedTargetNotePath: string;
+		isExistingTargetMissing?: boolean;
+		existingTargetAttention?: boolean;
+		existingTargetAttentionSeq?: number;
+		isShakingTargetAttention?: boolean;
 		dailyNotePathPreview: string;
 		finalSavePathPreview: string;
 		audioPathPreview: string;
@@ -77,6 +85,21 @@
 		onPickCustomTemplate?: () => void;
 		onCreateStarterTemplate?: () => void | Promise<void>;
 	} = $props();
+
+	let targetPickerEl = $state<HTMLButtonElement | null>(null);
+
+	const isMissingExistingTarget = $derived(
+		!isSaveTargetLocked && displayedSaveMode === "existing-note" && isExistingTargetMissing,
+	);
+
+	// 대상 미선택 상태에서 저장 클릭 시(좁은 화면·스크롤 상태 포함) 노트 선택기가 즉시 보이도록 이동 및 포커스
+	$effect(() => {
+		if (existingTargetAttentionSeq <= 0 || !isMissingExistingTarget || !targetPickerEl) return;
+		if (typeof targetPickerEl.scrollIntoView === "function") {
+			targetPickerEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+		}
+		targetPickerEl.focus({ preventScroll: true });
+	});
 </script>
 
 <!-- 2. 템플릿 & 저장 위치 카드 -->
@@ -138,6 +161,7 @@
 				class="lumina-vs-segment__btn"
 				class:is-active={displayedSaveMode === "new-note"}
 				aria-selected={displayedSaveMode === "new-note"}
+				title={$tStore("voiceNote.studio.saveModeNew")}
 				disabled={isSaveTargetLocked}
 				onclick={() => onSaveModeChange("new-note")}
 			>
@@ -149,6 +173,7 @@
 				class="lumina-vs-segment__btn"
 				class:is-active={displayedSaveMode === "daily-note"}
 				aria-selected={displayedSaveMode === "daily-note"}
+				title={$tStore("voiceNote.studio.saveModeDaily")}
 				disabled={isSaveTargetLocked}
 				onclick={() => onSaveModeChange("daily-note")}
 			>
@@ -160,6 +185,7 @@
 				class="lumina-vs-segment__btn"
 				class:is-active={displayedSaveMode === "existing-note"}
 				aria-selected={displayedSaveMode === "existing-note"}
+				title={$tStore("voiceNote.studio.saveModeExisting")}
 				disabled={isSaveTargetLocked}
 				onclick={() => onSaveModeChange("existing-note")}
 			>
@@ -221,15 +247,34 @@
 		</div>
 	{:else}
 		<button
+			bind:this={targetPickerEl}
 			type="button"
 			class="lumina-vs-target-picker"
+			class:is-missing={isMissingExistingTarget}
+			class:is-error={isMissingExistingTarget && existingTargetAttention}
+			class:is-shake={isMissingExistingTarget && isShakingTargetAttention}
+			title={displayedTargetNotePath || $tStore("voiceNote.studio.pickExistingNotePlaceholder")}
 			disabled={isSaveTargetLocked}
 			onclick={onOpenExistingNotePicker}
 		>
-			<span class="lumina-vs-btn__icon" use:icon={"file-text"} aria-hidden="true"></span>
-			<span class="lumina-vs-target-picker__text">
+			<span
+				class="lumina-vs-btn__icon lumina-vs-target-picker__icon"
+				use:icon={isMissingExistingTarget ? "alert-circle" : "file-text"}
+				aria-hidden="true"
+			></span>
+			<span
+				class="lumina-vs-target-picker__text"
+				class:is-placeholder={!displayedTargetNotePath}
+			>
 				{displayedTargetNotePath || $tStore("voiceNote.studio.pickExistingNotePlaceholder")}
 			</span>
+			{#if !isSaveTargetLocked}
+				<span
+					class="lumina-vs-target-picker__chevron"
+					use:icon={"chevrons-up-down"}
+					aria-hidden="true"
+				></span>
+			{/if}
 		</button>
 	{/if}
 
@@ -240,7 +285,13 @@
 				<span class="lumina-vs-path-row__icon" use:icon={"file-text"} aria-hidden="true"></span>
 				<span>{$tStore("voiceNote.studio.pathNoteLabel")}</span>
 			</span>
-			<span class="lumina-vs-path-row__value">{finalSavePathPreview}</span>
+			<span
+				class="lumina-vs-path-row__value"
+				class:is-missing={isMissingExistingTarget}
+				class:is-error={isMissingExistingTarget && existingTargetAttention}
+			>
+				{finalSavePathPreview}
+			</span>
 		</div>
 		<div class="lumina-vs-path-row" title={audioPathPreview}>
 			<span class="lumina-vs-path-row__label">
@@ -379,6 +430,7 @@
 		box-sizing: border-box;
 		text-align: left;
 		box-shadow: none;
+		transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
 	}
 
 	button.lumina-vs-target-picker {
@@ -387,6 +439,37 @@
 
 	button.lumina-vs-target-picker:hover {
 		background: var(--background-modifier-hover);
+	}
+
+	button.lumina-vs-target-picker.is-missing {
+		border: 1.5px dashed color-mix(in srgb, var(--text-warning) 75%, transparent);
+		background: color-mix(in srgb, var(--text-warning) 8%, var(--background-primary));
+	}
+
+	button.lumina-vs-target-picker.is-missing:hover:not(:disabled) {
+		background: color-mix(in srgb, var(--text-warning) 14%, var(--background-primary));
+	}
+
+	button.lumina-vs-target-picker.is-missing .lumina-vs-target-picker__icon {
+		color: var(--text-warning);
+	}
+
+	button.lumina-vs-target-picker.is-missing.is-error {
+		border: 1.5px solid var(--text-error);
+		background: color-mix(in srgb, var(--text-error) 12%, var(--background-primary));
+		box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--text-error) 28%, transparent);
+	}
+
+	button.lumina-vs-target-picker.is-missing.is-error:hover:not(:disabled) {
+		background: color-mix(in srgb, var(--text-error) 16%, var(--background-primary));
+	}
+
+	button.lumina-vs-target-picker.is-missing.is-error .lumina-vs-target-picker__icon {
+		color: var(--text-error);
+	}
+
+	button.lumina-vs-target-picker.is-shake {
+		animation: lumina-vs-target-shake 0.38s ease-in-out;
 	}
 
 	.lumina-vs-target-box__path,
@@ -398,6 +481,30 @@
 		white-space: nowrap;
 		font-family: var(--font-monospace);
 		font-size: 11.5px;
+	}
+
+	.lumina-vs-target-picker__text.is-placeholder {
+		font-family: inherit;
+		font-size: 12px;
+		font-weight: 500;
+		color: var(--text-warning);
+	}
+
+	button.lumina-vs-target-picker.is-missing.is-error .lumina-vs-target-picker__text {
+		color: var(--text-error);
+		font-weight: 600;
+	}
+
+	.lumina-vs-target-picker__chevron {
+		display: inline-flex;
+		align-items: center;
+		flex-shrink: 0;
+		color: var(--text-muted);
+	}
+
+	.lumina-vs-target-picker__chevron :global(svg) {
+		width: 13px;
+		height: 13px;
 	}
 
 	.lumina-vs-target-box__sub {
@@ -453,6 +560,24 @@
 		font-family: var(--font-monospace);
 		overflow-wrap: anywhere;
 		word-break: break-word;
+	}
+
+	.lumina-vs-path-row__value.is-missing {
+		font-family: inherit;
+		font-weight: 500;
+		color: var(--text-warning);
+	}
+
+	.lumina-vs-path-row__value.is-missing.is-error {
+		color: var(--text-error);
+	}
+
+	@keyframes lumina-vs-target-shake {
+		0%, 100% { transform: translateX(0); }
+		20% { transform: translateX(-4px); }
+		40% { transform: translateX(4px); }
+		60% { transform: translateX(-3px); }
+		80% { transform: translateX(3px); }
 	}
 
 	.lumina-vs-toggles {

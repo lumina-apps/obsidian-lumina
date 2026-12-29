@@ -16,6 +16,7 @@ import type {
 	VoiceSessionStatus,
 	VoiceStudioDraft,
 	VoiceStudioSaveMode,
+	VoiceStudioSavedRecord,
 	VoiceTemplateId,
 } from '../../shared/types/voice.types';
 
@@ -47,6 +48,8 @@ export interface VoiceRuntimeState {
 	reviewResult: VoiceReviewResult | null;
 	/** 스튜디오 초안 모드 미저장 결과 */
 	draft: VoiceStudioDraft | null;
+	/** 스튜디오 초안 저장 직후 완료 배너용 최근 저장 결과 */
+	lastSavedNote: VoiceStudioSavedRecord | null;
 	/** Voice Studio 전용 탭의 실제 화면 표시 여부 */
 	isStudioVisible: boolean;
 	/** 검토 대상 마크다운 노트가 현재 화면에 표시 중인지 여부 */
@@ -98,6 +101,7 @@ function createInitialVoiceState(): VoiceRuntimeState {
 		errorMessage: null,
 		reviewResult: null,
 		draft: null,
+		lastSavedNote: null,
 		isStudioVisible: false,
 		isReviewTargetVisible: true,
 		lastActiveMarkdownPath: null,

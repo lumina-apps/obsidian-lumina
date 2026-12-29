@@ -705,4 +705,40 @@ describe('LocalWhisperSttEngine', () => {
 			resetActivePendingWorkloadsForTest();
 		}
 	});
+
+	it('마지막 청크 타임스탬프가 null·0 리셋·역행으로 반환되어도 00:00으로 튀지 않고 직전 종료 시각으로 보정한다', async () => {
+		const engine = new LocalWhisperSttEngine(createMockApp(), 'Xenova/whisper-small');
+		const blob = new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/webm' });
+
+		const promise = engine.transcribe(blob, 'tail-ts.webm', { offsetSec: 0, language: 'ko' });
+		await vi.waitFor(() => expect(FakeWhisperWorker.instances).toHaveLength(1));
+		const worker = FakeWhisperWorker.instances[0];
+		worker.emitMessage({ type: 'whisper-ready' });
+
+		await vi.waitFor(() => expect(worker.postedMessages.length).toBe(2));
+		const reqId = (worker.postedMessages[1].msg as { requestId: string }).requestId;
+		worker.emitMessage({
+			type: 'whisper-result',
+			requestId: reqId,
+			text: '첫 문장 두 번째 세 번째 네 번째 다섯 번째',
+			chunks: [
+				{ timestamp: [0, 5.2], text: '첫 문장' },
+				{ timestamp: [5.0, 12.0], text: '두 번째' }, // 소폭 겹침은 유지
+				{ timestamp: [0, null], text: '세 번째' }, // 0 리셋 -> 12.0 보정
+				{ timestamp: [2.0, 4.0], text: '네 번째' }, // 역행 -> 12.0 보정
+				{ timestamp: [null, null], text: '다섯 번째' }, // null -> 12.0 보정
+			],
+		});
+
+		const result = await promise;
+		expect(result.segments).toEqual([
+			{ startSec: 0, endSec: 5.2, text: '첫 문장' },
+			{ startSec: 5.0, endSec: 12.0, text: '두 번째' },
+			{ startSec: 12.0, endSec: 12.0, text: '세 번째' },
+			{ startSec: 12.0, endSec: 12.0, text: '네 번째' },
+			{ startSec: 12.0, endSec: 12.0, text: '다섯 번째' },
+		]);
+
+		engine.destroy(true);
+	});
 });

@@ -269,6 +269,7 @@ export class VoiceRecordingController {
 				errorMessage: null,
 				reviewResult: null,
 				draft: null,
+				lastSavedNote: null,
 				captionsEnabled: nextCaptionsEnabled,
 				...(sessionMode === 'studio-draft' ? { studioMemo: '' } : {}),
 				isDeferredCapture: deferred,

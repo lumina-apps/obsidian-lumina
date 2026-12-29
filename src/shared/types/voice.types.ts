@@ -183,6 +183,16 @@ export interface VoiceStudioDraft {
 	potentialWikiLinkCount: number;
 }
 
+/** 스튜디오 초안 저장 직후 배너로 표시할 최근 저장 결과 */
+export interface VoiceStudioSavedRecord {
+	/** 저장된 마크다운 노트 경로 */
+	filePath: string;
+	/** 저장 당시 선택된 저장 방식 */
+	saveMode: VoiceStudioSaveMode;
+	/** 저장 완료 시각 (epoch ms) */
+	savedAt: number;
+}
+
 /** 생성 직후 후처리(재정리/적용/되돌리기)에 필요한 검토 결과 */
 export interface VoiceReviewResult {
 	/** 반영된 대상 마크다운 파일 경로 */

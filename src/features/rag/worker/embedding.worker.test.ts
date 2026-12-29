@@ -231,4 +231,32 @@ describe('embedding.worker', () => {
 			chunks: [{ timestamp: [0, 1.5], text: 'Hello Lumina' }],
 		});
 	});
+
+	it('whisper-transcribe 마지막 청크의 timestamp[0]이 null이면 0으로 덮어쓰지 않고 null을 보존한다', async () => {
+		const fakeWhisper = Object.assign(
+			vi.fn().mockResolvedValue({
+				text: '첫 문장 마지막 문장',
+				chunks: [
+					{ timestamp: [0, 5.2], text: '첫 문장' },
+					{ timestamp: [null, null], text: '마지막 문장' },
+				],
+			}),
+			{ dispose: vi.fn().mockResolvedValue(undefined) },
+		);
+		mockPipelineFn.mockResolvedValueOnce(fakeWhisper);
+
+		dispatch({ type: 'whisper-init', modelName: 'Xenova/whisper-small', cacheDir: '/c', device: 'wasm' });
+		dispatch({ type: 'whisper-transcribe', requestId: 'stt-null-ts', audioData: new Float32Array([0.2, -0.2]), language: 'ko' });
+		await flushWorkerQueue();
+
+		expect(sentMessages).toContainEqual({
+			type: 'whisper-result',
+			requestId: 'stt-null-ts',
+			text: '첫 문장 마지막 문장',
+			chunks: [
+				{ timestamp: [0, 5.2], text: '첫 문장' },
+				{ timestamp: [null, null], text: '마지막 문장' },
+			],
+		});
+	});
 });

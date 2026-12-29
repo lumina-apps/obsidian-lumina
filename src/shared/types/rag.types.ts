@@ -175,7 +175,7 @@ export type WorkerResponse =
 			type: 'whisper-result';
 			requestId: string;
 			text: string;
-			chunks: Array<{ timestamp: [number, number | null]; text: string }>;
+			chunks: Array<{ timestamp: [number | null, number | null]; text: string }>;
 	  }
 	| {
 			type: 'error';

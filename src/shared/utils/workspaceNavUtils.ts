@@ -191,3 +191,33 @@ export function resolveActiveMarkdownFile(
 
 	return null;
 }
+
+/**
+ * 이미 열려 있는 마크다운 탭이 대상 파일과 일치하면 해당 탭을 재사용해 활성화하고,
+ * 열려 있지 않으면 새 탭(또는 현재 탭)에서 파일을 엽니다.
+ */
+export async function openOrFocusMarkdownFile(
+	app: App,
+	file: TFile,
+	options?: { openInNewTab?: boolean; skipMobileReveal?: boolean },
+): Promise<WorkspaceLeaf | null> {
+	const workspace = app.workspace;
+	const mdLeaves = workspace.getLeavesOfType?.('markdown') ?? [];
+	for (const leaf of mdLeaves) {
+		const existing = extractMarkdownFileFromLeaf(leaf, app.vault);
+		if (existing?.path === file.path) {
+			workspace.setActiveLeaf?.(leaf, { focus: true });
+			if (!options?.skipMobileReveal) {
+				await revealLeafOnMobile(workspace, leaf);
+			}
+			return leaf;
+		}
+	}
+
+	const leaf = options?.openInNewTab ? workspace.getLeaf('tab') : workspace.getLeaf(false);
+	await leaf?.openFile?.(file);
+	if (options?.openInNewTab && !options?.skipMobileReveal) {
+		await revealLeafOnMobile(workspace, leaf);
+	}
+	return leaf ?? null;
+}

@@ -13,7 +13,10 @@ import { t } from '../../shared/locales/helpers';
 import type { VoiceStudioDraft } from '../../shared/types/voice.types';
 import { normalizeError } from '../../shared/utils/errorUtils';
 import { confirmWithModal } from '../../shared/utils/modal';
-import { revealLeafOnMobile } from '../../shared/utils/workspaceNavUtils';
+import {
+	openOrFocusMarkdownFile,
+	revealLeafOnMobile,
+} from '../../shared/utils/workspaceNavUtils';
 import { clearBackupSession } from './audio/audioRecoveryStore';
 import {
 	buildVoiceDraftPreviewMarkdown,
@@ -207,13 +210,18 @@ export class VoiceStudioDraftService {
 				openInNewTab: true,
 			});
 
-			// 기존 노트/데일리노트에 저장한 경우 스튜디오 탭을 덮어쓰지 않고 새 탭으로 열기
+			// 기존 노트/데일리노트에 저장한 경우 이미 열린 탭이 있으면 재사용하고, 없으면 새 탭으로 열기
 			if (state.studioSaveMode !== 'new-note' && writeResult.targetFilePath) {
+				new Notice(
+					t('voiceNote.studio.appendedNoteBanner', { path: writeResult.targetFilePath }),
+				);
 				const savedFile = this.plugin.app.vault.getAbstractFileByPath(writeResult.targetFilePath);
 				if (savedFile instanceof TFile) {
-					const leaf = this.plugin.app.workspace.getLeaf('tab');
-					await leaf?.openFile?.(savedFile);
-					await revealLeafOnMobile(this.plugin.app.workspace, leaf);
+					const openedLeaf = await openOrFocusMarkdownFile(this.plugin.app, savedFile, {
+						openInNewTab: true,
+						skipMobileReveal: true,
+					});
+					await revealLeafOnMobile(this.plugin.app.workspace, openedLeaf);
 				}
 			}
 
@@ -227,6 +235,15 @@ export class VoiceStudioDraftService {
 				clearHints: true,
 				clearError: true,
 			});
+			if (writeResult.targetFilePath) {
+				patchVoiceState({
+					lastSavedNote: {
+						filePath: writeResult.targetFilePath,
+						saveMode: state.studioSaveMode,
+						savedAt: Date.now(),
+					},
+				});
+			}
 			return true;
 		} catch (err: unknown) {
 			const normalized = normalizeError(err, String(err));

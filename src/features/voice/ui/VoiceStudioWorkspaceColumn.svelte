@@ -3,7 +3,7 @@
 	import { onDestroy } from "svelte";
 	import type LuminaPlugin from "../../../main";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
-	import { voiceStore } from "../../../core/store/voiceStore";
+	import { patchVoiceState, voiceStore } from "../../../core/store/voiceStore";
 	import { tStore } from "../../../shared/locales/index";
 	import MarkdownPreview from "../../../shared/ui/MarkdownPreview.svelte";
 	import type {
@@ -16,7 +16,7 @@
 	import { useAutoScroll } from "../../../shared/utils/useAutoScroll.svelte.ts";
 	import { useConfirmState } from "../../../shared/utils/useConfirmState.svelte.ts";
 	import { VaultMarkdownSuggestModal } from "../../../shared/utils/vaultMarkdownSuggestModal";
-	import { revealLeafOnMobile } from "../../../shared/utils/workspaceNavUtils";
+	import { openOrFocusMarkdownFile } from "../../../shared/utils/workspaceNavUtils";
 	import { validateVoiceCustomTemplatePath } from "../llm/voiceCustomTemplate";
 	import { formatTimestamp } from "../llm/voicePrompts";
 	import type { VoiceNoteManager } from "../voiceManager";
@@ -36,6 +36,8 @@
 		previewTemplateId = null,
 		customTemplatePath = "",
 		isCreatingStarter = false,
+		isExistingTargetMissing = false,
+		onTriggerExistingTargetAttention,
 		onPreviewTemplateChange,
 		onPickCustomTemplate,
 		onCreateStarterTemplate,
@@ -46,6 +48,8 @@
 		previewTemplateId?: VoiceTemplateId | null;
 		customTemplatePath?: string;
 		isCreatingStarter?: boolean;
+		isExistingTargetMissing?: boolean;
+		onTriggerExistingTargetAttention?: () => void;
 		onPreviewTemplateChange?: (id: VoiceTemplateId | null) => void;
 		onPickCustomTemplate?: () => void;
 		onCreateStarterTemplate?: () => void | Promise<void>;
@@ -72,12 +76,20 @@
 	let isSaving = $state(false);
 	let audioPlayerEl = $state<HTMLAudioElement | null>(null);
 	let workspaceEl = $state<HTMLElement | null>(null);
+	let draftViewMode = $state<"rendered" | "edit">("rendered");
+
+	// 본문 편집 중 오디오 재생·뷰 모드가 초기화되지 않도록 오디오 소스 및 초안 세션 키를 분리 추적
+	const draftAudioBlob = $derived(state.draft?.pendingAudioBlob ?? null);
+	const draftAudioPath = $derived(state.draft?.existingAudioVaultPath ?? null);
+	const draftSessionKey = $derived(
+		state.draft ? `${state.draft.templateId}::${state.draft.rawTranscript}` : null,
+	);
 
 	// 초안 임시 오디오 ObjectURL 수명주기 관리 (previewObjectUrl을 읽지 않고 cleanup에서만 해제해 무한 루프 방지)
 	let previewObjectUrl = $state<string | null>(null);
 	$effect(() => {
-		const blob = state.draft?.pendingAudioBlob ?? null;
-		const existingPath = state.draft?.existingAudioVaultPath ?? null;
+		const blob = draftAudioBlob;
+		const existingPath = draftAudioPath;
 		let nextUrl: string | null = null;
 		let createdBlobUrl: string | null = null;
 		if (blob && blob.size > 0 && typeof URL.createObjectURL === "function") {
@@ -113,10 +125,11 @@
 		};
 	});
 
-	// 초안이 바뀌면 폐기 확인 상태 초기화
+	// 새 초안이 생성되거나 재정리·폐기될 때만 폐기 확인 상태와 편집 뷰 모드를 초기화
 	$effect(() => {
-		void state.draft;
+		void draftSessionKey;
 		discardConfirm.reset();
+		draftViewMode = "rendered";
 	});
 
 	// 녹음 중 자막 자동 스크롤
@@ -204,6 +217,10 @@
 
 	async function handleSaveDraft(): Promise<void> {
 		if (isSaving) return;
+		if (isExistingTargetMissing) {
+			onTriggerExistingTargetAttention?.();
+			return;
+		}
 		isSaving = true;
 		try {
 			await manager.saveStudioDraft();
@@ -221,12 +238,20 @@
 		await manager.discardStudioDraft();
 	}
 
+	function handleDraftBodyInput(nextBody: string): void {
+		if (!state.draft) return;
+		patchVoiceState({
+			draft: {
+				...state.draft,
+				formattedBody: nextBody,
+			},
+		});
+	}
+
 	async function openNoteByPath(notePath: string): Promise<void> {
 		const abs = plugin.app.vault.getAbstractFileByPath(notePath);
 		if (!(abs instanceof TFile)) return;
-		const leaf = plugin.app.workspace.getLeaf("tab");
-		await leaf?.openFile?.(abs);
-		await revealLeafOnMobile(plugin.app.workspace, leaf);
+		await openOrFocusMarkdownFile(plugin.app, abs, { openInNewTab: true });
 	}
 
 	function handlePreviewTimestampClick(ev: MouseEvent): void {
@@ -342,8 +367,34 @@
 	{:else if isReviewOrError && state.draft}
 		<div class="lumina-vs-ws-card lumina-vs-ws-card--fill">
 			<div class="lumina-vs-ws-head">
-				<span class="lumina-vs-ws-title">{$tStore("voiceNote.studio.draftTitle")}</span>
-				<span class="lumina-vs-ws-badge">{$tStore("voiceNote.studio.unsavedBadge")}</span>
+				<div class="lumina-vs-ws-head-title-group">
+					<span class="lumina-vs-ws-title">{$tStore("voiceNote.studio.draftTitle")}</span>
+					<span class="lumina-vs-ws-badge">{$tStore("voiceNote.studio.unsavedBadge")}</span>
+				</div>
+				<div class="lumina-vs-view-toggle" role="group" aria-label={$tStore("voiceNote.studio.draftTitle")}>
+					<button
+						type="button"
+						class="lumina-vs-view-toggle__btn"
+						class:is-active={draftViewMode === "rendered"}
+						aria-pressed={draftViewMode === "rendered"}
+						data-draft-view="rendered"
+						onclick={() => (draftViewMode = "rendered")}
+					>
+						<span class="lumina-vs-view-toggle__icon" use:icon={"eye"} aria-hidden="true"></span>
+						<span>{$tStore("common.preview")}</span>
+					</button>
+					<button
+						type="button"
+						class="lumina-vs-view-toggle__btn"
+						class:is-active={draftViewMode === "edit"}
+						aria-pressed={draftViewMode === "edit"}
+						data-draft-view="edit"
+						onclick={() => (draftViewMode = "edit")}
+					>
+						<span class="lumina-vs-view-toggle__icon" use:icon={"pencil"} aria-hidden="true"></span>
+						<span>{$tStore("common.edit")}</span>
+					</button>
+				</div>
 			</div>
 
 			{#if previewObjectUrl && !hasEmbeddedAudioInDraftPreview}
@@ -389,13 +440,23 @@
 				</div>
 			{/if}
 
-			<div class="lumina-vs-preview-scroll">
-				<MarkdownPreview
-					app={plugin.app}
-					markdown={draftPreviewMarkdown}
-					hoverSource="lumina-voice-studio"
-				/>
-			</div>
+			{#if draftViewMode === "edit"}
+				<textarea
+					class="lumina-vs-draft-editor"
+					aria-label={$tStore("voiceNote.studio.draftTitle")}
+					placeholder={$tStore("voiceNote.studio.draftEditorPlaceholder")}
+					value={state.draft.formattedBody}
+					oninput={(ev) => handleDraftBodyInput((ev.currentTarget as HTMLTextAreaElement).value)}
+				></textarea>
+			{:else}
+				<div class="lumina-vs-preview-scroll">
+					<MarkdownPreview
+						app={plugin.app}
+						markdown={draftPreviewMarkdown}
+						hoverSource="lumina-voice-studio"
+					/>
+				</div>
+			{/if}
 
 			<div class="lumina-vs-action-bar">
 				<button
@@ -629,10 +690,66 @@
 		color: var(--text-muted);
 	}
 
+	.lumina-vs-ws-head-title-group {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		min-width: 0;
+	}
+
 	.lumina-vs-ws-head-actions {
 		display: inline-flex;
 		align-items: center;
 		gap: 10px;
+	}
+
+	.lumina-vs-view-toggle {
+		display: inline-flex;
+		align-items: center;
+		gap: 2px;
+		padding: 2px;
+		border-radius: 6px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-secondary);
+		flex-shrink: 0;
+	}
+
+	button.lumina-vs-view-toggle__btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		height: 22px;
+		padding: 0 8px;
+		border: none;
+		border-radius: 4px;
+		background: transparent;
+		color: var(--text-muted);
+		font-size: 11.5px;
+		font-weight: 500;
+		cursor: pointer;
+		box-shadow: none;
+		white-space: nowrap;
+	}
+
+	button.lumina-vs-view-toggle__btn:hover {
+		color: var(--text-normal);
+	}
+
+	button.lumina-vs-view-toggle__btn.is-active {
+		background: var(--background-primary);
+		color: var(--text-normal);
+		font-weight: 600;
+		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+	}
+
+	.lumina-vs-view-toggle__icon {
+		display: inline-flex;
+		align-items: center;
+	}
+
+	.lumina-vs-view-toggle__icon :global(svg) {
+		width: 12px;
+		height: 12px;
 	}
 
 	.lumina-vs-caption-toggle {
@@ -825,6 +942,27 @@
 		background: var(--background-secondary);
 		font-size: 13.5px;
 		line-height: 1.55;
+	}
+
+	.lumina-vs-draft-editor {
+		flex: 1 1 auto;
+		width: 100%;
+		min-height: 220px;
+		padding: 10px 12px;
+		border-radius: 8px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-secondary);
+		color: var(--text-normal);
+		font-family: var(--font-monospace);
+		font-size: 12.5px;
+		line-height: 1.55;
+		resize: vertical;
+		box-sizing: border-box;
+	}
+
+	.lumina-vs-draft-editor:focus {
+		outline: none;
+		border-color: var(--interactive-accent);
 	}
 
 	.lumina-vs-applied-path {

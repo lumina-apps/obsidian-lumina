@@ -1041,6 +1041,7 @@ export interface TranslationCommon {
   undo: string;
   reject: string;
   preview: string;
+  edit: string;
   clearSearch: string;
   openNote: string;
   openFile: string;
@@ -2177,6 +2178,9 @@ export interface TranslationVoiceNote {
     processingTitle: string;
     draftTitle: string;
     unsavedBadge: string;
+    draftEditorPlaceholder: string;
+    savedNoteBanner: string;
+    appendedNoteBanner: string;
     confirmDiscardBtn: string;
     appliedReviewTitle: string;
     pendingListTitle: string;

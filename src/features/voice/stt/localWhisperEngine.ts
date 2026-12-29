@@ -30,6 +30,7 @@ import {
 } from '../../../core/inference/webgpuGuard';
 import { decompressWorkerCode } from '../../../shared/utils/workerCodec';
 import { decodeBlobToMono16k, TARGET_SAMPLE_RATE, trimSilenceFromSamples } from '../audio/audioChunker';
+import { normalizeTranscriptSegments } from './sttTimestampUtils';
 import type { ISttEngine, SttTranscribeOptions } from './sttTypes';
 
 const IDLE_TERMINATE_MS = 3 * 60 * 1000;
@@ -48,7 +49,7 @@ export function resolveWhisperLanguage(languageHint?: string): string {
 }
 
 interface PendingWhisperJob {
-	resolve: (res: { text: string; chunks: Array<{ timestamp: [number, number | null]; text: string }> }) => void;
+	resolve: (res: { text: string; chunks: Array<{ timestamp: [number | null, number | null]; text: string }> }) => void;
 	reject: (err: Error) => void;
 }
 
@@ -138,7 +139,7 @@ export class LocalWhisperSttEngine implements ISttEngine {
 
 		let rawResult: {
 			text: string;
-			chunks: Array<{ timestamp: [number, number | null]; text: string }>;
+			chunks: Array<{ timestamp: [number | null, number | null]; text: string }>;
 		};
 		try {
 			rawResult = await this.runTranscribeJob(trimmed.samples, whisperLanguage, options.signal);
@@ -168,15 +169,14 @@ export class LocalWhisperSttEngine implements ISttEngine {
 
 		this.resetIdleTimer();
 
-		const segments: TranscriptSegment[] = [];
-		for (const chunk of rawResult.chunks) {
-			const chunkText = chunk.text.trim();
-			if (!chunkText) continue;
-			const start = Math.max(0, (chunk.timestamp?.[0] ?? 0) + effectiveOffsetSec);
-			const rawEnd = chunk.timestamp?.[1];
-			const end = Math.max(start, (typeof rawEnd === 'number' ? rawEnd : start) + effectiveOffsetSec);
-			segments.push({ startSec: start, endSec: end, text: chunkText });
-		}
+		const segments: TranscriptSegment[] = normalizeTranscriptSegments(
+			rawResult.chunks.map((chunk) => ({
+				startSec: chunk.timestamp?.[0] ?? null,
+				endSec: chunk.timestamp?.[1] ?? null,
+				text: chunk.text,
+			})),
+			effectiveOffsetSec,
+		);
 
 		const fullText = rawResult.text.trim() || segments.map((s) => s.text).join(' ');
 		if (segments.length === 0 && fullText) {
@@ -201,7 +201,7 @@ export class LocalWhisperSttEngine implements ISttEngine {
 		signal?: AbortSignal,
 	): Promise<{
 		text: string;
-		chunks: Array<{ timestamp: [number, number | null]; text: string }>;
+		chunks: Array<{ timestamp: [number | null, number | null]; text: string }>;
 	}> {
 		const requestId = generateUUID();
 		return await new Promise((resolve, reject) => {

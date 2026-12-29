@@ -3420,4 +3420,81 @@ describe('VoiceNoteManager', () => {
 			manager.destroy();
 		}
 	});
+
+	it('saveStudioDraft는 기존 노트가 이미 열린 탭에 있으면 새 탭 대신 해당 탭을 재사용하고 lastSavedNote를 기록한다', async () => {
+		grantVoiceEntitlement();
+		const existingNote = new TFile();
+		existingNote.path = 'Notes/Meeting.md';
+		existingNote.name = 'Meeting.md';
+		existingNote.basename = 'Meeting';
+		existingNote.extension = 'md';
+
+		const existingLeaf = {
+			view: {
+				getViewType: () => 'markdown',
+				file: existingNote,
+			},
+		};
+		const setActiveLeaf = vi.fn();
+		const getLeaf = vi.fn();
+		const workspaceAny = mockPlugin.app.workspace as unknown as {
+			getLeavesOfType: ReturnType<typeof vi.fn>;
+			setActiveLeaf: ReturnType<typeof vi.fn>;
+			getLeaf: ReturnType<typeof vi.fn>;
+		};
+		workspaceAny.getLeavesOfType = vi.fn((type: string) =>
+			type === 'markdown' ? [existingLeaf] : [],
+		);
+		workspaceAny.setActiveLeaf = setActiveLeaf;
+		workspaceAny.getLeaf = getLeaf;
+
+		let content = '# Meeting';
+		const vaultAny = mockPlugin.app.vault as unknown as {
+			getAbstractFileByPath: ReturnType<typeof vi.fn>;
+			read: ReturnType<typeof vi.fn>;
+			modify: ReturnType<typeof vi.fn>;
+		};
+		vaultAny.getAbstractFileByPath = vi.fn((p: string) =>
+			p === existingNote.path ? existingNote : null,
+		);
+		vaultAny.read = vi.fn(async () => content);
+		vaultAny.modify = vi.fn(async (_f: TFile, next: string) => {
+			content = next;
+		});
+
+		const manager = new VoiceNoteManager(mockPlugin);
+		try {
+			await manager.init();
+			voiceStore.update((s) => ({
+				...s,
+				status: 'review',
+				sessionMode: 'studio-draft',
+				studioSaveMode: 'existing-note',
+				studioTargetNotePath: existingNote.path,
+				draft: {
+					rawTranscript: '회의 내용',
+					segments: [],
+					formattedBody: '## 회의 메모\n- 결정 사항',
+					frontmatter: null,
+					templateId: 'clean',
+					userMemoSnapshot: '',
+					pendingAudioBlob: null,
+					pendingAudioFilename: null,
+					existingAudioVaultPath: null,
+					potentialWikiLinkCount: 0,
+				},
+			}));
+
+			const saved = await manager.saveStudioDraft();
+			expect(saved).toBe(true);
+			expect(setActiveLeaf).toHaveBeenCalledWith(existingLeaf, { focus: true });
+			expect(getLeaf).not.toHaveBeenCalled();
+			expect(get(voiceStore).lastSavedNote).toMatchObject({
+				filePath: 'Notes/Meeting.md',
+				saveMode: 'existing-note',
+			});
+		} finally {
+			manager.destroy();
+		}
+	});
 });

@@ -10,6 +10,7 @@ import { withHttpRetry } from '../../../core/llm-providers/retry-helper';
 import type { LLMProviderConfig } from '../../../shared/types/settings.types';
 import type { SttTranscriptionResult, TranscriptSegment } from '../../../shared/types/voice.types';
 import { buildMultipartFormData } from './multipartBuilder';
+import { normalizeTranscriptSegments } from './sttTimestampUtils';
 import type { ISttEngine, SttTranscribeOptions } from './sttTypes';
 
 interface OpenAIWhisperSegmentRaw {
@@ -190,21 +191,19 @@ export class OpenAiSttEngine implements ISttEngine {
 		offsetSec: number,
 	): SttTranscriptionResult {
 		const text = (raw.text ?? '').trim();
-		const segments: TranscriptSegment[] = [];
+		const segments: TranscriptSegment[] =
+			Array.isArray(raw.segments) && raw.segments.length > 0
+				? normalizeTranscriptSegments(
+						raw.segments.map((seg) => ({
+							startSec: seg.start,
+							endSec: seg.end,
+							text: seg.text,
+						})),
+						offsetSec,
+					)
+				: [];
 
-		if (Array.isArray(raw.segments) && raw.segments.length > 0) {
-			for (const seg of raw.segments) {
-				const segText = (seg.text ?? '').trim();
-				if (!segText) continue;
-				const start = Math.max(0, (seg.start ?? 0) + offsetSec);
-				const end = Math.max(start, (seg.end ?? seg.start ?? 0) + offsetSec);
-				segments.push({
-					startSec: start,
-					endSec: end,
-					text: segText,
-				});
-			}
-		} else if (text) {
+		if (segments.length === 0 && text) {
 			segments.push({
 				startSec: offsetSec,
 				endSec: offsetSec + (raw.duration ?? 0),

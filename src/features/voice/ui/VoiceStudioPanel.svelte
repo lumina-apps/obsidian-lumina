@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { Notice, Platform, normalizePath } from "obsidian";
+	import { Notice, Platform, TFile, normalizePath } from "obsidian";
+	import { onDestroy } from "svelte";
 	import type LuminaPlugin from "../../../main";
 	import { sessionModelId, sessionProviderId } from "../../../core/store/chatStore";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
@@ -8,6 +9,7 @@
 	import { debugLogger } from "../../../shared/debugLogger";
 	import { tStore } from "../../../shared/locales/index";
 	import type { VoiceTemplateId } from "../../../shared/types/voice.types";
+	import SavedNoteBanner from "../../../shared/ui/SavedNoteBanner.svelte";
 	import StudioHeader from "../../../shared/ui/StudioHeader.svelte";
 	import StudioModelActions, {
 		type StudioHeaderChip,
@@ -17,6 +19,8 @@
 	import { icon } from "../../../shared/utils/iconAction";
 	import { openSettingsTab } from "../../../shared/utils/openSettingsTab";
 	import { VaultMarkdownSuggestModal } from "../../../shared/utils/vaultMarkdownSuggestModal";
+	import { subscribeVaultEvents } from "../../../shared/utils/vaultWatchHelper";
+	import { openOrFocusMarkdownFile } from "../../../shared/utils/workspaceNavUtils";
 	import { createStarterVoiceTemplateFile } from "../llm/voiceCustomTemplate";
 	import { getResolvedVoiceLlmInfo } from "../llm/voiceNoteProcessor";
 	import type { VoiceNoteManager } from "../voiceManager";
@@ -24,6 +28,7 @@
 		getResolvedVoiceSttInfo,
 		getVoicePreferences,
 		resolveEffectiveLocalWhisperLanguage,
+		resolveVoiceStudioExistingTargetPath,
 		updateVoicePreferences,
 	} from "../voicePreferences";
 	import VoiceStudioInputColumn from "./VoiceStudioInputColumn.svelte";
@@ -52,13 +57,103 @@
 	let customTemplatePathDraft = $state("");
 	let isCreatingStarter = $state(false);
 	let isPanelDropActive = $state(false);
+	let vaultRevision = $state(0);
 
-	const isBusy = $derived(
-		state.status === "recording" ||
-			state.status === "paused" ||
-			state.status === "transcribing" ||
-			state.status === "processing",
+	// 볼트 파일/폴더 변경 시 폴더 목록과 기존 노트 대상 유효성을 즉시 갱신
+	$effect(() =>
+		subscribeVaultEvents(plugin.app, ["create", "delete", "rename"], () => {
+			vaultRevision += 1;
+		}),
 	);
+
+	const isRecordingOrPaused = $derived(
+		state.status === "recording" || state.status === "paused",
+	);
+	const isProcessing = $derived(
+		state.status === "transcribing" || state.status === "processing",
+	);
+	const isReview = $derived(
+		state.status === "review" ||
+			(state.status === "error" && (state.draft !== null || state.reviewResult !== null)),
+	);
+	const isQuickInsertActive = $derived(
+		(isRecordingOrPaused || isProcessing) && state.sessionMode === "quick-insert",
+	);
+	const isAppliedQuickReview = $derived(
+		isReview && state.draft === null && state.reviewResult !== null,
+	);
+	const isSaveTargetLocked = $derived(
+		isProcessing || isQuickInsertActive || isAppliedQuickReview,
+	);
+
+	const isBusy = $derived(isRecordingOrPaused || isProcessing);
+
+	const effectiveCustomTemplatePath = $derived(
+		customTemplatePathDraft || prefs.customTemplatePath || "",
+	);
+	const effectiveExistingTargetPath = $derived(
+		resolveVoiceStudioExistingTargetPath(state, effectiveCustomTemplatePath, {
+			excludeCustomTemplateTarget: true,
+		}) ?? "",
+	);
+	// 기존 노트에 추가 모드에서 대상 노트가 미선택이거나 볼트에서 삭제되었는지 검증
+	const isExistingTargetMissing = $derived.by(() => {
+		void vaultRevision;
+		if (isSaveTargetLocked || state.studioSaveMode !== "existing-note") return false;
+		if (!effectiveExistingTargetPath) return true;
+		const abs = plugin.app.vault.getAbstractFileByPath(effectiveExistingTargetPath);
+		return !(abs instanceof TFile);
+	});
+
+	// 대상 노트 미선택 상태에서 저장 시도 시 에러 강조·흔들림·스크롤 피드백 상태
+	let existingTargetAttention = $state(false);
+	let existingTargetAttentionSeq = $state(0);
+	let isShakingTargetAttention = $state(false);
+	let attentionShakeTimer: number | null = null;
+	let attentionRafId: number | null = null;
+
+	function clearAttentionTimers(): void {
+		if (attentionShakeTimer !== null) {
+			window.clearTimeout(attentionShakeTimer);
+			attentionShakeTimer = null;
+		}
+		if (attentionRafId !== null) {
+			window.cancelAnimationFrame(attentionRafId);
+			attentionRafId = null;
+		}
+	}
+
+	function triggerExistingTargetAttention(): void {
+		existingTargetAttention = true;
+		existingTargetAttentionSeq += 1;
+		isShakingTargetAttention = false;
+		clearAttentionTimers();
+		const startShake = () => {
+			attentionRafId = null;
+			isShakingTargetAttention = true;
+			attentionShakeTimer = window.setTimeout(() => {
+				isShakingTargetAttention = false;
+				attentionShakeTimer = null;
+			}, 450);
+		};
+		if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+			attentionRafId = window.requestAnimationFrame(startShake);
+		} else {
+			startShake();
+		}
+	}
+
+	$effect(() => {
+		if (!isExistingTargetMissing) {
+			existingTargetAttention = false;
+			isShakingTargetAttention = false;
+			clearAttentionTimers();
+		}
+	});
+
+	onDestroy(() => {
+		clearAttentionTimers();
+	});
 
 	function handlePanelDragOver(ev: DragEvent): void {
 		if (isBusy) return;
@@ -224,12 +319,38 @@
 		state.pendingItems.filter((item) => item.status === "waiting-audio").length,
 	);
 	const showRecoveryBanner = $derived(state.hasRecoverableSession && state.status === "idle");
+	const showSavedBanner = $derived(state.lastSavedNote !== null && state.status === "idle");
+	const savedBannerSummary = $derived.by(() => {
+		const rec = state.lastSavedNote;
+		if (!rec) return "";
+		const key =
+			rec.saveMode === "new-note"
+				? "voiceNote.studio.savedNoteBanner"
+				: "voiceNote.studio.appendedNoteBanner";
+		return `✓ ${$tStore(key, { path: rec.filePath })}`;
+	});
 	const showPendingBanner = $derived(
 		!isMobile &&
 			state.pendingItems.length > 0 &&
 			!state.pendingBannerDismissed &&
 			state.status === "idle",
 	);
+
+	async function openLastSavedNote(): Promise<void> {
+		const rec = state.lastSavedNote;
+		if (!rec) return;
+		const abs = plugin.app.vault.getAbstractFileByPath(rec.filePath);
+		if (!(abs instanceof TFile)) {
+			new Notice($tStore("voiceNote.review.targetNoteNotFound"));
+			patchVoiceState({ lastSavedNote: null });
+			return;
+		}
+		await openOrFocusMarkdownFile(plugin.app, abs, { openInNewTab: true });
+	}
+
+	function dismissLastSavedNote(): void {
+		patchVoiceState({ lastSavedNote: null });
+	}
 
 	function openVoiceSettings(): void {
 		plugin.settingTab?.navigateTo?.("workflows", ".lumina-voice-accordion");
@@ -342,6 +463,36 @@
 		</div>
 	{/if}
 
+	{#if showSavedBanner && state.lastSavedNote}
+		<SavedNoteBanner
+			variant="surface"
+			summaryText={savedBannerSummary}
+			rowClass="lumina-voice-banner is-saved"
+			summaryClass="lumina-voice-banner__saved-summary"
+			actionsClass="lumina-voice-banner__actions"
+		>
+			{#snippet actions()}
+				<button
+					type="button"
+					class="lumina-voice-banner__btn is-primary"
+					data-voice-action="open-saved-note"
+					title={state.lastSavedNote.filePath}
+					onclick={() => void openLastSavedNote()}
+				>
+					{$tStore("common.openNote")}
+				</button>
+				<button
+					type="button"
+					class="lumina-voice-banner__btn"
+					data-voice-action="dismiss-saved-banner"
+					onclick={dismissLastSavedNote}
+				>
+					{$tStore("common.close")}
+				</button>
+			{/snippet}
+		</SavedNoteBanner>
+	{/if}
+
 	{#if showRecoveryBanner}
 		<div class="lumina-voice-banner is-recovery" role="status">
 			<span class="lumina-voice-banner__icon" use:icon={"history"} aria-hidden="true"></span>
@@ -414,6 +565,11 @@
 			customTemplatePath={customTemplatePathDraft}
 			{isCreatingStarter}
 			{isPanelDropActive}
+			{vaultRevision}
+			{isExistingTargetMissing}
+			{existingTargetAttention}
+			{existingTargetAttentionSeq}
+			{isShakingTargetAttention}
 			onPreviewTemplateChange={(id) => (previewTemplateId = id)}
 			onCustomTemplatePathInput={handleCustomTemplatePathInput}
 			onCustomTemplatePathCommit={handleCustomTemplatePathCommit}
@@ -427,6 +583,8 @@
 			{previewTemplateId}
 			customTemplatePath={customTemplatePathDraft}
 			{isCreatingStarter}
+			{isExistingTargetMissing}
+			onTriggerExistingTargetAttention={triggerExistingTargetAttention}
 			onPreviewTemplateChange={(id) => (previewTemplateId = id)}
 			onPickCustomTemplate={openCustomTemplatePicker}
 			onCreateStarterTemplate={handleCreateStarterTemplate}
@@ -491,6 +649,21 @@
 	.lumina-voice-banner.is-recovery {
 		border-color: color-mix(in srgb, var(--interactive-accent) 45%, transparent);
 		background: color-mix(in srgb, var(--interactive-accent) 8%, var(--background-secondary));
+	}
+
+	.lumina-voice-studio :global(.lumina-voice-banner.is-saved) {
+		padding: 8px 12px;
+		border-radius: 8px;
+		border: 1px solid color-mix(in srgb, var(--text-success, var(--interactive-accent)) 45%, transparent);
+		background: color-mix(in srgb, var(--text-success, var(--interactive-accent)) 9%, var(--background-secondary));
+		font-size: var(--font-ui-small, 12.5px);
+		line-height: 1.35;
+	}
+
+	.lumina-voice-studio :global(.lumina-voice-banner__saved-summary) {
+		color: var(--text-success, var(--interactive-accent));
+		font-weight: 600;
+		overflow-wrap: anywhere;
 	}
 
 	.lumina-voice-banner__icon {

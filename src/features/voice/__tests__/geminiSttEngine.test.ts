@@ -124,4 +124,49 @@ describe('geminiSttEngine', () => {
 		};
 		expect(resolveGeminiSttModel(onlySpecial)).toBe('gemini-2.5-flash');
 	});
+
+	it('마지막 세그먼트의 startSec이 누락되거나 0으로 리셋·문자열 타임스탬프여도 단조 증가로 보정한다', async () => {
+		const config: LLMProviderConfig = {
+			id: 'gem-1',
+			type: 'google',
+			credential: 'AIza-test-key',
+			availableModels: ['gemini-2.5-flash'],
+			isVerified: true,
+		};
+
+		mockRequestUrl.mockResolvedValue({
+			status: 200,
+			text: '',
+			json: {
+				candidates: [
+					{
+						content: {
+							parts: [
+								{
+									text: JSON.stringify({
+										text: '시작 중간 마무리',
+										segments: [
+											{ startSec: 0, endSec: 8, text: '시작' },
+											{ startSec: '00:10', endSec: '00:15', text: '중간' },
+											{ startSec: 0, endSec: null, text: '마무리' },
+										],
+									}),
+								},
+							],
+						},
+					},
+				],
+			},
+		});
+
+		const engine = new GeminiSttEngine(config);
+		const blob = new Blob([new Uint8Array([1, 2])], { type: 'audio/webm' });
+		const res = await engine.transcribe(blob, 'rec.webm', { offsetSec: 0 });
+
+		expect(res.segments).toEqual([
+			{ startSec: 0, endSec: 8, text: '시작' },
+			{ startSec: 10, endSec: 15, text: '중간' },
+			{ startSec: 15, endSec: 15, text: '마무리' },
+		]);
+	});
 });

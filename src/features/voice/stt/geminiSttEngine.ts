@@ -10,6 +10,7 @@ import { withHttpRetry } from '../../../core/llm-providers/retry-helper';
 import type { LLMProviderConfig } from '../../../shared/types/settings.types';
 import type { SttTranscriptionResult, TranscriptSegment } from '../../../shared/types/voice.types';
 import { resolveGeminiSttModel } from '../voicePreferences';
+import { normalizeTranscriptSegments } from './sttTimestampUtils';
 import type { ISttEngine, SttTranscribeOptions } from './sttTypes';
 
 export { resolveGeminiSttModel };
@@ -17,8 +18,8 @@ export { resolveGeminiSttModel };
 interface GeminiTranscriptJson {
 	text?: string;
 	segments?: Array<{
-		startSec?: number;
-		endSec?: number;
+		startSec?: number | string | null;
+		endSec?: number | string | null;
 		text?: string;
 	}>;
 }
@@ -153,16 +154,9 @@ export class GeminiSttEngine implements ISttEngine {
 
 		try {
 			const parsed = JSON.parse(jsonCandidate) as GeminiTranscriptJson;
-			const segments: TranscriptSegment[] = [];
-			if (Array.isArray(parsed.segments)) {
-				for (const seg of parsed.segments) {
-					const segText = (seg.text ?? '').trim();
-					if (!segText) continue;
-					const start = Math.max(0, Number(seg.startSec ?? 0) + offsetSec);
-					const end = Math.max(start, Number(seg.endSec ?? start) + offsetSec);
-					segments.push({ startSec: start, endSec: end, text: segText });
-				}
-			}
+			const segments: TranscriptSegment[] = Array.isArray(parsed.segments)
+				? normalizeTranscriptSegments(parsed.segments, offsetSec)
+				: [];
 			const fullText = (parsed.text ?? segments.map((s) => s.text).join(' ')).trim();
 			if (segments.length === 0 && fullText) {
 				segments.push({ startSec: offsetSec, endSec: offsetSec, text: fullText });

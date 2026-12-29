@@ -532,7 +532,14 @@ async function transcribeWithWhisper(
 			requestId,
 			text: single?.text ?? '',
 			chunks: (single?.chunks ?? []).map((c) => ({
-				timestamp: [c.timestamp?.[0] ?? 0, c.timestamp?.[1] ?? null],
+				timestamp: [
+					typeof c.timestamp?.[0] === 'number' && Number.isFinite(c.timestamp[0])
+						? c.timestamp[0]
+						: null,
+					typeof c.timestamp?.[1] === 'number' && Number.isFinite(c.timestamp[1])
+						? c.timestamp[1]
+						: null,
+				] as [number | null, number | null],
 				text: c.text ?? '',
 			})),
 		});

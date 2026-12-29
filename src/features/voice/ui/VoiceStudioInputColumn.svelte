@@ -13,7 +13,6 @@
 	} from "../../../shared/types/voice.types";
 	import { VaultMarkdownSuggestModal } from "../../../shared/utils/vaultMarkdownSuggestModal";
 	import { listVaultFolders } from "../../../shared/utils/vaultQueryUtils";
-	import { subscribeVaultEvents } from "../../../shared/utils/vaultWatchHelper";
 	import {
 		formatVoiceCustomTemplateError,
 		validateVoiceCustomTemplatePath,
@@ -41,6 +40,11 @@
 		customTemplatePath = "",
 		isCreatingStarter = false,
 		isPanelDropActive = false,
+		vaultRevision = 0,
+		isExistingTargetMissing = false,
+		existingTargetAttention = false,
+		existingTargetAttentionSeq = 0,
+		isShakingTargetAttention = false,
 		onPreviewTemplateChange,
 		onCustomTemplatePathInput,
 		onCustomTemplatePathCommit,
@@ -55,6 +59,11 @@
 		customTemplatePath?: string;
 		isCreatingStarter?: boolean;
 		isPanelDropActive?: boolean;
+		vaultRevision?: number;
+		isExistingTargetMissing?: boolean;
+		existingTargetAttention?: boolean;
+		existingTargetAttentionSeq?: number;
+		isShakingTargetAttention?: boolean;
 		onPreviewTemplateChange?: (id: VoiceTemplateId | null) => void;
 		onCustomTemplatePathInput?: (path: string) => void;
 		onCustomTemplatePathCommit?: (path: string) => void;
@@ -95,14 +104,6 @@
 
 	let folderDraft = $state("");
 	let dailyNotePathPreview = $state("");
-	let vaultRevision = $state(0);
-
-	// 볼트 내 폴더 생성·삭제·이름변경 시 폴더 선택 목록을 즉시 갱신
-	$effect(() =>
-		subscribeVaultEvents(plugin.app, ["create", "delete", "rename"], () => {
-			vaultRevision += 1;
-		}),
-	);
 
 	const vaultFolders = $derived.by(() => {
 		void vaultRevision;
@@ -344,6 +345,10 @@
 		{isCreatingStarter}
 		{displayedSaveMode}
 		{displayedTargetNotePath}
+		{isExistingTargetMissing}
+		{existingTargetAttention}
+		{existingTargetAttentionSeq}
+		{isShakingTargetAttention}
 		{dailyNotePathPreview}
 		{finalSavePathPreview}
 		{audioPathPreview}

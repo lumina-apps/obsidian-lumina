@@ -760,6 +760,7 @@ export class VoiceNoteManager {
 			status: 'transcribing',
 			sessionMode,
 			audioLevel: 0,
+			lastSavedNote: null,
 			progressStep: 1,
 			progressDetail: t('voiceNote.progress.stepTranscribing'),
 		});

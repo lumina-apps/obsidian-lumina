@@ -168,4 +168,36 @@ describe('openaiSttEngine', () => {
 		).rejects.toThrow();
 		expect(mockRequestUrl).not.toHaveBeenCalled();
 	});
+
+	it('후속 세그먼트의 start가 누락되거나 0으로 리셋되어도 00:00으로 튀지 않고 직전 종료 시각으로 보정한다', async () => {
+		const config: LLMProviderConfig = {
+			id: 'g1',
+			type: 'groq',
+			credential: 'gsk-secret',
+			availableModels: ['whisper-large-v3-turbo'],
+			isVerified: true,
+		};
+
+		mockRequestUrl.mockResolvedValue({
+			status: 200,
+			text: '',
+			json: {
+				text: '앞 문장 마지막 문장',
+				duration: 20,
+				segments: [
+					{ start: 0, end: 14.5, text: '앞 문장' },
+					{ start: 0, text: '마지막 문장' },
+				],
+			},
+		});
+
+		const engine = new OpenAiSttEngine(config);
+		const blob = new Blob([new Uint8Array([1, 2])], { type: 'audio/wav' });
+		const res = await engine.transcribe(blob, 'clip.wav', { offsetSec: 0 });
+
+		expect(res.segments).toEqual([
+			{ startSec: 0, endSec: 14.5, text: '앞 문장' },
+			{ startSec: 14.5, endSec: 14.5, text: '마지막 문장' },
+		]);
+	});
 });

@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
-import { TFile, type WorkspaceLeaf } from 'obsidian';
+import { MarkdownRenderer, TFile, type WorkspaceLeaf } from 'obsidian';
 import type LuminaPlugin from '../../../main';
 import {
 	resetEntitlementState,
@@ -1992,6 +1992,375 @@ describe('VoiceStudioView', () => {
 			});
 			flushSync();
 			expect(saveBtn?.disabled).toBe(true);
+		} finally {
+			await view.onClose();
+			view.contentEl.remove();
+		}
+	});
+
+	it('기존 노트에 추가 모드에서 대상 노트 미선택 시 좌측 선택기를 시각적으로 구분하고, 저장 클릭 시 빨간 에러 강조 및 포커스로 안내한다', async () => {
+		const { leaf } = createMockLeaf();
+		const saveStudioDraft = vi.fn().mockResolvedValue(true);
+		const mockManager = {
+			cancelRecording: vi.fn(),
+			syncStudioVisibility: vi.fn(),
+			setStudioMemo: vi.fn(),
+			setCaptionsEnabled: vi.fn(),
+			setTemplateId: vi.fn(),
+			startRecording: vi.fn(),
+			pauseRecording: vi.fn(),
+			resumeRecording: vi.fn(),
+			stopAndProcess: vi.fn(),
+			openAudioFilePicker: vi.fn(),
+			transcribeVaultFile: vi.fn(),
+			transcribeUploadedFile: vi.fn(),
+			saveStudioDraft,
+			discardStudioDraft: vi.fn(),
+			dismissError: vi.fn(),
+			dismissPendingBanner: vi.fn(),
+			recoverUnfinishedSession: vi.fn(),
+			saveUnfinishedSessionOnly: vi.fn(),
+			discardUnfinishedSession: vi.fn(),
+			processAllPendingItems: vi.fn(),
+			processPendingItem: vi.fn(),
+		};
+
+		const existingFile = new TFile();
+		existingFile.path = 'Notes/Meeting.md';
+		existingFile.extension = 'md';
+
+		let openedModal: VaultMarkdownSuggestModal | null = null;
+		vi.spyOn(VaultMarkdownSuggestModal.prototype, 'open').mockImplementation(function (
+			this: VaultMarkdownSuggestModal,
+		) {
+			openedModal = this;
+		});
+
+		const plugin = {
+			manifest: { id: 'lumina' },
+			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
+			app: {
+				vault: {
+					configDir: '.obsidian',
+					getFiles: () => [existingFile],
+					getMarkdownFiles: () => [existingFile],
+					getAllLoadedFiles: () => [existingFile],
+					getAbstractFileByPath: (p: string) => (p === existingFile.path ? existingFile : null),
+					adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
+				},
+				workspace: {
+					getLeavesOfType: vi.fn(() => [leaf]),
+				},
+			},
+			voiceNoteManager: mockManager,
+			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
+		} as unknown as LuminaPlugin;
+
+		patchVoiceState({
+			status: 'review',
+			sessionMode: 'studio-draft',
+			studioSaveMode: 'existing-note',
+			studioTargetNotePath: null,
+			lastActiveMarkdownPath: null,
+			draft: {
+				rawTranscript: '기존 노트 추가 테스트',
+				segments: [{ startSec: 0, endSec: 2, text: '기존 노트 추가 테스트' }],
+				formattedBody: '## 요약\n- 테스트 내용',
+				frontmatter: null,
+				templateId: 'clean',
+				userMemoSnapshot: '',
+				pendingAudioBlob: null,
+				pendingAudioFilename: null,
+				existingAudioVaultPath: null,
+				potentialWikiLinkCount: 0,
+			},
+		});
+
+		const view = createView(leaf, plugin);
+		document.body.appendChild(view.contentEl);
+		try {
+			await view.onOpen();
+			flushSync();
+
+			// 1) 미선택 상태: 중복 경고 배너 없이 좌측 선택기와 경로 미리보기만 미선택 표시
+			const pickerBtn = view.contentEl.querySelector<HTMLButtonElement>('.lumina-vs-target-picker');
+			const notePathValue = view.contentEl.querySelector('.lumina-vs-path-row__value');
+			const saveBtn = view.contentEl.querySelector<HTMLButtonElement>('.lumina-vs-act-btn.is-primary');
+
+			expect(pickerBtn?.classList.contains('is-missing')).toBe(true);
+			expect(pickerBtn?.classList.contains('is-error')).toBe(false);
+			expect(notePathValue?.classList.contains('is-missing')).toBe(true);
+			expect(view.contentEl.querySelector('.lumina-vs-target-warn')).toBeNull();
+			expect(view.contentEl.querySelector('.lumina-vs-target-alert')).toBeNull();
+
+			// 2) 미선택 상태에서 저장 클릭 -> saveStudioDraft 미호출 + 좌측 선택기·경로 미리보기 에러 강조(.is-error) + 포커스
+			const scrollIntoViewSpy = vi.fn();
+			if (pickerBtn) {
+				pickerBtn.scrollIntoView = scrollIntoViewSpy;
+			}
+			saveBtn?.click();
+			flushSync();
+			expect(saveStudioDraft).not.toHaveBeenCalled();
+			expect(pickerBtn?.classList.contains('is-error')).toBe(true);
+			expect(notePathValue?.classList.contains('is-error')).toBe(true);
+			expect(scrollIntoViewSpy).toHaveBeenCalledTimes(1);
+			expect(document.activeElement).toBe(pickerBtn);
+
+			// 3) 좌측 선택기 클릭 -> 마크다운 노트 선택 모달 오픈 후 선택 시 강조 해제
+			pickerBtn?.click();
+			expect(openedModal).not.toBeNull();
+
+			(openedModal as unknown as VaultMarkdownSuggestModal).onChooseItem(existingFile);
+			flushSync();
+
+			expect(getVoiceState().studioTargetNotePath).toBe('Notes/Meeting.md');
+			expect(pickerBtn?.classList.contains('is-missing')).toBe(false);
+			expect(pickerBtn?.classList.contains('is-error')).toBe(false);
+			expect(notePathValue?.classList.contains('is-missing')).toBe(false);
+
+			// 4) 유효한 노트 선택 후 저장 클릭 -> saveStudioDraft 호출
+			saveBtn?.click();
+			await Promise.resolve();
+			expect(saveStudioDraft).toHaveBeenCalledTimes(1);
+
+			// 5) 선택된 대상 경로가 볼트에서 삭제된 경우 다시 미선택(is-missing) 상태로 표시
+			patchVoiceState({ studioTargetNotePath: 'Notes/Deleted.md' });
+			flushSync();
+			expect(pickerBtn?.classList.contains('is-missing')).toBe(true);
+		} finally {
+			await view.onClose();
+			view.contentEl.remove();
+		}
+	});
+
+	it('초안 검토에서 미리보기/편집 모드를 전환해 본문을 직접 수정할 수 있고, 편집 중에도 오디오 URL이 재생성되지 않는다', async () => {
+		const { leaf } = createMockLeaf();
+		const createObjectUrlSpy = vi
+			.spyOn(URL, 'createObjectURL')
+			.mockReturnValue('blob:voice-draft-edit-test');
+		const revokeObjectUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+
+		const mockManager = {
+			cancelRecording: vi.fn(),
+			syncStudioVisibility: vi.fn(),
+			setStudioMemo: vi.fn(),
+			setCaptionsEnabled: vi.fn(),
+			setTemplateId: vi.fn(),
+			startRecording: vi.fn(),
+			pauseRecording: vi.fn(),
+			resumeRecording: vi.fn(),
+			stopAndProcess: vi.fn(),
+			openAudioFilePicker: vi.fn(),
+			transcribeVaultFile: vi.fn(),
+			transcribeUploadedFile: vi.fn(),
+			saveStudioDraft: vi.fn().mockResolvedValue(true),
+			discardStudioDraft: vi.fn(),
+			dismissError: vi.fn(),
+			dismissPendingBanner: vi.fn(),
+			recoverUnfinishedSession: vi.fn(),
+			saveUnfinishedSessionOnly: vi.fn(),
+			discardUnfinishedSession: vi.fn(),
+			processAllPendingItems: vi.fn(),
+			processPendingItem: vi.fn(),
+		};
+
+		const plugin = {
+			manifest: { id: 'lumina' },
+			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
+			app: {
+				vault: {
+					configDir: '.obsidian',
+					getFiles: () => [],
+					getMarkdownFiles: () => [],
+					getAllLoadedFiles: () => [],
+					getAbstractFileByPath: () => null,
+					adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
+				},
+				workspace: {
+					getLeavesOfType: vi.fn(() => [leaf]),
+				},
+			},
+			voiceNoteManager: mockManager,
+			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
+		} as unknown as LuminaPlugin;
+
+		const audioBlob = new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/webm' });
+		patchVoiceState({
+			status: 'review',
+			sessionMode: 'studio-draft',
+			draft: {
+				rawTranscript: '원본 발화 내용',
+				segments: [{ startSec: 0, endSec: 2, text: '원본 발화 내용' }],
+				formattedBody: '## 요약\n- 기존 내용',
+				frontmatter: null,
+				templateId: 'clean',
+				userMemoSnapshot: '',
+				pendingAudioBlob: audioBlob,
+				pendingAudioFilename: 'sample.webm',
+				existingAudioVaultPath: null,
+				potentialWikiLinkCount: 0,
+			},
+		});
+
+		const view = createView(leaf, plugin);
+		document.body.appendChild(view.contentEl);
+		try {
+			await view.onOpen();
+			flushSync();
+
+			// 기본은 미리보기(rendered) 모드
+			expect(view.contentEl.querySelector('.lumina-vs-preview-scroll')).not.toBeNull();
+			expect(view.contentEl.querySelector('.lumina-vs-draft-editor')).toBeNull();
+			expect(createObjectUrlSpy).toHaveBeenCalledTimes(1);
+
+			// 편집 탭 클릭 -> textarea 노출 및 본문 수정
+			const editBtn = view.contentEl.querySelector<HTMLButtonElement>('[data-draft-view="edit"]');
+			editBtn?.click();
+			flushSync();
+
+			const editorEl = view.contentEl.querySelector<HTMLTextAreaElement>('.lumina-vs-draft-editor');
+			expect(editorEl).not.toBeNull();
+			expect(editorEl?.value).toBe('## 요약\n- 기존 내용');
+
+			if (editorEl) {
+				editorEl.value = '## 요약\n- 수정된 최종 내용';
+				editorEl.dispatchEvent(new Event('input', { bubbles: true }));
+			}
+			flushSync();
+
+			// 스토어 본문이 즉시 갱신되고 편집 모드 유지 + 오디오 ObjectURL 미재생성
+			expect(getVoiceState().draft?.formattedBody).toBe('## 요약\n- 수정된 최종 내용');
+			expect(view.contentEl.querySelector('.lumina-vs-draft-editor')).not.toBeNull();
+			expect(createObjectUrlSpy).toHaveBeenCalledTimes(1);
+			expect(revokeObjectUrlSpy).not.toHaveBeenCalled();
+
+			// 미리보기 탭으로 돌아가면 수정된 본문이 MarkdownRenderer.render에 전달됨
+			const renderSpy = vi.spyOn(MarkdownRenderer, 'render');
+			const previewBtn = view.contentEl.querySelector<HTMLButtonElement>(
+				'[data-draft-view="rendered"]',
+			);
+			previewBtn?.click();
+			flushSync();
+			await vi.waitFor(() => {
+				expect(renderSpy).toHaveBeenCalled();
+				const lastCall = renderSpy.mock.calls[renderSpy.mock.calls.length - 1];
+				expect(lastCall?.[1]).toContain('수정된 최종 내용');
+			});
+		} finally {
+			await view.onClose();
+			view.contentEl.remove();
+		}
+	});
+
+	it('저장 완료 배너(SavedNoteBanner)는 노트 열기 시 이미 열린 탭을 재사용하고, 닫기 시 배너를 숨긴다', async () => {
+		const { leaf } = createMockLeaf();
+		const savedFile = new TFile();
+		savedFile.path = 'Notes/Meeting.md';
+		savedFile.extension = 'md';
+
+		const existingOpenLeaf = {
+			view: {
+				getViewType: () => 'markdown',
+				file: savedFile,
+			},
+		} as unknown as WorkspaceLeaf;
+		const setActiveLeaf = vi.fn();
+		const openFileNewTab = vi.fn().mockResolvedValue(undefined);
+		const getLeaf = vi.fn(() => ({ openFile: openFileNewTab }));
+		let markdownLeaves: WorkspaceLeaf[] = [existingOpenLeaf];
+
+		const mockManager = {
+			cancelRecording: vi.fn(),
+			syncStudioVisibility: vi.fn(),
+			setStudioMemo: vi.fn(),
+			setCaptionsEnabled: vi.fn(),
+			setTemplateId: vi.fn(),
+			startRecording: vi.fn(),
+			pauseRecording: vi.fn(),
+			resumeRecording: vi.fn(),
+			stopAndProcess: vi.fn(),
+			openAudioFilePicker: vi.fn(),
+			transcribeVaultFile: vi.fn(),
+			transcribeUploadedFile: vi.fn(),
+			saveStudioDraft: vi.fn(),
+			discardStudioDraft: vi.fn(),
+			dismissError: vi.fn(),
+			dismissPendingBanner: vi.fn(),
+			recoverUnfinishedSession: vi.fn(),
+			saveUnfinishedSessionOnly: vi.fn(),
+			discardUnfinishedSession: vi.fn(),
+			processAllPendingItems: vi.fn(),
+			processPendingItem: vi.fn(),
+		};
+
+		const plugin = {
+			manifest: { id: 'lumina' },
+			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
+			app: {
+				vault: {
+					configDir: '.obsidian',
+					getFiles: () => [savedFile],
+					getMarkdownFiles: () => [savedFile],
+					getAllLoadedFiles: () => [savedFile],
+					getAbstractFileByPath: (p: string) => (p === savedFile.path ? savedFile : null),
+					adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
+				},
+				workspace: {
+					getLeavesOfType: vi.fn((type: string) =>
+						type === 'markdown' ? markdownLeaves : [leaf],
+					),
+					setActiveLeaf,
+					getLeaf,
+				},
+			},
+			voiceNoteManager: mockManager,
+			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
+		} as unknown as LuminaPlugin;
+
+		patchVoiceState({
+			status: 'idle',
+			lastSavedNote: {
+				filePath: savedFile.path,
+				saveMode: 'existing-note',
+				savedAt: Date.now(),
+			},
+		});
+
+		const view = createView(leaf, plugin);
+		document.body.appendChild(view.contentEl);
+		try {
+			await view.onOpen();
+			flushSync();
+
+			const banner = view.contentEl.querySelector('.lumina-voice-banner.is-saved');
+			expect(banner?.textContent).toContain(
+				t('voiceNote.studio.appendedNoteBanner', { path: savedFile.path }),
+			);
+
+			// 1) 이미 열려 있는 탭이 있으면 중복 새 탭 없이 기존 탭 활성화
+			const openBtn = view.contentEl.querySelector<HTMLButtonElement>(
+				'[data-voice-action="open-saved-note"]',
+			);
+			openBtn?.click();
+			await Promise.resolve();
+			expect(setActiveLeaf).toHaveBeenCalledWith(existingOpenLeaf, { focus: true });
+			expect(getLeaf).not.toHaveBeenCalled();
+
+			// 2) 열린 탭이 없으면 새 탭으로 열기
+			markdownLeaves = [];
+			openBtn?.click();
+			await Promise.resolve();
+			expect(getLeaf).toHaveBeenCalledWith('tab');
+			expect(openFileNewTab).toHaveBeenCalledWith(savedFile);
+
+			// 3) 닫기 버튼 클릭 시 lastSavedNote 초기화 및 배너 제거
+			const dismissBtn = view.contentEl.querySelector<HTMLButtonElement>(
+				'[data-voice-action="dismiss-saved-banner"]',
+			);
+			dismissBtn?.click();
+			flushSync();
+			expect(getVoiceState().lastSavedNote).toBeNull();
+			expect(view.contentEl.querySelector('.lumina-voice-banner.is-saved')).toBeNull();
 		} finally {
 			await view.onClose();
 			view.contentEl.remove();
