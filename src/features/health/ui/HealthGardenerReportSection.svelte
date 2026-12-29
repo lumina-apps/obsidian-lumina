@@ -1,111 +1,108 @@
 <script lang="ts">
-	import { Notice } from "obsidian";
-	import { onDestroy } from "svelte";
 	import type LuminaPlugin from "../../../main";
-	import { activeProject, activeProjectId } from "../../../core/store/projectStore";
-	import { debugLogger } from "../../../shared/debugLogger";
+	import {
+		healthStore,
+		setGardenerReportFolder,
+		setGardenerReportModel,
+	} from "../../../core/store/healthStore";
+	import { activeProject } from "../../../core/store/projectStore";
+	import { settingsStore, verifiedProviders } from "../../../core/store/settingsStore";
+	import {
+		getBatchEligibleProviders,
+		getResolvedBatchAutoLlmInfo,
+	} from "../../../core/vault/vaultLlmHelper";
 	import { tStore } from "../../../shared/locales/index";
-	import type { HealthScanReport } from "../../../shared/types/health.types";
-	import BatchDiffPreview from "../../../shared/ui/BatchDiffPreview.svelte";
-	import BatchFolderSelect from "../../../shared/ui/BatchFolderSelect.svelte";
-	import { normalizeError } from "../../../shared/utils/errorUtils";
-	import { icon } from "../../../shared/utils/iconAction";
-	import { formatLlmError } from "../../../shared/utils/llmErrorFormatter";
-	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
-	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
 	import {
 		DEFAULT_GARDENER_REPORT_FOLDER,
-		proposeWeeklyGardenerReport,
-		saveWeeklyGardenerReport,
-		type GardenerReportProposal,
-	} from "../fixers/gardenerReportService";
+		type HealthScanReport,
+	} from "../../../shared/types/health.types";
+	import { PROVIDER_LABELS } from "../../../shared/types/settings.types";
+	import BatchDiffPreview from "../../../shared/ui/BatchDiffPreview.svelte";
+	import BatchFolderSelect from "../../../shared/ui/BatchFolderSelect.svelte";
+	import { icon } from "../../../shared/utils/iconAction";
+	import { parseProviderModelValue, toProviderModelValue } from "../../../shared/utils/modelUtils";
+	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
+	import {
+		cancelGardenerReportGeneration,
+		closeGardenerReportPanel,
+		saveCurrentGardenerReport,
+		startGardenerReportGeneration,
+	} from "../fixers/gardenerReportController";
 
 	let {
 		plugin,
 		report,
 		isProHealth,
 		vaultFolders,
-		reportFolder = $bindable(),
-		onClose,
 	}: {
 		plugin: LuminaPlugin;
 		report: HealthScanReport | null;
 		isProHealth: boolean;
 		vaultFolders: string[];
-		reportFolder: string;
-		onClose: () => void;
 	} = $props();
 
-	let isGeneratingReport = $state(false);
-	let isSavingReport = $state(false);
-	let reportProposal = $state<GardenerReportProposal | null>(null);
-	let reportAbortController: AbortController | null = null;
-	let isDestroyed = false;
-	let silentReportAbort = false;
+	const session = $derived($healthStore.gardenerReportSession);
+	const reportFolder = $derived(session.reportFolder);
+	const isGeneratingReport = $derived(session.isGenerating);
+	const isSavingReport = $derived(session.isSaving);
+	const reportProposal = $derived(session.proposal);
 
-	function cancelReportGeneration(silent = false): void {
-		silentReportAbort = silent;
-		reportAbortController?.abort();
-	}
-
-	onDestroy(() => {
-		isDestroyed = true;
-		cancelReportGeneration(true);
+	// 사용 가능한 프로바이더 및 모델 목록 (중복 노트 병합·Batch Studio와 동일한 자동 해석/선택 규칙 공유)
+	const liveSettings = $derived($settingsStore ?? plugin.settings);
+	const eligibleProviders = $derived.by(() => {
+		const source =
+			$verifiedProviders.length > 0
+				? $verifiedProviders
+				: (liveSettings?.connections?.providers ?? []);
+		return getBatchEligibleProviders(source);
+	});
+	const autoResolvedLlmInfo = $derived.by(() => {
+		const activeSettings = liveSettings;
+		void $verifiedProviders;
+		return getResolvedBatchAutoLlmInfo({ ...plugin, settings: activeSettings } as LuminaPlugin);
+	});
+	const autoModelOptionLabel = $derived(
+		autoResolvedLlmInfo
+			? `${$tStore("batchStudio.options.modelAutoTask")} · [${autoResolvedLlmInfo.providerName}] ${autoResolvedLlmInfo.modelId}`
+			: $tStore("batchStudio.options.modelAutoTask"),
+	);
+	const modelOptions = $derived.by(() => {
+		const opts: Array<{ value: string; label: string }> = [];
+		for (const p of eligibleProviders) {
+			const providerName = PROVIDER_LABELS[p.type] ?? p.type;
+			for (const m of p.availableModels) {
+				opts.push({
+					value: toProviderModelValue(p.id, m),
+					label: `${providerName} · ${m}`,
+				});
+			}
+		}
+		return opts;
+	});
+	const selectedModelValue = $derived.by(() => {
+		if (!session.providerId || !session.modelId) return "";
+		const candidate = toProviderModelValue(session.providerId, session.modelId);
+		return modelOptions.some((opt) => opt.value === candidate) ? candidate : "";
 	});
 
-	// 프로젝트 전환 시 진행 중인 리포트 생성 요청과 미리보기 제안을 초기화
-	let lastProjectId: string | null = null;
-	$effect(() => {
-		const nextPid = $activeProjectId ?? "";
-		if (lastProjectId === null) {
-			lastProjectId = nextPid;
+	function handleModelSelect(rawValue: string): void {
+		if (!rawValue) {
+			setGardenerReportModel("", "");
 			return;
 		}
-		if (nextPid === lastProjectId) return;
-		lastProjectId = nextPid;
-		cancelReportGeneration(true);
-		reportProposal = null;
-	});
+		const parsed = parseProviderModelValue(rawValue);
+		if (parsed) {
+			setGardenerReportModel(parsed.providerId, parsed.modelId);
+		}
+	}
 
 	async function handleGenerateReport(): Promise<void> {
 		if (!isProHealth || isGeneratingReport || isSavingReport) return;
-
-		cancelReportGeneration(true);
-		const controller = new AbortController();
-		reportAbortController = controller;
-		silentReportAbort = false;
-		isGeneratingReport = true;
-		reportProposal = null;
-		try {
-			const nextProposal = await proposeWeeklyGardenerReport(plugin.app, plugin, {
-				report,
-				reportFolder,
-				excludedPaths: $activeProject?.ragExcludedPaths ?? [],
-				signal: controller.signal,
-			});
-			if (controller.signal.aborted || isDestroyed) {
-				return;
-			}
-			reportProposal = nextProposal;
-		} catch (err) {
-			const isAbort =
-				controller.signal.aborted ||
-				((err instanceof DOMException || err instanceof Error) && err.name === "AbortError");
-			if (isAbort) {
-				if (!isDestroyed && !silentReportAbort) {
-					new Notice($tStore("vaultHealth.llmRequestCancelled"));
-				}
-				return;
-			}
-			const msg = formatLlmError(err);
-			debugLogger.logError("health", normalizeError(err, `Weekly gardener report failed: ${msg}`));
-			new Notice(msg);
-		} finally {
-			if (reportAbortController === controller) {
-				isGeneratingReport = false;
-				reportAbortController = null;
-			}
-		}
+		await startGardenerReportGeneration(
+			plugin,
+			report,
+			$activeProject?.ragExcludedPaths ?? [],
+		);
 	}
 
 	async function handleSaveReport(): Promise<void> {
@@ -116,31 +113,10 @@
 			});
 			return;
 		}
-		if (!reportProposal || isSavingReport) return;
-		isSavingReport = true;
-		try {
-			const saved = await saveWeeklyGardenerReport(plugin.app, reportProposal, {
-				excludedPaths: $activeProject?.ragExcludedPaths ?? [],
-				actionLabel: (savedPath) =>
-					$tStore("vaultHealth.historyGardenerReportAction", {
-						path: savedPath,
-					}),
-			});
-			new Notice(
-				$tStore("vaultHealth.gardenerSavedNotice", {
-					path: saved.savedPath,
-				}),
-			);
-			reportProposal = null;
-			onClose();
-			void openLinkTextSafely(plugin.app, saved.savedPath, "", false);
-		} catch (err) {
-			const msg = formatLlmError(err);
-			debugLogger.logError("health", normalizeError(err, `Save gardener report failed: ${msg}`));
-			new Notice(msg);
-		} finally {
-			isSavingReport = false;
-		}
+		await saveCurrentGardenerReport(
+			plugin,
+			$activeProject?.ragExcludedPaths ?? [],
+		);
 	}
 </script>
 
@@ -151,76 +127,92 @@
 			<BatchFolderSelect
 				folders={vaultFolders}
 				value={reportFolder}
+				disabled={isGeneratingReport || isSavingReport}
 				placeholder={DEFAULT_GARDENER_REPORT_FOLDER}
-				onChange={(val) => {
-					cancelReportGeneration(true);
-					reportFolder = val;
-					if (reportProposal) {
-						reportProposal = null;
-					}
-				}}
+				onChange={(val) => setGardenerReportFolder(val)}
 			/>
 		</div>
 
-		<button
-			type="button"
-			class="mod-cta lumina-health-btn"
-			disabled={isGeneratingReport || isSavingReport}
-			onclick={() => void handleGenerateReport()}
-		>
-			<span class="lumina-health-btn-icon" use:icon={"sparkles"}></span>
-			<span>
-				{isGeneratingReport
-					? $tStore("vaultHealth.gardenerGenerating")
-					: $tStore("vaultHealth.gardenerDraftBtn")}
-			</span>
-		</button>
-		{#if isGeneratingReport}
+		<label class="lumina-health-field">
+			<span>{$tStore("batchStudio.options.modelLabel")}</span>
+			<select
+				class="dropdown lumina-health-select"
+				data-gardener-model-select="true"
+				disabled={isGeneratingReport || isSavingReport}
+				value={selectedModelValue}
+				onchange={(e) => handleModelSelect(e.currentTarget.value)}
+			>
+				<option value="">{autoModelOptionLabel}</option>
+				{#each modelOptions as opt (opt.value)}
+					<option value={opt.value}>{opt.label}</option>
+				{/each}
+			</select>
+		</label>
+
+		<div class="lumina-health-action-btns">
 			<button
 				type="button"
-				class="lumina-health-btn"
-				onclick={() => cancelReportGeneration(false)}
+				class="mod-cta lumina-health-btn lumina-health-generate-btn"
+				disabled={isGeneratingReport || isSavingReport}
+				onclick={() => void handleGenerateReport()}
 			>
-				{$tStore("common.cancel")}
+				<span class="lumina-health-btn-icon" use:icon={"sparkles"}></span>
+				<span>
+					{isGeneratingReport
+						? $tStore("vaultHealth.gardenerGenerating")
+						: $tStore("vaultHealth.gardenerDraftBtn")}
+				</span>
 			</button>
-		{/if}
+			{#if isGeneratingReport}
+				<button
+					type="button"
+					class="lumina-health-btn lumina-health-generate-btn"
+					onclick={() => cancelGardenerReportGeneration(false)}
+				>
+					{$tStore("common.cancel")}
+				</button>
+			{/if}
+		</div>
 	</div>
 
 	{#if reportProposal}
 		<div class="lumina-health-preview-wrap">
-			<div class="lumina-health-muted">{reportProposal.targetPath}</div>
-			<BatchDiffPreview lines={reportProposal.diffLines} maxLines={50} compact />
-			<div class="lumina-health-action-footer">
-				<button
-					type="button"
-					class="mod-cta lumina-health-btn"
-					disabled={isSavingReport}
-					onclick={() => void handleSaveReport()}
+			<div class="lumina-health-preview-header">
+				<div
+					class="lumina-health-muted lumina-health-preview-path"
+					title={reportProposal.targetPath}
 				>
-					<span class="lumina-health-btn-icon" use:icon={"check"}></span>
-					<span>{$tStore("vaultHealth.gardenerSaveBtn")}</span>
-				</button>
-				<button
-					type="button"
-					class="lumina-health-btn"
-					disabled={isSavingReport}
-					onclick={() => {
-						reportProposal = null;
-						onClose();
-					}}
-				>
-					<span>{$tStore("common.cancel")}</span>
-				</button>
+					{reportProposal.targetPath}
+				</div>
+				<div class="lumina-health-action-footer">
+					<button
+						type="button"
+						class="mod-cta lumina-health-btn"
+						disabled={isSavingReport}
+						onclick={() => void handleSaveReport()}
+					>
+						<span class="lumina-health-btn-icon" use:icon={"check"}></span>
+						<span>{$tStore("vaultHealth.gardenerSaveBtn")}</span>
+					</button>
+					<button
+						type="button"
+						class="lumina-health-btn"
+						disabled={isSavingReport}
+						onclick={() => closeGardenerReportPanel({ discardProposal: true })}
+					>
+						<span>{$tStore("common.cancel")}</span>
+					</button>
+				</div>
 			</div>
+			<BatchDiffPreview lines={reportProposal.diffLines} maxLines={50} compact />
 		</div>
 	{/if}
 </section>
 
 <style>
 	.lumina-health-action-box {
-		max-width: 960px;
 		width: 100%;
-		margin: 0 auto;
+		box-sizing: border-box;
 		padding: 12px 14px;
 		border-radius: 8px;
 		border: 1px solid var(--background-modifier-border);
@@ -238,12 +230,71 @@
 	}
 
 	.lumina-health-field {
-		flex: 1 1 220px;
+		flex: 1 1 200px;
+		min-width: 0;
 		display: flex;
 		flex-direction: column;
 		gap: 4px;
 		font-size: 11.5px;
 		color: var(--text-muted);
+	}
+
+	/* 세로 flex 필드 안에서 BatchFolderSelect의 높이를 select와 동일하게 정렬 */
+	.lumina-health-field :global(.lumina-folder-select) {
+		flex: 0 0 auto;
+	}
+
+	.lumina-health-field :global(.lumina-folder-select__input) {
+		height: 32px;
+		padding-top: 0;
+		padding-bottom: 0;
+	}
+
+	select.lumina-health-select {
+		box-sizing: border-box;
+		width: 100%;
+		min-width: 0;
+		height: 32px;
+		padding-block: 0;
+		padding-inline: 10px 28px;
+		border-radius: 6px;
+		border: 1px solid var(--background-modifier-border);
+		background-color: var(--background-primary);
+		color: var(--text-normal);
+		font-size: 12px;
+		line-height: 1.2;
+		box-shadow: none;
+		text-overflow: ellipsis;
+		cursor: pointer;
+		transition: border-color 0.15s ease, background-color 0.15s ease;
+	}
+
+	select.lumina-health-select:hover:not(:disabled) {
+		border-color: var(--background-modifier-border-hover);
+		background-color: var(--background-primary-alt);
+	}
+
+	select.lumina-health-select:focus-visible {
+		outline: none;
+		border-color: var(--interactive-accent);
+		box-shadow: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 20%, transparent);
+	}
+
+	select.lumina-health-select:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+
+	.lumina-health-action-btns {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		flex-shrink: 0;
+	}
+
+	.lumina-health-generate-btn {
+		height: 32px;
+		padding: 0 12px;
 	}
 
 	.lumina-health-preview-wrap {
@@ -252,10 +303,27 @@
 		gap: 8px;
 	}
 
+	.lumina-health-preview-header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+	}
+
+	.lumina-health-preview-path {
+		min-width: 0;
+		flex: 1 1 200px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
 	.lumina-health-action-footer {
 		display: flex;
 		align-items: center;
 		gap: 8px;
+		flex-shrink: 0;
 	}
 
 	.lumina-health-muted {
@@ -283,5 +351,11 @@
 	.lumina-health-btn-icon :global(svg) {
 		width: 13px;
 		height: 13px;
+	}
+
+	:global(body.is-mobile) select.lumina-health-select {
+		height: auto;
+		min-height: 34px;
+		font-size: 14px;
 	}
 </style>

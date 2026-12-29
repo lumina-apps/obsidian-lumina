@@ -31,6 +31,9 @@ export const DEFAULT_DUPLICATE_ARCHIVE_FOLDER = 'Archive/Duplicates';
 /** 방치된 인박스 노트 일괄 이관 시 사용하는 기본 아카이브 폴더 */
 export const DEFAULT_INBOX_ARCHIVE_FOLDER = 'Archive/Processed';
 
+/** AI 정리 리포트(주간 정원사 리포트) 기본 저장 폴더 */
+export const DEFAULT_GARDENER_REPORT_FOLDER = 'Reports/Gardener';
+
 /** 기본 볼트 건강검진 환경설정 */
 export const DEFAULT_VAULT_HEALTH_PREFERENCES: VaultHealthPreferences = {
 	staleTaskDays: 30,
@@ -147,6 +150,28 @@ export interface DuplicateMergeSessionState {
 	keepSide: 'A' | 'B';
 	showFullDiff: boolean;
 	proposal: DuplicateMergeProposal | null;
+}
+
+/** LLM이 생성한 AI 정리 리포트(주간 정원사 리포트) 초안 및 미리보기 Diff */
+export interface GardenerReportProposal {
+	targetPath: string;
+	folder: string;
+	content: string;
+	diffLines: BatchDiffLine[];
+	tokensUsed: number;
+	taskSummaryCount: number;
+	inboxSummaryCount: number;
+}
+
+/** 볼트 건강검진 AI 정리 리포트 패널의 런타임 세션 상태 (탭 전환 시 유지) */
+export interface GardenerReportSessionState {
+	isOpen: boolean;
+	reportFolder: string;
+	providerId: string;
+	modelId: string;
+	isGenerating: boolean;
+	isSaving: boolean;
+	proposal: GardenerReportProposal | null;
 }
 
 /** 깨진 링크 1차 로컬·RAG 대체 후보 */

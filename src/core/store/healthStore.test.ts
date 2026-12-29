@@ -10,10 +10,14 @@ import {
 	openVaultHealthAt,
 	patchDuplicateMergeOptions,
 	patchDuplicateMergeSession,
+	patchGardenerReportSession,
 	patchHealthState,
+	resetGardenerReportSession,
 	resetHealthStore,
 	setBrokenLinkRagCandidates,
 	setDuplicateMergeSession,
+	setGardenerReportFolder,
+	setGardenerReportModel,
 	setHealthActiveTab,
 	setHealthError,
 	setHealthReport,
@@ -343,5 +347,83 @@ describe('healthStore', () => {
 		expect(getHealthState().duplicateMergeSession).toBeNull();
 		expect(getHealthState().duplicateMergeOptions.archiveFolder).toBe('Archive/Custom');
 		expect(getHealthState().duplicateMergeOptions.preserveContextAlias).toBe(true);
+	});
+
+	it('gardenerReportSession은 탭 전환 시 유지되고 생성/저장 중 폴더 변경은 차단되며 완료 후 폴더 변경 시 초안을 유지한 채 경로만 갱신한다', () => {
+		expect(getHealthState().gardenerReportSession.isOpen).toBe(false);
+		expect(getHealthState().gardenerReportSession.reportFolder).toBe('Reports/Gardener');
+
+		patchGardenerReportSession({
+			isOpen: true,
+			proposal: {
+				targetPath: 'Reports/Gardener/Gardener Report 2026-12-29.md',
+				folder: 'Reports/Gardener',
+				content: '# Cleanup Report',
+				diffLines: [{ type: 'added', text: '# Cleanup Report' }],
+				tokensUsed: 42,
+				taskSummaryCount: 2,
+				inboxSummaryCount: 1,
+			},
+		});
+
+		// 탭 전환 시 세션 유지
+		setHealthActiveTab('stale-tasks');
+		setHealthActiveTab('overview');
+		expect(getHealthState().gardenerReportSession.isOpen).toBe(true);
+		expect(getHealthState().gardenerReportSession.proposal?.content).toBe('# Cleanup Report');
+
+		// 생성 중에는 폴더 및 모델 변경 무시
+		patchGardenerReportSession({ isGenerating: true });
+		setGardenerReportFolder('Reports/IgnoredDuringGen');
+		setGardenerReportModel('prov-1', 'gpt-4o');
+		expect(getHealthState().gardenerReportSession.reportFolder).toBe('Reports/Gardener');
+		expect(getHealthState().gardenerReportSession.providerId).toBe('');
+		expect(getHealthState().gardenerReportSession.modelId).toBe('');
+		expect(getHealthState().gardenerReportSession.proposal?.targetPath).toBe(
+			'Reports/Gardener/Gardener Report 2026-12-29.md',
+		);
+
+		// 저장 중에도 폴더 및 모델 변경 무시
+		patchGardenerReportSession({ isGenerating: false, isSaving: true });
+		setGardenerReportFolder('Reports/IgnoredDuringSave');
+		setGardenerReportModel('prov-1', 'gpt-4o');
+		expect(getHealthState().gardenerReportSession.reportFolder).toBe('Reports/Gardener');
+		expect(getHealthState().gardenerReportSession.modelId).toBe('');
+
+		// 완료 상태에서 모델 변경 시 저장 및 탭 이동 후에도 유지
+		patchGardenerReportSession({ isSaving: false });
+		setGardenerReportModel('prov-openai', 'gpt-4.1-mini');
+		setHealthActiveTab('duplicates');
+		setHealthActiveTab('overview');
+		expect(getHealthState().gardenerReportSession.providerId).toBe('prov-openai');
+		expect(getHealthState().gardenerReportSession.modelId).toBe('gpt-4.1-mini');
+
+		// 완료 상태에서 폴더 변경 시 초안 본문은 유지하고 대상 경로만 새 폴더로 갱신
+		setGardenerReportFolder('Archive/Weekly');
+		expect(getHealthState().gardenerReportSession.reportFolder).toBe('Archive/Weekly');
+		expect(getHealthState().gardenerReportSession.proposal?.content).toBe('# Cleanup Report');
+		expect(getHealthState().gardenerReportSession.proposal?.folder).toBe('Archive/Weekly');
+		expect(getHealthState().gardenerReportSession.proposal?.targetPath).toBe(
+			'Archive/Weekly/Gardener Report 2026-12-29.md',
+		);
+
+		// 빈 문자열 입력 시 reportFolder는 입력값을 유지하되 proposal 대상 경로는 기본 폴더로 폴백
+		setGardenerReportFolder('');
+		expect(getHealthState().gardenerReportSession.reportFolder).toBe('');
+		expect(getHealthState().gardenerReportSession.proposal?.folder).toBe('Reports/Gardener');
+		expect(getHealthState().gardenerReportSession.proposal?.targetPath).toBe(
+			'Reports/Gardener/Gardener Report 2026-12-29.md',
+		);
+
+		// 리포트 null 초기화 시 proposal 비움
+		setHealthReport(null);
+		expect(getHealthState().gardenerReportSession.proposal).toBeNull();
+
+		// keepFolder 옵션으로 세션 리셋
+		setGardenerReportFolder('Custom/Reports');
+		patchGardenerReportSession({ isOpen: true });
+		resetGardenerReportSession({ keepFolder: true });
+		expect(getHealthState().gardenerReportSession.isOpen).toBe(false);
+		expect(getHealthState().gardenerReportSession.reportFolder).toBe('Custom/Reports');
 	});
 });

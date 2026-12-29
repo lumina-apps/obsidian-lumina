@@ -1,4 +1,10 @@
 <script lang="ts">
+	import type LuminaPlugin from "../../../main";
+	import { hasProFeature } from "../../../core/store/entitlementStore";
+	import {
+		healthStore,
+		patchGardenerReportSession,
+	} from "../../../core/store/healthStore";
 	import {
 		DEFAULT_VAULT_HEALTH_PREFERENCES,
 		getTotalDuplicatesCount,
@@ -7,8 +13,13 @@
 	} from "../../../shared/types/health.types";
 	import { tStore } from "../../../shared/locales/index";
 	import { icon } from "../../../shared/utils/iconAction";
+	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
+	import { listVaultFolders } from "../../../shared/utils/vaultQueryUtils";
+	import { closeGardenerReportPanel } from "../fixers/gardenerReportController";
+	import HealthGardenerReportSection from "./HealthGardenerReportSection.svelte";
 
 	let {
+		plugin,
 		report,
 		staleTaskDays = DEFAULT_VAULT_HEALTH_PREFERENCES.staleTaskDays,
 		isScanning,
@@ -17,8 +28,8 @@
 		lastError,
 		onRescan,
 		onSelectTab,
-		onOpenWeeklyReport,
 	}: {
+		plugin: LuminaPlugin;
 		report: HealthScanReport | null;
 		staleTaskDays?: number;
 		isScanning: boolean;
@@ -27,8 +38,35 @@
 		lastError: string | null;
 		onRescan: () => void;
 		onSelectTab: (tab: VaultHealthTab) => void;
-		onOpenWeeklyReport?: () => void;
 	} = $props();
+
+	const isProHealth = hasProFeature("vault-health");
+	const gardenerSession = $derived($healthStore.gardenerReportSession);
+	const vaultFolders = $derived.by(() => {
+		void report;
+		return listVaultFolders(plugin.app);
+	});
+
+	$effect(() => {
+		if (!$isProHealth && (gardenerSession.isOpen || gardenerSession.isGenerating || gardenerSession.proposal)) {
+			closeGardenerReportPanel({ discardProposal: true, cancelGeneration: true });
+		}
+	});
+
+	function handleToggleWeeklyReport(): void {
+		if (!$isProHealth) {
+			requestProUpgrade(plugin.app, {
+				focusFeature: "vault-health",
+				reasonMessage: $tStore("vaultHealth.proLockedReason"),
+			});
+			return;
+		}
+		if (gardenerSession.isOpen) {
+			closeGardenerReportPanel();
+		} else {
+			patchGardenerReportSession({ isOpen: true });
+		}
+	}
 
 	const scoreLevel = $derived.by(() => {
 		if (!report) return "neutral";
@@ -94,16 +132,29 @@
 		</div>
 
 		<div class="lumina-health-hero__actions">
-			{#if onOpenWeeklyReport}
-				<button
-					type="button"
-					class="lumina-health-report-btn"
-					onclick={onOpenWeeklyReport}
-				>
-					<span class="lumina-health-btn-icon" use:icon={"sparkles"}></span>
-					<span>{$tStore("vaultHealth.proWeeklyReportBtn")}</span>
-				</button>
-			{/if}
+			<button
+				type="button"
+				class="lumina-health-report-btn"
+				class:is-active={(gardenerSession.isOpen || gardenerSession.isGenerating) && $isProHealth}
+				onclick={handleToggleWeeklyReport}
+			>
+				<span
+					class="lumina-health-btn-icon"
+					class:is-spinning={gardenerSession.isGenerating && $isProHealth}
+					use:icon={gardenerSession.isGenerating && $isProHealth ? "refresh-cw" : "sparkles"}
+				></span>
+				<span>
+					{gardenerSession.isGenerating && $isProHealth
+						? $tStore("vaultHealth.gardenerGenerating")
+						: $tStore("vaultHealth.proWeeklyReportBtn")}
+				</span>
+				{#if $isProHealth && !gardenerSession.isOpen && !gardenerSession.isGenerating && gardenerSession.proposal}
+					<span class="lumina-health-report-btn__dot" aria-hidden="true"></span>
+				{/if}
+				{#if !$isProHealth}
+					<span>🔒</span>
+				{/if}
+			</button>
 			<button
 				type="button"
 				class="mod-cta lumina-health-rescan-btn"
@@ -115,6 +166,15 @@
 			</button>
 		</div>
 	</section>
+
+	{#if gardenerSession.isOpen && $isProHealth}
+		<HealthGardenerReportSection
+			{plugin}
+			{report}
+			isProHealth={$isProHealth}
+			{vaultFolders}
+		/>
+	{/if}
 
 	<!-- 중단 5개 건강 지표 카드 그리드 -->
 	<section class="lumina-health-cards">
@@ -324,6 +384,39 @@
 		padding: 6px 12px;
 		border-radius: 6px;
 		cursor: pointer;
+	}
+
+	.lumina-health-report-btn.is-active {
+		border-color: var(--interactive-accent);
+		color: var(--text-normal);
+		background: color-mix(in srgb, var(--interactive-accent) 12%, transparent);
+	}
+
+	.lumina-health-report-btn__dot {
+		width: 7px;
+		height: 7px;
+		border-radius: 999px;
+		background: var(--interactive-accent);
+		flex-shrink: 0;
+	}
+
+	.lumina-health-btn-icon.is-spinning {
+		animation: lumina-health-overview-spin 1.1s linear infinite;
+	}
+
+	@keyframes lumina-health-overview-spin {
+		from {
+			transform: rotate(0deg);
+		}
+		to {
+			transform: rotate(360deg);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.lumina-health-btn-icon.is-spinning {
+			animation: none;
+		}
 	}
 
 	.lumina-health-rescan-btn {

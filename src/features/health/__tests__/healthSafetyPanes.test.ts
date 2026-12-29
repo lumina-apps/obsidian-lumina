@@ -8,13 +8,19 @@ import { resetHealthStore } from '../../../core/store/healthStore';
 import { initProjectStore, setActiveProject } from '../../../core/store/projectStore';
 import { t } from '../../../shared/locales/helpers';
 import type { BatchHistoryEntry } from '../../../shared/types/batch.types';
-import type { BrokenLinkIssue, DuplicateNotePair } from '../../../shared/types/health.types';
+import type {
+	BrokenLinkIssue,
+	DuplicateNotePair,
+	TagFragmentGroup,
+} from '../../../shared/types/health.types';
 import { DEFAULT_PROJECT_ID } from '../../../shared/types/project.types';
 import BatchHistoryPane from '../../../shared/ui/BatchHistoryPane.svelte';
 import * as brokenLinkFixer from '../fixers/brokenLinkFixer';
 import * as duplicateMergeFixer from '../fixers/duplicateMergeFixer';
+import * as tagNormalizerFixer from '../fixers/tagNormalizerFixer';
 import HealthBrokenLinksPane from '../ui/HealthBrokenLinksPane.svelte';
 import HealthDuplicatesPane from '../ui/HealthDuplicatesPane.svelte';
+import HealthTagHygienePane from '../ui/HealthTagHygienePane.svelte';
 
 function makeFile(path: string): TFile {
 	const name = path.split('/').pop() ?? path;
@@ -76,8 +82,9 @@ describe('Vault Health 안전장치 UI 회귀 테스트', () => {
 		vi.restoreAllMocks();
 	});
 
-	it('HealthBrokenLinksPane: 저신뢰도(0.85 미만) 후보는 자동 선택하지 않고, 프로젝트 전환 시 일괄 수정 패널과 프리뷰를 초기화한다', async () => {
+	it('HealthBrokenLinksPane: 일치율 85%+ 선택 버튼만 고신뢰도 후보를 체크하고, 일괄 수정 버튼은 선택 전 비활성화되며 검토 화면 전환·내부 편집·접이식 Diff·프로젝트 전환 초기화를 지원한다', async () => {
 		const targetHigh = makeFile('Notes/Exact.md');
+		const targetAlt = makeFile('Notes/ExactAlt.md');
 		const targetLow = makeFile('Notes/Maybe.md');
 		const previewSpy = vi
 			.spyOn(brokenLinkFixer, 'previewBrokenLinkFixes')
@@ -85,8 +92,8 @@ describe('Vault Health 안전장치 UI 회귀 테스트', () => {
 				mappings.map((m, idx) => ({
 					path: `Notes/src-${idx}.md`,
 					beforeContent: '[[old]]',
-					afterContent: '[[new]]',
-					diffLines: [{ type: 'added', text: '[[new]]' }],
+					afterContent: `[[${m.replacementPath}]]`,
+					diffLines: [{ type: 'added', text: `[[${m.replacementPath}]]` }],
 					replacedTargets: [m.targetLink],
 				})),
 			);
@@ -95,9 +102,15 @@ describe('Vault Health 안전장치 UI 회귀 테스트', () => {
 		const plugin = {
 			app: {
 				vault: {
-					getMarkdownFiles: () => [targetHigh, targetLow],
+					getMarkdownFiles: () => [targetHigh, targetAlt, targetLow],
 					getAbstractFileByPath: (p: string) =>
-						p === targetHigh.path ? targetHigh : p === targetLow.path ? targetLow : null,
+						p === targetHigh.path
+							? targetHigh
+							: p === targetAlt.path
+								? targetAlt
+								: p === targetLow.path
+									? targetLow
+									: null,
 				},
 				workspace: {},
 			} as unknown as App,
@@ -111,6 +124,7 @@ describe('Vault Health 안전장치 UI 회귀 테스트', () => {
 				count: 1,
 				candidates: [
 					{ path: targetHigh.path, basename: 'Exact', score: 0.9, reason: 'fuzzy-name' },
+					{ path: targetAlt.path, basename: 'ExactAlt', score: 0.86, reason: 'fuzzy-name' },
 				],
 			},
 			{
@@ -129,25 +143,250 @@ describe('Vault Health 안전장치 UI 회귀 테스트', () => {
 		});
 		flushSync();
 
-		const openBtn = Array.from(container.querySelectorAll('button')).find((b) =>
-			b.textContent?.includes(t('vaultHealth.brokenLinkOpenFixBtn')),
-		) as HTMLButtonElement;
+		// 모든 항목에 이미 후보가 있으면 RAG 재검색 버튼은 숨겨져야 함
+		expect(container.querySelector('.lumina-health-rag-btn')).toBeNull();
+
+		// 목록 화면의 정렬 및 대체 노트 <select>가 Obsidian 네이티브 dropdown 클래스를 유지해야 함
+		const cardSelects = Array.from(
+			container.querySelectorAll<HTMLSelectElement>('select.lumina-health-single-select'),
+		);
+		expect(cardSelects).toHaveLength(2);
+		expect(cardSelects.every((s) => s.classList.contains('dropdown'))).toBe(true);
+		const sortSelect = container.querySelector<HTMLSelectElement>('select.lumina-health-sort-select')!;
+		expect(sortSelect).not.toBeNull();
+		expect(sortSelect.classList.contains('dropdown')).toBe(true);
+
+		// 아무것도 체크하지 않은 상태에서는 일괄 수정 버튼이 비활성화되어야 함
+		const openBtn = container.querySelector<HTMLButtonElement>('.lumina-health-review-btn')!;
+		expect(openBtn.disabled).toBe(true);
+
+		// 일치율 85%+ 선택 버튼 클릭 시 고신뢰도(0.9)만 체크되고 저신뢰도(0.6)는 미선택 유지
+		const quickSelectBtn = container.querySelector<HTMLButtonElement>('.lumina-health-quick-select-btn')!;
+		quickSelectBtn.click();
+		flushSync();
+		expect(openBtn.disabled).toBe(false);
+		expect(openBtn.textContent).toContain('(1)');
+
 		openBtn.click();
 		await vi.waitFor(() => {
 			flushSync();
 			expect(container.querySelector('.lumina-health-fix-panel')).not.toBeNull();
 			expect(previewSpy).toHaveBeenCalledTimes(1);
+			expect(container.querySelector('.lumina-health-diff-file__toggle')).not.toBeNull();
 		});
 
-		// 고신뢰도(0.9)만 자동 선택되고 저신뢰도(0.6)는 미선택('') 유지
+		// 패널 내 화면 전환 시 기존 깨진 링크 목록이 숨겨져야 함
+		expect(container.querySelector('.lumina-health-list')).toBeNull();
+
 		const passedMappings = previewSpy.mock.calls[0][1];
 		expect(passedMappings).toHaveLength(1);
 		expect(passedMappings[0].targetLink).toBe('HighMatch');
 
-		// 프로젝트 전환 시 일괄 수정 패널이 닫히고 프리뷰가 초기화되어야 함
+		// 상세 Diff는 기본 접힘 상태이며 클릭 시 펼쳐져야 함
+		expect(container.querySelector('.lumina-health-diff-file__body')).toBeNull();
+		const diffToggle = container.querySelector<HTMLButtonElement>('.lumina-health-diff-file__toggle')!;
+		expect(diffToggle.getAttribute('aria-expanded')).toBe('false');
+		diffToggle.click();
+		flushSync();
+		expect(diffToggle.getAttribute('aria-expanded')).toBe('true');
+		expect(container.querySelector('.lumina-health-diff-file__body')).not.toBeNull();
+
+		// 검토 화면 내부에서도 <select class="dropdown"> 변경 및 체크 해제가 즉시 반영되어야 함
+		const reviewSelect = container.querySelector<HTMLSelectElement>('.lumina-health-review-select')!;
+		expect(reviewSelect.classList.contains('dropdown')).toBe(true);
+		reviewSelect.value = targetAlt.path;
+		reviewSelect.dispatchEvent(new Event('change', { bubbles: true }));
+		await vi.waitFor(() => {
+			flushSync();
+			expect(previewSpy).toHaveBeenCalledTimes(2);
+		});
+		expect(previewSpy.mock.calls[1][1][0].replacementPath).toBe(targetAlt.path);
+
+		const reviewCheckbox = container.querySelector<HTMLInputElement>('.lumina-health-review-checkbox')!;
+		reviewCheckbox.click();
+		await vi.waitFor(() => {
+			flushSync();
+			const applyBtn = container.querySelector<HTMLButtonElement>('.lumina-health-fix-panel .lumina-health-pro-btn')!;
+			expect(applyBtn.disabled).toBe(true);
+		});
+
+		// 프로젝트 전환 시 검토 화면이 닫히고 목록 화면으로 초기화되어야 함
 		setActiveProject('proj-2');
 		flushSync();
 		expect(container.querySelector('.lumina-health-fix-panel')).toBeNull();
+		expect(container.querySelector('.lumina-health-list')).not.toBeNull();
+
+		await unmount(comp);
+	});
+
+	it('HealthBrokenLinksPane: RAG로 후보 다시 검색 버튼은 후보가 없는 항목이 있을 때만 노출되고, 해당 항목만 검색하며 체크 상태나 화면 모드를 건드리지 않는다', async () => {
+		const targetExisting = makeFile('Notes/Existing.md');
+		const targetRag = makeFile('Notes/SemanticMatch.md');
+		const ragSpy = vi
+			.spyOn(brokenLinkFixer, 'findRagCandidatesForBrokenLinksBatch')
+			.mockResolvedValue({
+				GhostLink: [
+					{ path: targetRag.path, basename: 'SemanticMatch', score: 0.91, reason: 'rag' },
+				],
+			});
+
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+		const plugin = {
+			app: {
+				vault: {
+					getMarkdownFiles: () => [targetExisting, targetRag],
+					getAbstractFileByPath: (p: string) =>
+						p === targetExisting.path
+							? targetExisting
+							: p === targetRag.path
+								? targetRag
+								: null,
+				},
+				workspace: {},
+			} as unknown as App,
+			settings,
+		} as unknown as LuminaPlugin;
+
+		const issues: BrokenLinkIssue[] = [
+			{
+				targetLink: 'AlreadyMatched',
+				sourcePaths: ['Notes/a.md'],
+				count: 1,
+				candidates: [
+					{ path: targetExisting.path, basename: 'Existing', score: 0.92, reason: 'fuzzy-name' },
+				],
+			},
+			{
+				targetLink: 'GhostLink',
+				sourcePaths: ['Notes/b.md'],
+				count: 1,
+				candidates: [],
+			},
+		];
+
+		const comp = mount(HealthBrokenLinksPane, {
+			target: container,
+			props: { plugin, issues },
+		});
+		flushSync();
+
+		const ragBtn = container.querySelector<HTMLButtonElement>('.lumina-health-rag-btn')!;
+		expect(ragBtn).not.toBeNull();
+		expect(ragBtn.textContent).toContain(t('vaultHealth.proBrokenLinkBtn', { count: 1 }));
+		ragBtn.click();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(ragSpy).toHaveBeenCalledTimes(1);
+			expect(container.querySelector('.lumina-health-rag-badge')).not.toBeNull();
+		});
+
+		// 후보가 없는 GhostLink만 RAG 검색 대상으로 전달되어야 함
+		expect(ragSpy.mock.calls[0][2]).toHaveLength(1);
+		expect(ragSpy.mock.calls[0][2][0].targetLink).toBe('GhostLink');
+
+		// 목록 화면 유지 + 자동 체크하지 않음 + 실행 후 완료 배지와 되돌리기 버튼 표시
+		expect(container.querySelector('.lumina-health-fix-panel')).toBeNull();
+		expect(container.querySelector('.lumina-health-list')).not.toBeNull();
+		const checkboxes = Array.from(container.querySelectorAll<HTMLInputElement>('.lumina-health-item-checkbox'));
+		expect(checkboxes.every((cb) => !cb.checked)).toBe(true);
+		expect(container.querySelector('.lumina-health-rag-status')?.textContent).toContain(
+			t('vaultHealth.brokenLinkRagAddedStatus', { count: 1 }),
+		);
+
+		// RAG로 채워진 항목을 체크했다가 'RAG 결과 지우기'를 누르면 후보·체크 모두 초기화되고 검색 버튼이 복원되어야 함
+		checkboxes[1].click();
+		flushSync();
+		expect(container.querySelector('.lumina-health-review-btn')?.textContent).toContain('(1)');
+
+		const resetBtn = container.querySelector<HTMLButtonElement>('.lumina-health-rag-reset-btn')!;
+		expect(resetBtn).not.toBeNull();
+		resetBtn.click();
+		flushSync();
+
+		expect(container.querySelector('.lumina-health-rag-badge')).toBeNull();
+		expect(container.querySelector('.lumina-health-rag-status')).toBeNull();
+		expect(container.querySelector('.lumina-health-rag-btn')?.textContent).toContain(
+			t('vaultHealth.proBrokenLinkBtn', { count: 1 }),
+		);
+		expect((container.querySelector('.lumina-health-review-btn') as HTMLButtonElement).disabled).toBe(true);
+
+		await unmount(comp);
+	});
+
+	it('HealthBrokenLinksPane: 정렬 드롭다운으로 참조 많은 순·후보 없는 항목 먼저·일치율 높은 순·이름순 정렬이 정확히 동작한다', async () => {
+		const targetA = makeFile('Notes/Alpha.md');
+		const targetB = makeFile('Notes/Beta.md');
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+		const plugin = {
+			app: {
+				vault: {
+					getMarkdownFiles: () => [targetA, targetB],
+					getAbstractFileByPath: (p: string) =>
+						p === targetA.path ? targetA : p === targetB.path ? targetB : null,
+				},
+				workspace: {},
+			} as unknown as App,
+			settings,
+		} as unknown as LuminaPlugin;
+
+		const issues: BrokenLinkIssue[] = [
+			{
+				targetLink: 'Zebra',
+				sourcePaths: ['Notes/1.md', 'Notes/2.md', 'Notes/3.md'],
+				count: 3,
+				candidates: [
+					{ path: targetA.path, basename: 'Alpha', score: 0.65, reason: 'fuzzy-name' },
+				],
+			},
+			{
+				targetLink: 'Alpha',
+				sourcePaths: ['Notes/1.md'],
+				count: 1,
+				candidates: [
+					{ path: targetB.path, basename: 'Beta', score: 0.95, reason: 'fuzzy-name' },
+				],
+			},
+			{
+				targetLink: 'MiddleMissing',
+				sourcePaths: ['Notes/1.md', 'Notes/2.md'],
+				count: 2,
+				candidates: [],
+			},
+		];
+
+		const comp = mount(HealthBrokenLinksPane, {
+			target: container,
+			props: { plugin, issues },
+		});
+		flushSync();
+
+		const getDisplayedTargets = () =>
+			Array.from(container.querySelectorAll('.lumina-health-broken-target')).map((el) =>
+				el.textContent?.trim(),
+			);
+
+		// 기본값: 참조 많은 순 (3 -> 2 -> 1)
+		expect(getDisplayedTargets()).toEqual(['[[Zebra]]', '[[MiddleMissing]]', '[[Alpha]]']);
+
+		const sortSelect = container.querySelector<HTMLSelectElement>('.lumina-health-sort-select')!;
+
+		// 후보 없는 항목 먼저
+		sortSelect.value = 'no-candidates-first';
+		sortSelect.dispatchEvent(new Event('change', { bubbles: true }));
+		flushSync();
+		expect(getDisplayedTargets()).toEqual(['[[MiddleMissing]]', '[[Zebra]]', '[[Alpha]]']);
+
+		// 일치율 높은 순 (0.95 -> 0.65 -> 후보 없음)
+		sortSelect.value = 'score-desc';
+		sortSelect.dispatchEvent(new Event('change', { bubbles: true }));
+		flushSync();
+		expect(getDisplayedTargets()).toEqual(['[[Alpha]]', '[[Zebra]]', '[[MiddleMissing]]']);
+
+		// 이름순
+		sortSelect.value = 'name-asc';
+		sortSelect.dispatchEvent(new Event('change', { bubbles: true }));
+		flushSync();
+		expect(getDisplayedTargets()).toEqual(['[[Alpha]]', '[[MiddleMissing]]', '[[Zebra]]']);
 
 		await unmount(comp);
 	});
@@ -512,6 +751,138 @@ describe('Vault Health 안전장치 UI 회귀 테스트', () => {
 			flushSync();
 			expect((container.querySelector('.lumina-batch-btn') as HTMLButtonElement).disabled).toBe(false);
 		});
+
+		await unmount(comp);
+	});
+
+	it('HealthTagHygienePane: Diff를 열어둔 채 왼쪽 변형 태그를 선택하면 Diff가 닫히지 않고 새 대표 태그 기준으로 갱신된다', async () => {
+		let resolveSlowPreview!: (val: tagNormalizerFixer.TagNormalizationFilePreview[]) => void;
+		let callCount = 0;
+		const previewSpy = vi
+			.spyOn(tagNormalizerFixer, 'previewTagNormalization')
+			.mockImplementation((_app, _group, targetTag) => {
+				callCount += 1;
+				if (callCount === 2) {
+					return new Promise((resolve) => {
+						resolveSlowPreview = resolve;
+					});
+				}
+				return Promise.resolve([
+					{
+						path: 'Notes/TagSample.md',
+						beforeContent: '#old',
+						afterContent: `#${targetTag}`,
+						diffLines: [
+							{ type: 'removed', text: '#old' },
+							{ type: 'added', text: `#${targetTag}` },
+						],
+					},
+				]);
+			});
+
+		const group: TagFragmentGroup = {
+			canonicalKey: 'ai-note',
+			recommendedTag: 'ai-note',
+			totalOccurrences: 5,
+			affectedFiles: ['Notes/TagSample.md'],
+			variants: [
+				{ tag: 'ai-note', count: 2, files: ['Notes/TagSample.md'] },
+				{ tag: 'AI_note', count: 2, files: ['Notes/TagSample.md'] },
+				{ tag: 'Ai-Note', count: 1, files: ['Notes/TagSample.md'] },
+			],
+		};
+
+		const openLinkText = vi.fn().mockResolvedValue(undefined);
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+		const plugin = {
+			app: {
+				vault: {},
+				workspace: { openLinkText },
+			} as unknown as App,
+			settings,
+		} as unknown as LuminaPlugin;
+
+		const comp = mount(HealthTagHygienePane, {
+			target: container,
+			props: {
+				plugin,
+				tagFragments: [group],
+				tagFragmentSuggestions: [],
+				missingFrontmatter: [],
+				onRescan: vi.fn(),
+			},
+		});
+		flushSync();
+
+		const chips = Array.from(
+			container.querySelectorAll<HTMLButtonElement>('.lumina-health-variant-chip'),
+		);
+		expect(chips).toHaveLength(3);
+
+		// 1. Diff 미리보기 열기 (기본 추천 태그 #ai-note)
+		const previewBtn = Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find(
+			(b) => b.textContent?.includes(t('vaultHealth.previewDiffBtn')),
+		)!;
+		previewBtn.click();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(container.querySelector('.lumina-health-diff-stack')).not.toBeNull();
+		});
+		expect(previewSpy).toHaveBeenCalledTimes(1);
+		expect(container.querySelector('.lumina-health-diff-stack')?.textContent).toContain('#ai-note');
+
+		// 1-1. Diff 파일 헤더는 전체 경로(경로/파일명.md)를 표시하고, 클릭 시 해당 노트를 연다
+		const fileLinkBtn = container.querySelector<HTMLButtonElement>('.lumina-health-diff-file__link')!;
+		expect(fileLinkBtn).not.toBeNull();
+		expect(container.querySelector('.lumina-health-diff-file__path')?.textContent).toBe(
+			'Notes/TagSample.md',
+		);
+		fileLinkBtn.click();
+		await vi.waitFor(() => {
+			expect(openLinkText).toHaveBeenCalledWith('Notes/TagSample.md', '', false);
+		});
+
+		// 2. 이미 선택된 대표 태그 칩을 다시 클릭해도 Diff가 닫히지 않고 중복 호출되지 않아야 함
+		chips[0].click();
+		flushSync();
+		expect(container.querySelector('.lumina-health-diff-stack')).not.toBeNull();
+		expect(previewSpy).toHaveBeenCalledTimes(1);
+
+		// 3. 다른 변형 태그(#AI_note -> #Ai-Note)로 연속 전환 시 Diff가 열려 있는 상태를 유지하고 최신 선택 결과만 반영되어야 함
+		chips[1].click();
+		flushSync();
+		expect(container.querySelector('.lumina-health-diff-stack')).not.toBeNull();
+		expect(previewSpy).toHaveBeenCalledTimes(2);
+		expect(previewSpy).toHaveBeenLastCalledWith(plugin.app, group, 'AI_note');
+
+		chips[2].click();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(container.querySelector('.lumina-health-diff-stack')?.textContent).toContain('#Ai-Note');
+		});
+		expect(previewSpy).toHaveBeenCalledTimes(3);
+		expect(previewSpy).toHaveBeenLastCalledWith(plugin.app, group, 'Ai-Note');
+
+		// 이전 느린 요청(#AI_note)이 뒤늦게 완료되어도 최신 Diff(#Ai-Note)를 덮어쓰지 않아야 함
+		resolveSlowPreview([
+			{
+				path: 'Notes/TagSample.md',
+				beforeContent: '#old',
+				afterContent: '#AI_note',
+				diffLines: [{ type: 'added', text: '#AI_note' }],
+			},
+		]);
+		await Promise.resolve();
+		flushSync();
+		expect(container.querySelector('.lumina-health-diff-stack')?.textContent).toContain('#Ai-Note');
+		expect(container.querySelector('.lumina-health-diff-stack')?.textContent).not.toContain('#AI_note');
+
+		// 4. 열린 상태에서 Diff 미리보기 버튼을 다시 클릭하면 미리보기가 닫혀야 함
+		expect(previewBtn.getAttribute('aria-expanded')).toBe('true');
+		previewBtn.click();
+		flushSync();
+		expect(container.querySelector('.lumina-health-diff-stack')).toBeNull();
+		expect(previewBtn.getAttribute('aria-expanded')).toBe('false');
 
 		await unmount(comp);
 	});

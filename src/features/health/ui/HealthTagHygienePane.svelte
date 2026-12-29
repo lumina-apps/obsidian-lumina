@@ -49,8 +49,12 @@
 	let subTab = $state<"fragments" | "frontmatter">("fragments");
 	let selectedTargets = $state<Record<string, string>>({});
 	let previewGroupKey = $state<string | null>(null);
+	let previewTargetTag = $state<string | null>(null);
 	let previews = $state<TagNormalizationFilePreview[]>([]);
-	let isBusy = $state(false);
+	let isPreviewLoading = $state(false);
+	let isApplying = $state(false);
+	const isBusy = $derived(isPreviewLoading || isApplying);
+	let previewRequestId = 0;
 	let visibleFragmentsCount = $state(PAGE_SIZE);
 	let visibleSuggestionsCount = $state(PAGE_SIZE);
 	let visibleMissingCount = $state(PAGE_SIZE);
@@ -60,8 +64,11 @@
 	const visibleMissing = $derived(missingFrontmatter.slice(0, visibleMissingCount));
 
 	function clearPreviewState(): void {
+		previewRequestId += 1;
 		previewGroupKey = null;
+		previewTargetTag = null;
 		previews = [];
+		isPreviewLoading = false;
 	}
 
 	$effect(() => {
@@ -137,37 +144,70 @@
 		return selectedTargets[key] ?? (isSuggested ? "" : group.recommendedTag);
 	}
 
-	function selectVariant(groupKey: string, tag: string): void {
-		selectedTargets = { ...selectedTargets, [groupKey]: tag };
-		if (previewGroupKey === groupKey) {
-			previewGroupKey = null;
-			previews = [];
-		}
-	}
-
-	async function handlePreview(group: TagFragmentGroup, isSuggested = false): Promise<void> {
-		if (isBusy) return;
+	/** 지정한 대표 태그 기준으로 태그 정규화 Diff 미리보기를 불러옵니다. */
+	async function loadPreview(
+		group: TagFragmentGroup,
+		isSuggested: boolean,
+		targetOverride?: string,
+	): Promise<void> {
+		if (isApplying) return;
 		const groupKey = getGroupStateKey(group, isSuggested);
-		const target = getTargetTag(group, isSuggested);
+		const target = targetOverride ?? getTargetTag(group, isSuggested);
 		if (!target) return;
 
-		isBusy = true;
+		const requestId = ++previewRequestId;
+		isPreviewLoading = true;
 		try {
 			const nextPreviews = await previewTagNormalization(plugin.app, group, target);
+			if (requestId !== previewRequestId) return;
 			if (nextPreviews.length === 0) {
 				new Notice($tStore("vaultHealth.tagNoChangesNotice"));
 				previewGroupKey = null;
+				previewTargetTag = null;
 				previews = [];
 				return;
 			}
 			previewGroupKey = groupKey;
+			previewTargetTag = target;
 			previews = nextPreviews;
 		} catch (err) {
+			if (requestId !== previewRequestId) return;
+			if (previewTargetTag !== target) {
+				previewGroupKey = null;
+				previewTargetTag = null;
+				previews = [];
+			}
 			debugLogger.logError("health", normalizeError(err, `Tag preview failed: ${err}`));
 			new Notice(String(err));
 		} finally {
-			isBusy = false;
+			if (requestId === previewRequestId) {
+				isPreviewLoading = false;
+			}
 		}
+	}
+
+	/** 변형 태그 칩 선택 시 대표 태그를 변경하고, 해당 그룹의 Diff가 열려 있으면 새 대표 태그로 자동 갱신합니다. */
+	function selectVariant(group: TagFragmentGroup, isSuggested: boolean, tag: string): void {
+		if (isApplying) return;
+		const groupKey = getGroupStateKey(group, isSuggested);
+		const currentTarget = getTargetTag(group, isSuggested);
+		if (currentTarget === tag) return;
+
+		selectedTargets = { ...selectedTargets, [groupKey]: tag };
+		if (previewGroupKey === groupKey) {
+			void loadPreview(group, isSuggested, tag);
+		}
+	}
+
+	async function handlePreview(group: TagFragmentGroup, isSuggested = false): Promise<void> {
+		if (isApplying) return;
+		const groupKey = getGroupStateKey(group, isSuggested);
+		if (previewGroupKey === groupKey && previews.length > 0) {
+			clearPreviewState();
+			return;
+		}
+		if (isPreviewLoading) return;
+		await loadPreview(group, isSuggested);
 	}
 
 	async function handleApplyNormalize(
@@ -186,10 +226,11 @@
 		const target = getTargetTag(group, isSuggested);
 		if (!target) return;
 
-		isBusy = true;
+		isApplying = true;
+		previewRequestId += 1;
 		try {
 			const filePreviews =
-				previewGroupKey === groupKey && previews.length > 0
+				previewGroupKey === groupKey && previewTargetTag === target && previews.length > 0
 					? previews
 					: await previewTagNormalization(plugin.app, group, target);
 			if (filePreviews.length === 0) {
@@ -202,8 +243,7 @@
 			});
 			const res = await applyTagNormalization(plugin.app, filePreviews, label);
 			new Notice($tStore("vaultHealth.tagApplyDone", { count: res.modifiedCount }));
-			previewGroupKey = null;
-			previews = [];
+			clearPreviewState();
 			onRescan({ waitForMetadata: true });
 		} catch (err) {
 			if (err instanceof HealthPreviewStaleError) {
@@ -211,17 +251,17 @@
 				const refreshed = await previewTagNormalization(plugin.app, group, target);
 				if (refreshed.length > 0) {
 					previewGroupKey = groupKey;
+					previewTargetTag = target;
 					previews = refreshed;
 				} else {
-					previewGroupKey = null;
-					previews = [];
+					clearPreviewState();
 				}
 				return;
 			}
 			debugLogger.logError("health", normalizeError(err, `Tag normalization failed: ${err}`));
 			new Notice(String(err));
 		} finally {
-			isBusy = false;
+			isApplying = false;
 		}
 	}
 
@@ -259,6 +299,7 @@
 {#snippet renderTagGroupCard(group: TagFragmentGroup, isSuggested: boolean)}
 	{@const groupKey = getGroupStateKey(group, isSuggested)}
 	{@const targetTag = getTargetTag(group, isSuggested)}
+	{@const isPreviewOpen = previewGroupKey === groupKey && previews.length > 0}
 	<article class="lumina-health-item">
 		<div class="lumina-health-item__top">
 			<div class="lumina-health-tag-variants">
@@ -267,8 +308,9 @@
 						type="button"
 						class="lumina-health-variant-chip"
 						class:is-selected={targetTag === variant.tag}
+						disabled={isApplying}
 						title={$tStore("vaultHealth.tagCanonicalHint")}
-						onclick={() => selectVariant(groupKey, variant.tag)}
+						onclick={() => selectVariant(group, isSuggested, variant.tag)}
 					>
 						<span>#{variant.tag}</span>
 						<span class="lumina-health-variant-count">×{variant.count}</span>
@@ -280,7 +322,9 @@
 				<button
 					type="button"
 					class="lumina-health-btn"
-					disabled={isBusy || !targetTag}
+					class:is-active={isPreviewOpen}
+					aria-expanded={isPreviewOpen}
+					disabled={(isBusy && !isPreviewOpen) || !targetTag}
 					onclick={() => void handlePreview(group, isSuggested)}
 				>
 					<span class="lumina-health-btn-icon" use:icon={"eye"}></span>
@@ -311,11 +355,20 @@
 			{/if}
 		</div>
 
-		{#if previewGroupKey === groupKey && previews.length > 0}
+		{#if isPreviewOpen}
 			<div class="lumina-health-diff-stack">
 				{#each previews.slice(0, 5) as preview (preview.path)}
 					<div class="lumina-health-diff-file">
-						<div class="lumina-health-diff-file__path">{preview.path}</div>
+						<button
+							type="button"
+							class="lumina-health-diff-file__link"
+							title={`${$tStore("common.openNote")}: ${preview.path}`}
+							aria-label={`${$tStore("common.openNote")}: ${preview.path}`}
+							onclick={() => openNote(preview.path)}
+						>
+							<span class="lumina-health-diff-file__path">{preview.path}</span>
+							<span class="lumina-health-diff-file__open-icon" use:icon={"external-link"}></span>
+						</button>
 						<BatchDiffPreview lines={preview.diffLines} onlyChanged maxLines={12} compact />
 					</div>
 				{/each}
@@ -638,6 +691,12 @@
 		cursor: pointer;
 	}
 
+	.lumina-health-btn.is-active {
+		border-color: var(--interactive-accent);
+		color: var(--text-normal);
+		background: color-mix(in srgb, var(--interactive-accent) 12%, transparent);
+	}
+
 	.lumina-health-btn-icon {
 		display: inline-flex;
 		align-items: center;
@@ -666,14 +725,60 @@
 	.lumina-health-diff-stack {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: 10px;
 		margin-top: 4px;
 	}
 
-	.lumina-health-diff-file__path {
-		font-size: 11px;
+	.lumina-health-diff-file {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+
+	.lumina-health-diff-file__link {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		width: fit-content;
+		max-width: 100%;
+		padding: 2px 6px;
+		margin-left: -6px;
+		border: none;
+		border-radius: 4px;
+		background: transparent;
+		box-shadow: none;
 		color: var(--text-muted);
-		margin-bottom: 4px;
+		font-size: 12px;
+		font-weight: 400;
+		text-align: left;
+		cursor: pointer;
+		height: auto;
+	}
+
+	.lumina-health-diff-file__link:hover {
+		background: var(--background-modifier-hover);
+		color: var(--text-normal);
+	}
+
+	.lumina-health-diff-file__path {
+		min-width: 0;
+		word-break: break-word;
+	}
+
+	.lumina-health-diff-file__open-icon {
+		display: inline-flex;
+		align-items: center;
+		flex-shrink: 0;
+		opacity: 0.7;
+	}
+
+	.lumina-health-diff-file__open-icon :global(svg) {
+		width: 12px;
+		height: 12px;
+	}
+
+	.lumina-health-diff-file__link:hover .lumina-health-diff-file__open-icon {
+		opacity: 1;
 	}
 
 	.lumina-health-fm-row {

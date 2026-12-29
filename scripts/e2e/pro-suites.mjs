@@ -2167,16 +2167,19 @@ async function runHealthFreemiumCheck(client, reporter) {
 				const tagLockedClick = hasLockFeedback();
 				dismissLocks();
 
-				// Stale Tasks 탭: 무료 진단 + Pro 정원사 버튼 잠금
-				health?.querySelector('[data-tab="stale-tasks"]')?.click();
-				await new Promise((r) => setTimeout(r, 200));
-				const staleDiagOk = (health?.textContent || '').includes('StaleFree');
-				const staleBtn = health?.querySelector('.lumina-health-toolbar__actions .lumina-health-pro-btn');
-				const staleHasLockIcon = (staleBtn?.textContent || '').includes('🔒');
-				staleBtn?.click();
+				// Overview 탭: AI 정리 리포트 버튼 잠금 + Stale Tasks 탭: 무료 진단 확인
+				health?.querySelector('[data-tab="overview"]')?.click();
+				await new Promise((r) => setTimeout(r, 150));
+				const reportLockBtn = health?.querySelector('.lumina-health-report-btn');
+				const staleHasLockIcon = (reportLockBtn?.textContent || '').includes('🔒');
+				reportLockBtn?.click();
 				await new Promise((r) => setTimeout(r, 150));
 				const staleLockedClick = hasLockFeedback();
 				dismissLocks();
+
+				health?.querySelector('[data-tab="stale-tasks"]')?.click();
+				await new Promise((r) => setTimeout(r, 200));
+				const staleDiagOk = (health?.textContent || '').includes('StaleFree');
 
 				return {
 					success:
@@ -5345,7 +5348,22 @@ export async function runVaultHealthProSuite(client, input, reporter, mockServer
 					const hasBrokenTarget = (health.textContent || '').includes('E2E_Ghost_Target');
 					const hasSingleRowBeforeBulk = Boolean(health.querySelector('.lumina-health-single-fix-row'));
 
-					health.querySelector('.lumina-health-toolbar .lumina-health-pro-btn')?.click();
+					const ragBtn = health.querySelector('.lumina-health-toolbar .lumina-health-rag-btn');
+					if (ragBtn) {
+						ragBtn.click();
+						const rDead = Date.now() + 6000;
+						while (Date.now() < rDead) {
+							const currentRagBtn = health.querySelector('.lumina-health-toolbar .lumina-health-rag-btn');
+							if (!currentRagBtn || !currentRagBtn.disabled) break;
+							await new Promise((r) => setTimeout(r, 100));
+						}
+					}
+					const selectAllCb = health.querySelector('.lumina-health-select-all input[type="checkbox"]');
+					if (selectAllCb && !selectAllCb.checked) {
+						selectAllCb.click();
+						await new Promise((r) => setTimeout(r, 80));
+					}
+					health.querySelector('.lumina-health-review-btn')?.click();
 					const fDead = Date.now() + 6000;
 					while (Date.now() < fDead) {
 						if (health.querySelector('.lumina-health-fix-panel')) break;
@@ -5491,8 +5509,10 @@ export async function runVaultHealthProSuite(client, input, reporter, mockServer
 						await new Promise((r) => setTimeout(r, 80));
 					}
 
-					// 주간 정원사 AI 리포트 패널 열기 -> 폴더 설정 -> 초안 생성 -> 저장
-					health.querySelector('.lumina-health-toolbar__actions .lumina-health-pro-btn')?.click();
+					// 개요 탭에서 주간 정원사 AI 리포트 패널 열기 -> 폴더 설정 -> 초안 생성 -> 저장
+					health.querySelector('[data-tab="overview"]')?.click();
+					await new Promise((r) => setTimeout(r, 150));
+					health.querySelector('.lumina-health-report-btn')?.click();
 					await new Promise((r) => setTimeout(r, 150));
 
 					const reportFolderIn = health.querySelector('.lumina-health-action-box .lumina-folder-select__input');

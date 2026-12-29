@@ -5,41 +5,27 @@
 	import { hasProFeature } from "../../../core/store/entitlementStore";
 	import { activeProjectId } from "../../../core/store/projectStore";
 	import { tStore } from "../../../shared/locales/index";
-	import type {
-		HealthScanReport,
-		StaleTaskFileItem,
-	} from "../../../shared/types/health.types";
+	import type { StaleTaskFileItem } from "../../../shared/types/health.types";
 	import { icon } from "../../../shared/utils/iconAction";
-	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
 	import { listVaultFolders } from "../../../shared/utils/vaultQueryUtils";
 	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
-	import {
-		DEFAULT_GARDENER_REPORT_FOLDER,
-		DEFAULT_INBOX_ARCHIVE_FOLDER,
-	} from "../fixers/gardenerReportService";
+	import { DEFAULT_INBOX_ARCHIVE_FOLDER } from "../fixers/gardenerReportService";
 	import {
 		loadStaleTaskLines,
 		type LoadedStaleTaskLine,
 	} from "../scanners/staleTaskScanner";
 	import { pruneSelectedInboxPaths } from "../staleTasksHelper";
-	import HealthGardenerReportSection from "./HealthGardenerReportSection.svelte";
 	import HealthInboxMoveSection from "./HealthInboxMoveSection.svelte";
 	import HealthStaleSettingsSection from "./HealthStaleSettingsSection.svelte";
 
 	let {
 		plugin,
-		report,
 		items,
 		onRescan,
-		initialOpenReport = false,
-		onConsumedInitialOpenReport,
 	}: {
 		plugin: LuminaPlugin;
-		report: HealthScanReport | null;
 		items: StaleTaskFileItem[];
 		onRescan?: (opts?: { waitForMetadata?: boolean }) => void;
-		initialOpenReport?: boolean;
-		onConsumedInitialOpenReport?: () => void;
 	} = $props();
 
 	const isProHealth = hasProFeature("vault-health");
@@ -54,30 +40,7 @@
 		visibleCount = PAGE_SIZE;
 	});
 
-	let showReportPanel = $state(false);
-	let reportFolder = $state(DEFAULT_GARDENER_REPORT_FOLDER);
 	let showSettings = $state(false);
-
-	$effect(() => {
-		if (!initialOpenReport) return;
-		untrack(() => {
-			onConsumedInitialOpenReport?.();
-			if (!$isProHealth) {
-				requestProUpgrade(plugin.app, {
-					focusFeature: "vault-health",
-					reasonMessage: $tStore("vaultHealth.proLockedReason"),
-				});
-				return;
-			}
-			showReportPanel = true;
-		});
-	});
-
-	$effect(() => {
-		if (!$isProHealth && showReportPanel) {
-			showReportPanel = false;
-		}
-	});
 
 	let selectedInboxPaths = $state<Set<string>>(new Set());
 	let inboxTargetFolder = $state(DEFAULT_INBOX_ARCHIVE_FOLDER);
@@ -130,17 +93,6 @@
 		expandedTasks = { ...expandedTasks, [item.path]: lines };
 	}
 
-	function handleWeeklyReportToggle(): void {
-		if (!$isProHealth) {
-			requestProUpgrade(plugin.app, {
-				focusFeature: "vault-health",
-				reasonMessage: $tStore("vaultHealth.proLockedReason"),
-			});
-			return;
-		}
-		showReportPanel = !showReportPanel;
-	}
-
 	function toggleInboxSelection(path: string): void {
 		const next = new Set(selectedInboxPaths);
 		if (next.has(path)) {
@@ -177,33 +129,11 @@
 				<span class="lumina-health-btn-icon" use:icon={"settings"}></span>
 				<span>{$tStore("vaultHealth.settingsToggleBtn")}</span>
 			</button>
-			<button
-				type="button"
-				class="mod-cta lumina-health-pro-btn"
-				onclick={handleWeeklyReportToggle}
-			>
-				<span class="lumina-health-btn-icon" use:icon={"sparkles"}></span>
-				<span>{$tStore("vaultHealth.proWeeklyReportBtn")}</span>
-				{#if !$isProHealth}
-					<span>🔒</span>
-				{/if}
-			</button>
 		</div>
 	</div>
 
 	{#if showSettings}
 		<HealthStaleSettingsSection {plugin} {vaultFolders} {onRescan} />
-	{/if}
-
-	{#if showReportPanel && $isProHealth}
-		<HealthGardenerReportSection
-			{plugin}
-			{report}
-			isProHealth={$isProHealth}
-			{vaultFolders}
-			bind:reportFolder
-			onClose={() => (showReportPanel = false)}
-		/>
 	{/if}
 
 	{#if items.length === 0}
@@ -350,16 +280,6 @@
 		border-color: var(--interactive-accent);
 		color: var(--text-normal);
 		background: color-mix(in srgb, var(--interactive-accent) 12%, transparent);
-	}
-
-	.lumina-health-pro-btn {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		padding: 6px 12px;
-		border-radius: 6px;
-		font-size: 12px;
-		cursor: pointer;
 	}
 
 	.lumina-health-list {

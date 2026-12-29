@@ -813,7 +813,21 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 		expect(detach).not.toHaveBeenCalled();
 		expect(contentEl.textContent).toContain('52');
 
+		// 0) Overview 탭: AI 정리 리포트 버튼 잠금(🔒 + requestProUpgrade)
+		const overviewWeeklyBtn = Array.from(contentEl.querySelectorAll('button')).find((b) =>
+			b.textContent?.includes(t('vaultHealth.proWeeklyReportBtn')),
+		) as HTMLButtonElement;
+		expect(overviewWeeklyBtn.textContent).toContain('🔒');
+		overviewWeeklyBtn.click();
+		flushSync();
+		expect(upgradeSpy).toHaveBeenCalledWith(plugin.app, {
+			focusFeature: 'vault-health',
+			reasonMessage: t('vaultHealth.proLockedReason'),
+		});
+		expect(contentEl.querySelector('.lumina-health-action-box')).toBeNull();
+
 		// 1) Duplicates 탭: 진단 결과 노출 + Pro 병합 버튼 잠금(🔒 + requestProUpgrade)
+		upgradeSpy.mockClear();
 		(contentEl.querySelector('[data-tab="duplicates"]') as HTMLButtonElement).click();
 		flushSync();
 		expect(contentEl.textContent).toContain('dup1');
@@ -877,7 +891,7 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 		expect(getBatchState().scopeConfig.skipIfAlreadyHasTarget).toBe(true);
 		expect(activateMainSpy).toHaveBeenCalledWith(plugin.app.workspace, BATCH_STUDIO_VIEW_TYPE);
 
-		// 4) Stale Tasks 탭: 설정 토글 + 상세 태스크 펼치기 + Pro 치유 버튼 3종 잠금
+		// 4) Stale Tasks 탭: 설정 토글 + 상세 태스크 펼치기 + Pro 인박스 치유 버튼 2종 잠금
 		upgradeSpy.mockClear();
 		(contentEl.querySelector('[data-tab="stale-tasks"]') as HTMLButtonElement).click();
 		flushSync();
@@ -898,9 +912,6 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 		flushSync();
 		expect(contentEl.textContent).toContain('오래된 미완료 태스크');
 
-		const weeklyBtn = Array.from(contentEl.querySelectorAll('button')).find((b) =>
-			b.textContent?.includes(t('vaultHealth.proWeeklyReportBtn')),
-		) as HTMLButtonElement;
 		const inboxMoveBtn = Array.from(contentEl.querySelectorAll('button')).find((b) =>
 			b.textContent?.includes(t('vaultHealth.inboxMoveBtn', { count: 0 })),
 		) as HTMLButtonElement;
@@ -908,20 +919,18 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 			b.textContent?.includes(t('vaultHealth.inboxWatchRuleBtn')),
 		) as HTMLButtonElement;
 
-		expect(weeklyBtn.textContent).toContain('🔒');
 		expect(inboxMoveBtn.textContent).toContain('🔒');
 		expect(watchRuleBtn.textContent).toContain('🔒');
 
-		weeklyBtn.click();
 		inboxMoveBtn.click();
 		watchRuleBtn.click();
-		expect(upgradeSpy).toHaveBeenCalledTimes(3);
+		expect(upgradeSpy).toHaveBeenCalledTimes(2);
 
 		await view.onClose();
 		await new Promise((r) => setTimeout(r, 10));
 	});
 
-	it('Pro 활성 상태에서 Stale Tasks 탭은 정원사 리포트 패널 토글과 인박스 선택 시 이동 버튼 활성화를 지원한다', async () => {
+	it('Pro 활성 상태에서 개요 탭 정원사 리포트 패널 토글과 Stale Tasks 탭 인박스 이동 버튼 활성화를 지원한다', async () => {
 		setEntitlementState({
 			tier: 'pro',
 			status: 'active',
@@ -1029,10 +1038,7 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 		await new Promise((r) => setTimeout(r, 20));
 		flushSync();
 
-		(contentEl.querySelector('[data-tab="stale-tasks"]') as HTMLButtonElement).click();
-		flushSync();
-
-		// 1) 정원사 리포트 패널 토글
+		// 1) 개요 탭에서 정원사 리포트 패널 바로 토글
 		const weeklyBtn = Array.from(contentEl.querySelectorAll('button')).find((b) =>
 			b.textContent?.includes(t('vaultHealth.proWeeklyReportBtn')),
 		) as HTMLButtonElement;
@@ -1044,6 +1050,9 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 				b.textContent?.includes(t('vaultHealth.gardenerDraftBtn')),
 			),
 		).toBe(true);
+
+		(contentEl.querySelector('[data-tab="stale-tasks"]') as HTMLButtonElement).click();
+		flushSync();
 
 		// 2) 인박스 미선택 시 이동 버튼 비활성 -> 체크박스 선택 시 활성화
 		const getMoveBtn = () =>
@@ -1194,32 +1203,42 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 		flushSync();
 
 		expect(contentEl.querySelector('.lumina-health-fix-panel')).toBeNull();
-		expect(contentEl.querySelector('select.lumina-health-select')).toBeNull();
+		expect(contentEl.querySelector('.lumina-health-list')).not.toBeNull();
 
-		const openFixBtn = Array.from(contentEl.querySelectorAll('button')).find((b) =>
-			b.textContent?.includes(t('vaultHealth.brokenLinkOpenFixBtn')),
-		) as HTMLButtonElement;
-		expect(openFixBtn).toBeDefined();
+		const quickSelectBtn = contentEl.querySelector<HTMLButtonElement>(
+			'.lumina-health-quick-select-btn',
+		);
+		expect(quickSelectBtn).not.toBeNull();
+		quickSelectBtn!.click();
+		flushSync();
+
+		const openFixBtn = contentEl.querySelector<HTMLButtonElement>(
+			'.lumina-health-review-btn',
+		)!;
+		expect(openFixBtn).not.toBeNull();
+		expect(openFixBtn.disabled).toBe(false);
 		openFixBtn.click();
 		await new Promise((r) => setTimeout(r, 20));
 		flushSync();
 
 		expect(embedSpy).not.toHaveBeenCalled();
 		expect(contentEl.querySelector('.lumina-health-fix-panel')).not.toBeNull();
-		const selectEl = contentEl.querySelector('select.lumina-health-select') as HTMLSelectElement;
+		expect(contentEl.querySelector('.lumina-health-list')).toBeNull();
+		const selectEl = contentEl.querySelector('select.lumina-health-review-select') as HTMLSelectElement;
 		expect(selectEl).not.toBeNull();
+		expect(selectEl.classList.contains('dropdown')).toBe(true);
 		expect(selectEl.value).toBe(candFile.path);
 
-		// 닫기 버튼 클릭 시 수정 UI 및 드롭다운 닫힘
-		const closeFixBtn = Array.from(contentEl.querySelectorAll('button')).find((b) =>
-			b.textContent?.includes(t('vaultHealth.brokenLinkCloseFixBtn')),
+		// 목록으로 버튼 클릭 시 검토 화면이 닫히고 목록 화면으로 복귀
+		const backBtn = Array.from(contentEl.querySelectorAll('button')).find((b) =>
+			b.textContent?.includes(t('vaultHealth.brokenLinkBackToListBtn')),
 		) as HTMLButtonElement;
-		expect(closeFixBtn).toBeDefined();
-		closeFixBtn.click();
+		expect(backBtn).toBeDefined();
+		backBtn.click();
 		flushSync();
 
 		expect(contentEl.querySelector('.lumina-health-fix-panel')).toBeNull();
-		expect(contentEl.querySelector('select.lumina-health-select')).toBeNull();
+		expect(contentEl.querySelector('.lumina-health-list')).not.toBeNull();
 
 		await view.onClose();
 		await new Promise((r) => setTimeout(r, 10));
@@ -1835,10 +1854,16 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 		flushSync();
 		expect(contentEl.querySelector('.lumina-health-single-preview')).not.toBeNull();
 
-		// 3) Pro 일괄 수정 워크스페이스 열기 시 단건 수정 행 숨김
-		const openBulkFixBtn = Array.from(contentEl.querySelectorAll('button')).find((b) =>
-			b.textContent?.includes(t('vaultHealth.brokenLinkOpenFixBtn')),
-		) as HTMLButtonElement;
+		// 3) Pro 일괄 수정 화면 전환 시 단건 수정 행 숨김
+		const quickSelectBtn = contentEl.querySelector<HTMLButtonElement>(
+			'.lumina-health-quick-select-btn',
+		)!;
+		quickSelectBtn.click();
+		flushSync();
+
+		const openBulkFixBtn = contentEl.querySelector<HTMLButtonElement>(
+			'.lumina-health-review-btn',
+		)!;
 		openBulkFixBtn.click();
 		await new Promise((r) => setTimeout(r, 20));
 		flushSync();

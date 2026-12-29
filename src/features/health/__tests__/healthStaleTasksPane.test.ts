@@ -8,11 +8,9 @@ import { resetEntitlementState, setEntitlementState } from '../../../core/store/
 import { initProjectStore, setActiveProject } from '../../../core/store/projectStore';
 import * as viewHelper from '../../../core/views/viewHelper';
 import { BATCH_STUDIO_VIEW_TYPE } from '../../../shared/constants/viewTypes';
-import { debugLogger } from '../../../shared/debugLogger';
 import { t } from '../../../shared/locales/helpers';
 import type { StaleTaskFileItem } from '../../../shared/types/health.types';
 import { DEFAULT_PROJECT_ID, type ProjectConfig } from '../../../shared/types/project.types';
-import * as gardenerReportService from '../fixers/gardenerReportService';
 import HealthStaleTasksPane from '../ui/HealthStaleTasksPane.svelte';
 
 function makeStaleItem(path: string, isInboxNote = true): StaleTaskFileItem {
@@ -97,99 +95,40 @@ describe('HealthStaleTasksPane 섹션 분리 및 수명주기', () => {
 		} as unknown as LuminaPlugin;
 	}
 
-	it('리포트 생성 중 패널을 닫으면 진행 중 요청이 silent abort되고 오류 로깅이나 제안 노출이 발생하지 않는다', async () => {
-		let capturedSignal: AbortSignal | undefined;
-		let rejectReport!: (err: unknown) => void;
-		vi.spyOn(gardenerReportService, 'proposeWeeklyGardenerReport').mockImplementation(
-			(_app, _plugin, opts) => {
-				capturedSignal = opts?.signal;
-				return new Promise((_resolve, reject) => {
-					rejectReport = reject;
-				});
-			},
-		);
-		const logErrorSpy = vi.spyOn(debugLogger, 'logError');
-
+	it('방치 할 일 탭에는 중복된 AI 정리 리포트 버튼이 노출되지 않는다', async () => {
 		const plugin = createPlugin();
-		const items = [makeStaleItem('Inbox/stale.md')];
 		const component = mount(HealthStaleTasksPane, {
 			target: container,
-			props: { plugin, report: null, items },
+			props: { plugin, items: [makeStaleItem('Inbox/stale.md')] },
 		});
 		flushSync();
 
 		const weeklyBtn = Array.from(container.querySelectorAll('button')).find((b) =>
 			b.textContent?.includes(t('vaultHealth.proWeeklyReportBtn')),
-		) as HTMLButtonElement;
-		weeklyBtn.click();
-		flushSync();
-
-		const draftBtn = Array.from(container.querySelectorAll('button')).find((b) =>
-			b.textContent?.includes(t('vaultHealth.gardenerDraftBtn')),
-		) as HTMLButtonElement;
-		draftBtn.click();
-		flushSync();
-
-		expect(capturedSignal).toBeDefined();
-		expect(capturedSignal?.aborted).toBe(false);
-
-		// 패널 닫기 -> onDestroy에서 silent abort
-		weeklyBtn.click();
-		flushSync();
-		expect(capturedSignal?.aborted).toBe(true);
-
-		rejectReport(new DOMException('Aborted', 'AbortError'));
-		await Promise.resolve();
-		await Promise.resolve();
-
-		expect(logErrorSpy).not.toHaveBeenCalled();
-		expect(container.querySelector('.lumina-health-preview-wrap')).toBeNull();
+		);
+		expect(weeklyBtn).toBeUndefined();
 
 		await unmount(component);
 	});
 
-	it('프로젝트 전환 시 진행 중 정원사 리포트 요청을 취소하고 선택·제안을 초기화한다', async () => {
-		let capturedSignal: AbortSignal | undefined;
-		vi.spyOn(gardenerReportService, 'proposeWeeklyGardenerReport').mockImplementation(
-			(_app, _plugin, opts) => {
-				capturedSignal = opts?.signal;
-				return new Promise(() => undefined);
-			},
-		);
-
+	it('프로젝트 전환 시 인박스 선택 상태를 초기화한다', async () => {
 		const plugin = createPlugin();
 		const items = [makeStaleItem('Inbox/stale.md')];
 		const component = mount(HealthStaleTasksPane, {
 			target: container,
-			props: { plugin, report: null, items },
+			props: { plugin, items },
 		});
 		flushSync();
 
-		// 인박스 체크박스 선택 + 리포트 생성 시작
 		const cb = container.querySelector('.lumina-health-checkbox') as HTMLInputElement;
 		cb.checked = true;
 		cb.dispatchEvent(new Event('change', { bubbles: true }));
 		flushSync();
+		expect(cb.checked).toBe(true);
 
-		const weeklyBtn = Array.from(container.querySelectorAll('button')).find((b) =>
-			b.textContent?.includes(t('vaultHealth.proWeeklyReportBtn')),
-		) as HTMLButtonElement;
-		weeklyBtn.click();
-		flushSync();
-
-		const draftBtn = Array.from(container.querySelectorAll('button')).find((b) =>
-			b.textContent?.includes(t('vaultHealth.gardenerDraftBtn')),
-		) as HTMLButtonElement;
-		draftBtn.click();
-		flushSync();
-
-		expect(capturedSignal?.aborted).toBe(false);
-
-		// 프로젝트 전환
 		setActiveProject('proj-2');
 		flushSync();
 
-		expect(capturedSignal?.aborted).toBe(true);
 		expect((container.querySelector('.lumina-health-checkbox') as HTMLInputElement).checked).toBe(
 			false,
 		);
@@ -203,7 +142,7 @@ describe('HealthStaleTasksPane 섹션 분리 및 수명주기', () => {
 		const plugin = createPlugin(saveSettings);
 		const component = mount(HealthStaleTasksPane, {
 			target: container,
-			props: { plugin, report: null, items: [makeStaleItem('Inbox/stale.md')], onRescan },
+			props: { plugin, items: [makeStaleItem('Inbox/stale.md')], onRescan },
 		});
 		flushSync();
 
@@ -259,7 +198,7 @@ describe('HealthStaleTasksPane 섹션 분리 및 수명주기', () => {
 		const plugin = createPlugin();
 		const component = mount(HealthStaleTasksPane, {
 			target: container,
-			props: { plugin, report: null, items: [makeStaleItem('Inbox/stale.md')] },
+			props: { plugin, items: [makeStaleItem('Inbox/stale.md')] },
 		});
 		flushSync();
 
@@ -277,36 +216,12 @@ describe('HealthStaleTasksPane 섹션 분리 및 수명주기', () => {
 		await unmount(component);
 	});
 
-	it('방치된 할 일이 0건이어도 AI 주간 정리 리포트 버튼과 섹션에 접근할 수 있다', async () => {
-		const plugin = createPlugin();
-		const component = mount(HealthStaleTasksPane, {
-			target: container,
-			props: { plugin, report: null, items: [] },
-		});
-		flushSync();
-
-		const weeklyBtn = Array.from(container.querySelectorAll('button')).find((b) =>
-			b.textContent?.includes(t('vaultHealth.proWeeklyReportBtn')),
-		) as HTMLButtonElement | undefined;
-		expect(weeklyBtn).toBeDefined();
-
-		weeklyBtn?.click();
-		flushSync();
-
-		const draftBtn = Array.from(container.querySelectorAll('button')).find((b) =>
-			b.textContent?.includes(t('vaultHealth.gardenerDraftBtn')),
-		) as HTMLButtonElement | undefined;
-		expect(draftBtn).toBeDefined();
-
-		await unmount(component);
-	});
-
 	it('인박스 전체 선택/해제 체크박스로 모든 방치 인박스 노트를 한 번에 선택/해제한다', async () => {
 		const plugin = createPlugin();
 		const items = [makeStaleItem('Inbox/a.md', true), makeStaleItem('Inbox/b.md', true)];
 		const component = mount(HealthStaleTasksPane, {
 			target: container,
-			props: { plugin, report: null, items },
+			props: { plugin, items },
 		});
 		flushSync();
 

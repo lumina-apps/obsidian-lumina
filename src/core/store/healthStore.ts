@@ -9,10 +9,13 @@
 import { get, writable } from 'svelte/store';
 import {
 	DEFAULT_DUPLICATE_ARCHIVE_FOLDER,
+	DEFAULT_GARDENER_REPORT_FOLDER,
 	getTotalDuplicatesCount,
 	type BrokenLinkCandidate,
 	type DuplicateMergeOptionsState,
 	type DuplicateMergeSessionState,
+	type GardenerReportProposal,
+	type GardenerReportSessionState,
 	type HealthScanReport,
 	type VaultHealthTab,
 } from '../../shared/types/health.types';
@@ -41,6 +44,8 @@ export interface VaultHealthState {
 	duplicateMergeOptions: DuplicateMergeOptionsState;
 	/** 중복 노트 탭의 지능형 통합 초안 세션 (탭 이동 시 유지) */
 	duplicateMergeSession: DuplicateMergeSessionState | null;
+	/** 개요 탭의 AI 정리 리포트 세션 상태 (탭 이동 시 유지) */
+	gardenerReportSession: GardenerReportSessionState;
 	isScanning: boolean;
 	scanProgress: HealthScanProgress | null;
 	lastError: string | null;
@@ -50,6 +55,17 @@ export interface VaultHealthState {
 /** 다중 패널/지연 언마운트 경합을 방지하기 위한 전역 스캔 시퀀스 */
 let activeScanSeq = 0;
 
+/** 스토어 초기화 시 하위 런타임 컨트롤러(예: 진행 중 LLM 요청)를 정리하기 위한 훅 목록 */
+const storeResetCleanups = new Set<() => void>();
+
+/** `resetHealthStore()` 호출 시 실행할 정리 훅을 등록합니다. */
+export function registerHealthStoreResetCleanup(cleanup: () => void): () => void {
+	storeResetCleanups.add(cleanup);
+	return () => {
+		storeResetCleanups.delete(cleanup);
+	};
+}
+
 function createDefaultDuplicateMergeOptions(): DuplicateMergeOptionsState {
 	return {
 		cleanupMode: 'archive',
@@ -57,6 +73,33 @@ function createDefaultDuplicateMergeOptions(): DuplicateMergeOptionsState {
 		preserveContextAlias: false,
 		providerId: '',
 		modelId: '',
+	};
+}
+
+function createDefaultGardenerReportSession(): GardenerReportSessionState {
+	return {
+		isOpen: false,
+		reportFolder: DEFAULT_GARDENER_REPORT_FOLDER,
+		providerId: '',
+		modelId: '',
+		isGenerating: false,
+		isSaving: false,
+		proposal: null,
+	};
+}
+
+/** 초안 생성 이후 저장 폴더가 변경될 때 기존 초안 본문은 유지하고 대상 경로만 갱신합니다. */
+function applyFolderToGardenerProposal(
+	proposal: GardenerReportProposal,
+	rawFolder: string,
+): GardenerReportProposal {
+	const cleaned = rawFolder.trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+	const nextFolder = cleaned || DEFAULT_GARDENER_REPORT_FOLDER;
+	const fileName = proposal.targetPath.split('/').pop()?.trim() || 'Gardener Report.md';
+	return {
+		...proposal,
+		folder: nextFolder,
+		targetPath: `${nextFolder}/${fileName}`,
 	};
 }
 
@@ -69,6 +112,7 @@ function createInitialHealthState(): VaultHealthState {
 		brokenLinkRagCandidates: {},
 		duplicateMergeOptions: createDefaultDuplicateMergeOptions(),
 		duplicateMergeSession: null,
+		gardenerReportSession: createDefaultGardenerReportSession(),
 		isScanning: false,
 		scanProgress: null,
 		lastError: null,
@@ -116,6 +160,10 @@ export function setHealthReport(
 				reportSettingsSignature: null,
 				brokenLinkRagCandidates: {},
 				duplicateMergeSession: null,
+				gardenerReportSession: {
+					...state.gardenerReportSession,
+					proposal: null,
+				},
 				lastError: null,
 			};
 		}
@@ -233,6 +281,76 @@ export function patchDuplicateMergeSession(
 			},
 		};
 	});
+}
+
+/** AI 정리 리포트 세션 상태를 부분 갱신합니다. */
+export function patchGardenerReportSession(
+	patch: Partial<GardenerReportSessionState>,
+): void {
+	healthStore.update((state) => ({
+		...state,
+		gardenerReportSession: {
+			...state.gardenerReportSession,
+			...patch,
+		},
+	}));
+}
+
+/**
+ * AI 정리 리포트 저장 폴더를 변경합니다.
+ * 생성/저장 진행 중에는 변경을 무시하며, 이미 생성된 초안이 있으면 본문은 유지한 채 저장 대상 경로만 갱신합니다.
+ */
+export function setGardenerReportFolder(rawFolder: string): void {
+	healthStore.update((state) => {
+		const session = state.gardenerReportSession;
+		if (session.isGenerating || session.isSaving) {
+			return state;
+		}
+		return {
+			...state,
+			gardenerReportSession: {
+				...session,
+				reportFolder: rawFolder,
+				proposal: session.proposal
+					? applyFolderToGardenerProposal(session.proposal, rawFolder)
+					: null,
+			},
+		};
+	});
+}
+
+/**
+ * AI 정리 리포트 생성에 사용할 LLM 프로바이더·모델을 변경합니다.
+ * 생성/저장 진행 중에는 변경을 무시합니다.
+ */
+export function setGardenerReportModel(providerId: string, modelId: string): void {
+	healthStore.update((state) => {
+		const session = state.gardenerReportSession;
+		if (session.isGenerating || session.isSaving) {
+			return state;
+		}
+		return {
+			...state,
+			gardenerReportSession: {
+				...session,
+				providerId,
+				modelId,
+			},
+		};
+	});
+}
+
+/** AI 정리 리포트 세션 상태를 초기화합니다. */
+export function resetGardenerReportSession(opts?: { keepFolder?: boolean }): void {
+	healthStore.update((state) => ({
+		...state,
+		gardenerReportSession: {
+			...createDefaultGardenerReportSession(),
+			reportFolder: opts?.keepFolder
+				? state.gardenerReportSession.reportFolder
+				: DEFAULT_GARDENER_REPORT_FOLDER,
+		},
+	}));
 }
 
 /** 깨진 링크 RAG 매칭 후보 캐시를 갱신합니다. */
@@ -371,5 +489,12 @@ export function openVaultHealthAt(
 /** 볼트 건강검진 상태를 초기 상태로 재설정합니다. */
 export function resetHealthStore(): void {
 	activeScanSeq = 0;
+	for (const cleanup of storeResetCleanups) {
+		try {
+			cleanup();
+		} catch {
+			// 개별 정리 훅 오류로 스토어 리셋이 중단되지 않도록 무시
+		}
+	}
 	healthStore.set(createInitialHealthState());
 }

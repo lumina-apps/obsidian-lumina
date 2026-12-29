@@ -17,10 +17,12 @@ import {
 } from '../../../core/vault/safeFileMover';
 import { callBatchLlm } from '../../../core/vault/vaultLlmHelper';
 import type LuminaPlugin from '../../../main';
-import type { BatchDiffLine, BatchSnapshotEntry } from '../../../shared/types/batch.types';
+import type { BatchSnapshotEntry } from '../../../shared/types/batch.types';
 import {
+	DEFAULT_GARDENER_REPORT_FOLDER,
 	DEFAULT_INBOX_ARCHIVE_FOLDER,
 	getTotalDuplicatesCount,
+	type GardenerReportProposal,
 	type HealthScanReport,
 	type StaleTaskFileItem,
 } from '../../../shared/types/health.types';
@@ -29,10 +31,8 @@ import { computeLineDiff } from '../../../shared/utils/lineDiff';
 import { loadStaleTaskLines } from '../scanners/staleTaskScanner';
 import { assertVaultHealthPro } from '../healthProGuard';
 
-/** 주간 정원사 리포트 기본 저장 폴더 */
-export const DEFAULT_GARDENER_REPORT_FOLDER = 'Reports/Gardener';
-
-export { DEFAULT_INBOX_ARCHIVE_FOLDER };
+export { DEFAULT_GARDENER_REPORT_FOLDER, DEFAULT_INBOX_ARCHIVE_FOLDER };
+export type { GardenerReportProposal };
 
 /** AI 주간 정원사 리포트 생성 출력 토큰 한도 */
 const GARDENER_REPORT_MAX_OUTPUT_TOKENS = 2500;
@@ -42,17 +42,6 @@ const DEFAULT_MAX_FILES_IN_PROMPT = 12;
 
 /** 노트당 프롬프트에 포함할 최대 미완료 할 일 수 */
 const MAX_TASKS_PER_NOTE_IN_PROMPT = 5;
-
-/** LLM이 생성한 주간 정원사 리포트 초안 및 미리보기 Diff */
-export interface GardenerReportProposal {
-	targetPath: string;
-	folder: string;
-	content: string;
-	diffLines: BatchDiffLine[];
-	tokensUsed: number;
-	taskSummaryCount: number;
-	inboxSummaryCount: number;
-}
 
 /**
  * LLM 응답이 바깥쪽 마크다운 코드펜스(```markdown ... ``` 등)로 감싸져 있으면 벗겨냅니다.

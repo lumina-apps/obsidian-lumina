@@ -11,41 +11,58 @@
 	let {
 		issue,
 		candidates,
-		showFixWorkspace,
 		isProHealth,
 		isAnyBusy,
-		batchSelectedTarget,
-		singleTarget,
+		isChecked,
+		selectedTarget,
 		isSinglePreviewOpen,
 		singlePreviews,
 		isApplyingSingle,
 		onOpenNote,
-		onBatchTargetChange,
-		onSingleTargetChange,
+		onToggleCheck,
+		onTargetChange,
 		onSinglePreview,
 		onApplySingleFix,
 	}: {
 		issue: BrokenLinkIssue;
 		candidates: BrokenLinkCandidate[];
-		showFixWorkspace: boolean;
 		isProHealth: boolean;
 		isAnyBusy: boolean;
-		batchSelectedTarget: string;
-		singleTarget: string;
+		isChecked: boolean;
+		selectedTarget: string;
 		isSinglePreviewOpen: boolean;
 		singlePreviews: BrokenLinkFilePreview[];
 		isApplyingSingle: boolean;
 		onOpenNote: (path: string) => void;
-		onBatchTargetChange: (nextPath: string) => void;
-		onSingleTargetChange: (nextPath: string) => void;
+		onToggleCheck: () => void;
+		onTargetChange: (nextPath: string) => void;
 		onSinglePreview: () => void;
 		onApplySingleFix: () => void;
 	} = $props();
 </script>
 
-<article class="lumina-health-item">
+<article class="lumina-health-item" class:is-selected={isChecked}>
 	<div class="lumina-health-item__head">
-		<code class="lumina-health-broken-target">[[{issue.targetLink}]]</code>
+		<div class="lumina-health-item__title-wrap">
+			{#if candidates.length > 0}
+				<input
+					type="checkbox"
+					class="lumina-health-item-checkbox"
+					aria-label={$tStore("vaultHealth.brokenLinkSelectItemAria", {
+						target: issue.targetLink,
+					})}
+					checked={isChecked}
+					disabled={isAnyBusy}
+					onchange={(e) => {
+						if (!isProHealth) {
+							e.currentTarget.checked = false;
+						}
+						onToggleCheck();
+					}}
+				/>
+			{/if}
+			<code class="lumina-health-broken-target">[[{issue.targetLink}]]</code>
+		</div>
 		<span class="lumina-health-ref-pill">
 			{$tStore("vaultHealth.occurrencesLabel", { count: issue.count })}
 		</span>
@@ -91,88 +108,71 @@
 					</span>
 				</button>
 			{/each}
-
-			{#if showFixWorkspace && isProHealth}
-				<select
-					class="lumina-health-select"
-					aria-label={$tStore("vaultHealth.brokenLinkSelectTarget")}
-					disabled={isAnyBusy}
-					value={batchSelectedTarget}
-					onchange={(e) => onBatchTargetChange((e.currentTarget as HTMLSelectElement).value)}
-				>
-					<option value="">--</option>
-					{#each candidates as cand (cand.path)}
-						<option value={cand.path}>
-							{cand.path} ({Math.round(cand.score * 100)}%)
-						</option>
-					{/each}
-				</select>
-			{/if}
 		</div>
 
-		{#if !showFixWorkspace}
-			<div class="lumina-health-single-fix-row">
-				<select
-					class="lumina-health-single-select"
-					aria-label={$tStore("vaultHealth.brokenLinkSelectTarget")}
-					disabled={isAnyBusy}
-					value={singleTarget}
-					onchange={(e) => onSingleTargetChange((e.currentTarget as HTMLSelectElement).value)}
-				>
-					{#each candidates as cand (cand.path)}
-						<option value={cand.path}>
-							{cand.path} ({Math.round(cand.score * 100)}%)
-						</option>
-					{/each}
-				</select>
-				<button
-					type="button"
-					class="lumina-health-btn lumina-health-single-preview-btn"
-					disabled={isAnyBusy || !singleTarget}
-					onclick={onSinglePreview}
-				>
-					<span class="lumina-health-btn-icon" use:icon={"eye"}></span>
-					<span>{$tStore("vaultHealth.previewDiffBtn")}</span>
-				</button>
-				<button
-					type="button"
-					class="mod-cta lumina-health-btn lumina-health-single-apply-btn"
-					disabled={isAnyBusy || !singleTarget}
-					onclick={onApplySingleFix}
-				>
-					<span class="lumina-health-btn-icon" use:icon={"check"}></span>
-					<span>
-						{isApplyingSingle
-							? $tStore("vaultHealth.brokenLinkSingleApplyingBtn")
-							: $tStore("vaultHealth.brokenLinkSingleApplyBtn")}
-					</span>
-				</button>
-			</div>
+		<div class="lumina-health-single-fix-row">
+			<select
+				class="dropdown lumina-health-select lumina-health-single-select"
+				aria-label={$tStore("vaultHealth.brokenLinkSelectTarget")}
+				disabled={isAnyBusy}
+				value={selectedTarget}
+				onchange={(e) => onTargetChange((e.currentTarget as HTMLSelectElement).value)}
+			>
+				{#each candidates as cand (cand.path)}
+					<option value={cand.path}>
+						{cand.path} ({Math.round(cand.score * 100)}%){cand.reason === "rag"
+							? ` · ${$tStore("vaultHealth.brokenLinkRagBadge")}`
+							: ""}
+					</option>
+				{/each}
+			</select>
+			<button
+				type="button"
+				class="lumina-health-btn lumina-health-single-preview-btn"
+				disabled={isAnyBusy || !selectedTarget}
+				onclick={onSinglePreview}
+			>
+				<span class="lumina-health-btn-icon" use:icon={"eye"}></span>
+				<span>{$tStore("vaultHealth.previewDiffBtn")}</span>
+			</button>
+			<button
+				type="button"
+				class="mod-cta lumina-health-btn lumina-health-single-apply-btn"
+				disabled={isAnyBusy || !selectedTarget}
+				onclick={onApplySingleFix}
+			>
+				<span class="lumina-health-btn-icon" use:icon={"check"}></span>
+				<span>
+					{isApplyingSingle
+						? $tStore("vaultHealth.brokenLinkSingleApplyingBtn")
+						: $tStore("vaultHealth.brokenLinkSingleApplyBtn")}
+				</span>
+			</button>
+		</div>
 
-			{#if isSinglePreviewOpen && singlePreviews.length > 0}
-				<div class="lumina-health-single-preview">
-					<div class="lumina-health-diff-stack">
-						{#each singlePreviews.slice(0, 5) as preview (preview.path)}
-							<div class="lumina-health-diff-file">
-								<div class="lumina-health-diff-file__path">{preview.path}</div>
-								<BatchDiffPreview
-									lines={preview.diffLines}
-									onlyChanged
-									maxLines={12}
-									compact
-								/>
-							</div>
-						{/each}
-						{#if singlePreviews.length > 5}
-							<div class="lumina-health-more-note">
-								{$tStore("vaultHealth.moreItemsCount", {
-									count: singlePreviews.length - 5,
-								})}
-							</div>
-						{/if}
-					</div>
+		{#if isSinglePreviewOpen && singlePreviews.length > 0}
+			<div class="lumina-health-single-preview">
+				<div class="lumina-health-diff-stack">
+					{#each singlePreviews.slice(0, 5) as preview (preview.path)}
+						<div class="lumina-health-single-diff-file">
+							<div class="lumina-health-single-diff-file__path">{preview.path}</div>
+							<BatchDiffPreview
+								lines={preview.diffLines}
+								onlyChanged
+								maxLines={12}
+								compact
+							/>
+						</div>
+					{/each}
+					{#if singlePreviews.length > 5}
+						<div class="lumina-health-more-note">
+							{$tStore("vaultHealth.moreItemsCount", {
+								count: singlePreviews.length - 5,
+							})}
+						</div>
+					{/if}
 				</div>
-			{/if}
+			</div>
 		{/if}
 	{/if}
 </article>
@@ -186,6 +186,11 @@
 		border-radius: 8px;
 		border: 1px solid var(--background-modifier-border);
 		background: var(--background-secondary);
+		transition: border-color 0.15s ease;
+	}
+
+	.lumina-health-item.is-selected {
+		border-color: var(--interactive-accent);
 	}
 
 	.lumina-health-item__head {
@@ -195,18 +200,23 @@
 		gap: 8px;
 	}
 
-	.lumina-health-broken-target {
-		font-size: 13px;
-		font-weight: 600;
-		color: var(--text-error);
-		background: color-mix(in srgb, var(--color-red) 10%, transparent);
-		padding: 2px 6px;
-		border-radius: 4px;
+	.lumina-health-item__title-wrap {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		min-width: 0;
+	}
+
+	.lumina-health-item-checkbox {
+		margin: 0;
+		flex-shrink: 0;
+		cursor: pointer;
 	}
 
 	.lumina-health-ref-pill {
 		font-size: 11px;
 		color: var(--text-muted);
+		flex-shrink: 0;
 	}
 
 	.lumina-health-chip-row,
@@ -256,25 +266,19 @@
 		font-weight: 600;
 	}
 
-	.lumina-health-select,
-	.lumina-health-single-select {
-		font-size: 11.5px;
-		max-width: 260px;
-	}
-
 	.lumina-health-single-fix-row {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 6px;
-		padding-top: 4px;
+		gap: 8px;
+		padding-top: 6px;
 		border-top: 1px dashed var(--background-modifier-border);
 	}
 
 	.lumina-health-single-select {
-		flex: 1 1 180px;
-		min-width: 140px;
-		max-width: 340px;
+		flex: 1 1 200px;
+		min-width: 150px;
+		max-width: 380px;
 	}
 
 	.lumina-health-single-preview {
@@ -282,6 +286,12 @@
 		border-radius: 6px;
 		border: 1px solid var(--background-modifier-border);
 		background: var(--background-primary);
+	}
+
+	.lumina-health-single-diff-file__path {
+		font-size: 11px;
+		color: var(--text-muted);
+		margin-bottom: 4px;
 	}
 
 	.lumina-health-chip-more {

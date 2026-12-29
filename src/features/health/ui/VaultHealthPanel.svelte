@@ -9,6 +9,7 @@
 		getHealthState,
 		healthStore,
 		isCurrentHealthScan,
+		patchGardenerReportSession,
 		setHealthActiveTab,
 		setHealthError,
 		setHealthReport,
@@ -38,6 +39,7 @@
 		resolveHealthCacheProjectId,
 		saveHealthReportCache,
 	} from "../healthReportPersistence";
+	import { cancelGardenerReportGeneration } from "../fixers/gardenerReportController";
 	import { isMetadataCacheReady, runVaultHealthScan } from "../scanners/healthScanner";
 	import BatchOrphanTab from "./BatchOrphanTab.svelte";
 	import HealthBrokenLinksPane from "./HealthBrokenLinksPane.svelte";
@@ -68,7 +70,6 @@
 	let lastPanelProjectId: string | null = null;
 	let pendingRescanAfterMetadataResolved = false;
 	let isWaitingMetadataReady = $state(false);
-	let autoOpenGardenerReport = $state(false);
 	let orphanRescanTimer: number | null = null;
 	let panelMounted = false;
 	let metadataResolvedRef: EventRef | null = null;
@@ -323,6 +324,8 @@
 		clearDebouncedRescan();
 		clearPostMutationRescan();
 		scanAbortController?.abort();
+		cancelGardenerReportGeneration(true);
+		patchGardenerReportSession({ proposal: null });
 
 		const currentState = getHealthState();
 		if (currentState.report && currentState.reportProjectId !== nextPid) {
@@ -397,6 +400,7 @@
 			cleanupMetadataCacheWait();
 			scanAbortController?.abort();
 			scanAbortController = null;
+			cancelGardenerReportGeneration(true);
 			if (activeLocalScanId !== null) {
 				finishHealthScan(activeLocalScanId);
 				activeLocalScanId = null;
@@ -591,10 +595,7 @@
 		{:else}
 			<HealthStaleTasksPane
 				{plugin}
-				{report}
 				items={report?.staleTasks ?? []}
-				initialOpenReport={autoOpenGardenerReport}
-				onConsumedInitialOpenReport={() => (autoOpenGardenerReport = false)}
 				onRescan={handlePaneRescan}
 			/>
 		{/if}
@@ -611,6 +612,7 @@
 		/>
 	{:else}
 		<HealthOverviewPane
+			{plugin}
 			{report}
 			{staleTaskDays}
 			isScanning={state.isScanning}
@@ -619,10 +621,6 @@
 			lastError={state.lastError}
 			onRescan={() => void runScan()}
 			onSelectTab={(tab) => setHealthActiveTab(tab)}
-			onOpenWeeklyReport={() => {
-				autoOpenGardenerReport = true;
-				setHealthActiveTab("stale-tasks");
-			}}
 		/>
 	{/if}
 </div>

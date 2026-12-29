@@ -8,15 +8,20 @@ import { resetEntitlementState, setEntitlementState } from '../../../core/store/
 import {
 	beginHealthScan,
 	finishHealthScan,
+	getHealthState,
+	resetHealthStore,
 	setHealthActiveTab,
 	setHealthError,
 	setHealthReport,
 } from '../../../core/store/healthStore';
-import { initProjectStore } from '../../../core/store/projectStore';
+import { initProjectStore, setActiveProject } from '../../../core/store/projectStore';
+import { debugLogger } from '../../../shared/debugLogger';
 import { t } from '../../../shared/locales/helpers';
 import { DEFAULT_PROJECT_ID } from '../../../shared/types/project.types';
 import type { HealthScanReport } from '../../../shared/types/health.types';
+import * as proUpgradeModal from '../../../shared/utils/proUpgradeModal';
 import * as duplicateMergeFixer from '../fixers/duplicateMergeFixer';
+import * as gardenerReportService from '../fixers/gardenerReportService';
 import * as healthPersistence from '../healthReportPersistence';
 import * as healthScanner from '../scanners/healthScanner';
 import VaultHealthPanel from './VaultHealthPanel.svelte';
@@ -30,9 +35,7 @@ describe('VaultHealthPanel.svelte', () => {
 
 	beforeEach(() => {
 		resetBatchStore();
-		setHealthReport(null);
-		setHealthActiveTab('overview');
-		setHealthError(null);
+		resetHealthStore();
 		setEntitlementState({
 			tier: 'pro',
 			status: 'active',
@@ -43,6 +46,17 @@ describe('VaultHealthPanel.svelte', () => {
 				{
 					id: DEFAULT_PROJECT_ID,
 					name: 'Default',
+					ragIncludedPaths: [],
+					ragExcludedPaths: [],
+					historySubfolder: '',
+					defaultProviderId: '',
+					defaultModelId: '',
+					systemPromptId: '',
+					createdAt: 0,
+				},
+				{
+					id: 'proj-2',
+					name: 'Project 2',
 					ragIncludedPaths: [],
 					ragExcludedPaths: [],
 					historySubfolder: '',
@@ -63,9 +77,7 @@ describe('VaultHealthPanel.svelte', () => {
 			void unmount(mounted);
 			mounted = null;
 		}
-		setHealthReport(null);
-		setHealthActiveTab('overview');
-		setHealthError(null);
+		resetHealthStore();
 		resetBatchStore();
 		resetEntitlementState();
 		initProjectStore([], DEFAULT_PROJECT_ID);
@@ -83,6 +95,7 @@ describe('VaultHealthPanel.svelte', () => {
 			},
 			workspace: {
 				onLayoutReady: vi.fn(),
+				openLinkText: vi.fn(async () => undefined),
 			},
 		} as unknown as App;
 		return { app, settings } as unknown as LuminaPlugin;
@@ -535,5 +548,346 @@ describe('VaultHealthPanel.svelte', () => {
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+
+	it('개요 탭에서 AI 정리 리포트 생성 클릭 시 방치 할 일 탭으로 이동하지 않고 개요 탭에서 바로 열리며, 생성 중 폴더 비활성화·탭 이동 후 유지·폴더 변경 시 경로 갱신·버튼 상단 배치가 동작한다', async () => {
+		vi.spyOn(healthPersistence, 'hydrateHealthReportFromDisk').mockResolvedValue(true);
+		vi.spyOn(healthPersistence, 'saveHealthReportCache').mockResolvedValue(undefined);
+
+		let resolveReport!: (val: gardenerReportService.GardenerReportProposal) => void;
+		let capturedSignal: AbortSignal | undefined;
+		vi.spyOn(gardenerReportService, 'proposeWeeklyGardenerReport').mockImplementation(
+			(_app, _plugin, opts) => {
+				capturedSignal = opts?.signal;
+				return new Promise((resolve) => {
+					resolveReport = resolve;
+				});
+			},
+		);
+		const saveSpy = vi
+			.spyOn(gardenerReportService, 'saveWeeklyGardenerReport')
+			.mockResolvedValue({
+				savedPath: 'Archive/Reports/Gardener Report 2026-12-29.md',
+				historyId: 'hist-1',
+			});
+
+		setHealthReport(createSampleReport(), DEFAULT_PROJECT_ID);
+
+		const plugin = createMockPlugin();
+		mounted = mount(VaultHealthPanel, { target: container, props: { plugin } });
+		flushSync();
+
+		// 1) 개요 탭에서 리포트 버튼 클릭 -> 탭 이동 없이 개요 탭에서 패널 오픈
+		const reportBtn = container.querySelector('.lumina-health-report-btn') as HTMLButtonElement;
+		expect(reportBtn.textContent).not.toContain('🔒');
+		reportBtn.click();
+		flushSync();
+
+		expect(getHealthState().activeTab).toBe('overview');
+		expect(container.querySelector('.lumina-health-action-box')).not.toBeNull();
+
+		// 2) 초안 생성 시작 -> 폴더 입력창 비활성화
+		const draftBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+			b.textContent?.includes(t('vaultHealth.gardenerDraftBtn')),
+		) as HTMLButtonElement;
+		draftBtn.click();
+		flushSync();
+
+		const folderInput = container.querySelector<HTMLInputElement>(
+			'.lumina-health-action-box .lumina-folder-select__input',
+		)!;
+		expect(folderInput.disabled).toBe(true);
+		expect(capturedSignal?.aborted).toBe(false);
+
+		// 3) 생성 도중 다른 탭으로 이동해도 요청이 중단되지 않음
+		const staleTab = container.querySelector(
+			'.lumina-health-tab[data-tab="stale-tasks"]',
+		) as HTMLButtonElement;
+		staleTab.click();
+		flushSync();
+		expect(capturedSignal?.aborted).toBe(false);
+
+		// 다른 탭에 머무는 동안 초안 생성이 완료됨
+		resolveReport({
+			targetPath: 'Reports/Gardener/Gardener Report 2026-12-29.md',
+			folder: 'Reports/Gardener',
+			content: '# AI Cleanup Report',
+			diffLines: [{ type: 'added', text: '# AI Cleanup Report' }],
+			tokensUsed: 50,
+			taskSummaryCount: 0,
+			inboxSummaryCount: 0,
+		});
+		await Promise.resolve();
+		await Promise.resolve();
+		flushSync();
+
+		// 4) 개요 탭으로 복귀 시 생성 완료된 초안이 그대로 유지되고, 저장/취소 버튼이 미리보기 상단에 배치됨
+		const overviewTab = container.querySelector(
+			'.lumina-health-tab[data-tab="overview"]',
+		) as HTMLButtonElement;
+		overviewTab.click();
+		flushSync();
+
+		const previewWrap = container.querySelector('.lumina-health-preview-wrap');
+		expect(previewWrap).not.toBeNull();
+		const actionFooter = previewWrap?.querySelector('.lumina-health-action-footer');
+		const diffPreview = previewWrap?.querySelector('.lumina-batch-diff-preview');
+		expect(actionFooter).not.toBeNull();
+		expect(diffPreview).not.toBeNull();
+		// 저장/취소 버튼 영역이 diff 미리보기보다 DOM 앞에 위치해야 함
+		expect(
+			Boolean(
+				actionFooter &&
+					diffPreview &&
+					actionFooter.compareDocumentPosition(diffPreview) & Node.DOCUMENT_POSITION_FOLLOWING,
+			),
+		).toBe(true);
+
+		// 5) 생성 완료 후 폴더 변경 시 초안이 유지된 채 저장 예정 경로만 갱신되고, 저장 시 새 폴더로 전달됨
+		const enabledFolderInput = container.querySelector<HTMLInputElement>(
+			'.lumina-health-action-box .lumina-folder-select__input',
+		)!;
+		expect(enabledFolderInput.disabled).toBe(false);
+		enabledFolderInput.value = 'Archive/Reports';
+		enabledFolderInput.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+
+		expect(container.querySelector('.lumina-health-preview-path')?.textContent?.trim()).toBe(
+			'Archive/Reports/Gardener Report 2026-12-29.md',
+		);
+
+		// 다른 탭을 다시 갔다 와도 초안과 변경된 폴더가 유지됨
+		staleTab.click();
+		flushSync();
+		overviewTab.click();
+		flushSync();
+		expect(container.querySelector('.lumina-health-preview-path')?.textContent?.trim()).toBe(
+			'Archive/Reports/Gardener Report 2026-12-29.md',
+		);
+
+		const saveBtn = container.querySelector(
+			'.lumina-health-action-footer button.mod-cta',
+		) as HTMLButtonElement;
+		saveBtn.click();
+		await vi.waitFor(() => {
+			expect(saveSpy).toHaveBeenCalledTimes(1);
+		});
+		expect(saveSpy.mock.calls[0]?.[1]?.folder).toBe('Archive/Reports');
+		expect(saveSpy.mock.calls[0]?.[1]?.targetPath).toBe(
+			'Archive/Reports/Gardener Report 2026-12-29.md',
+		);
+	});
+
+	it('무료 상태에서는 개요 탭 AI 정리 리포트 버튼에 잠금 아이콘을 표시하고 클릭 시 탭 이동 없이 업그레이드 모달을 연다', () => {
+		vi.spyOn(healthPersistence, 'hydrateHealthReportFromDisk').mockResolvedValue(true);
+		vi.spyOn(healthPersistence, 'saveHealthReportCache').mockResolvedValue(undefined);
+		const upgradeSpy = vi.spyOn(proUpgradeModal, 'requestProUpgrade').mockImplementation(() => {});
+
+		setEntitlementState({
+			tier: 'free',
+			status: 'inactive',
+			enabledFeatures: new Set(),
+		});
+		setHealthReport(createSampleReport(), DEFAULT_PROJECT_ID);
+
+		const plugin = createMockPlugin();
+		mounted = mount(VaultHealthPanel, { target: container, props: { plugin } });
+		flushSync();
+
+		const reportBtn = container.querySelector('.lumina-health-report-btn') as HTMLButtonElement;
+		expect(reportBtn.textContent).toContain('🔒');
+		reportBtn.click();
+		flushSync();
+
+		expect(getHealthState().activeTab).toBe('overview');
+		expect(container.querySelector('.lumina-health-action-box')).toBeNull();
+		expect(upgradeSpy).toHaveBeenCalledWith(plugin.app, {
+			focusFeature: 'vault-health',
+			reasonMessage: t('vaultHealth.proLockedReason'),
+		});
+	});
+
+	it('리포트 생성 중 상단 버튼으로 패널을 접어도 생성은 백그라운드에서 계속 진행되고, 명시적 취소나 프로젝트 전환 시에만 중단된다', async () => {
+		vi.spyOn(healthPersistence, 'hydrateHealthReportFromDisk').mockResolvedValue(true);
+		vi.spyOn(healthPersistence, 'saveHealthReportCache').mockResolvedValue(undefined);
+
+		let capturedSignal: AbortSignal | undefined;
+		let resolveReport!: (val: gardenerReportService.GardenerReportProposal) => void;
+		let rejectReport!: (err: unknown) => void;
+		vi.spyOn(gardenerReportService, 'proposeWeeklyGardenerReport').mockImplementation(
+			(_app, _plugin, opts) => {
+				capturedSignal = opts?.signal;
+				return new Promise((resolve, reject) => {
+					resolveReport = resolve;
+					rejectReport = reject;
+				});
+			},
+		);
+		const logErrorSpy = vi.spyOn(debugLogger, 'logError');
+
+		setHealthReport(createSampleReport(), DEFAULT_PROJECT_ID);
+
+		const plugin = createMockPlugin();
+		mounted = mount(VaultHealthPanel, { target: container, props: { plugin } });
+		flushSync();
+
+		const reportBtn = container.querySelector('.lumina-health-report-btn') as HTMLButtonElement;
+		reportBtn.click();
+		flushSync();
+
+		const draftBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+			b.textContent?.includes(t('vaultHealth.gardenerDraftBtn')),
+		) as HTMLButtonElement;
+		draftBtn.click();
+		flushSync();
+
+		expect(capturedSignal?.aborted).toBe(false);
+
+		// 1) 상단 토글 버튼으로 패널 접기 -> 생성은 중단되지 않고 버튼에 진행 상태 표시
+		reportBtn.click();
+		flushSync();
+		expect(container.querySelector('.lumina-health-action-box')).toBeNull();
+		expect(capturedSignal?.aborted).toBe(false);
+		expect(reportBtn.textContent).toContain(t('vaultHealth.gardenerGenerating'));
+
+		// 접힌 상태에서 생성 완료 -> 상단 버튼에 대기 중 점 표시, 다시 열면 초안 그대로 표시
+		resolveReport({
+			targetPath: 'Reports/Gardener/Gardener Report 2026-12-29.md',
+			folder: 'Reports/Gardener',
+			content: '# Background Done',
+			diffLines: [{ type: 'added', text: '# Background Done' }],
+			tokensUsed: 20,
+			taskSummaryCount: 0,
+			inboxSummaryCount: 0,
+		});
+		await Promise.resolve();
+		await Promise.resolve();
+		flushSync();
+
+		expect(container.querySelector('.lumina-health-report-btn__dot')).not.toBeNull();
+		reportBtn.click();
+		flushSync();
+		expect(container.querySelector('.lumina-health-preview-wrap')).not.toBeNull();
+
+		// 2) 새로 생성 시작 후 패널 내부의 명시적 취소 버튼 클릭 -> 요청 중단
+		const draftBtn2 = Array.from(container.querySelectorAll('button')).find((b) =>
+			b.textContent?.includes(t('vaultHealth.gardenerDraftBtn')),
+		) as HTMLButtonElement;
+		draftBtn2.click();
+		flushSync();
+		expect(capturedSignal?.aborted).toBe(false);
+
+		const cancelBtn = Array.from(
+			container.querySelectorAll('.lumina-health-action-controls button'),
+		).find((b) => b.textContent?.trim() === t('common.cancel')) as HTMLButtonElement;
+		cancelBtn.click();
+		flushSync();
+		expect(capturedSignal?.aborted).toBe(true);
+
+		rejectReport(new DOMException('Aborted', 'AbortError'));
+		await Promise.resolve();
+		await Promise.resolve();
+		expect(logErrorSpy).not.toHaveBeenCalled();
+
+		// 3) 다시 생성 시작 후 프로젝트 전환 -> silent abort
+		const draftBtn3 = Array.from(container.querySelectorAll('button')).find((b) =>
+			b.textContent?.includes(t('vaultHealth.gardenerDraftBtn')),
+		) as HTMLButtonElement;
+		draftBtn3.click();
+		flushSync();
+		expect(capturedSignal?.aborted).toBe(false);
+
+		setActiveProject('proj-2');
+		flushSync();
+		expect(capturedSignal?.aborted).toBe(true);
+	});
+
+	it('개요 탭 AI 정리 리포트 패널은 자동 해석 모델을 표시하고, 사용자가 모델을 선택하면 생성 요청에 전달되며 생성 중에는 비활성화된다', async () => {
+		vi.spyOn(healthPersistence, 'hydrateHealthReportFromDisk').mockResolvedValue(true);
+		vi.spyOn(healthPersistence, 'saveHealthReportCache').mockResolvedValue(undefined);
+
+		let capturedOpts: Parameters<typeof gardenerReportService.proposeWeeklyGardenerReport>[2] | undefined;
+		let resolveReport!: (val: gardenerReportService.GardenerReportProposal) => void;
+		vi.spyOn(gardenerReportService, 'proposeWeeklyGardenerReport').mockImplementation(
+			(_app, _plugin, opts) => {
+				capturedOpts = opts;
+				return new Promise((resolve) => {
+					resolveReport = resolve;
+				});
+			},
+		);
+
+		setHealthReport(createSampleReport(), DEFAULT_PROJECT_ID);
+
+		const plugin = createMockPlugin();
+		plugin.settings.connections.providers = [
+			{
+				id: 'prov-openai',
+				type: 'openai',
+				credential: 'sk-test',
+				baseUrl: '',
+				availableModels: ['gpt-4o-mini', 'gpt-4.1'],
+				isVerified: true,
+			},
+		];
+		plugin.settings.connections.taskProviderId = 'prov-openai';
+		plugin.settings.connections.taskModelId = 'gpt-4o-mini';
+
+		mounted = mount(VaultHealthPanel, { target: container, props: { plugin } });
+		flushSync();
+
+		const reportBtn = container.querySelector('.lumina-health-report-btn') as HTMLButtonElement;
+		reportBtn.click();
+		flushSync();
+
+		const modelSelect = container.querySelector<HTMLSelectElement>(
+			'select[data-gardener-model-select="true"]',
+		)!;
+		expect(modelSelect).not.toBeNull();
+		// 자동 옵션에 실제 사용될 프로바이더·모델이 직관적으로 표시되어야 함
+		expect(modelSelect.options[0]?.textContent).toContain('[OpenAI (GPT)] gpt-4o-mini');
+
+		// 특정 모델 선택 후 탭을 갔다 와도 선택 상태 유지
+		modelSelect.value = 'prov-openai::gpt-4.1';
+		modelSelect.dispatchEvent(new Event('change', { bubbles: true }));
+		flushSync();
+		expect(getHealthState().gardenerReportSession.providerId).toBe('prov-openai');
+		expect(getHealthState().gardenerReportSession.modelId).toBe('gpt-4.1');
+
+		(container.querySelector('.lumina-health-tab[data-tab="duplicates"]') as HTMLButtonElement).click();
+		flushSync();
+		(container.querySelector('.lumina-health-tab[data-tab="overview"]') as HTMLButtonElement).click();
+		flushSync();
+
+		const restoredSelect = container.querySelector<HTMLSelectElement>(
+			'select[data-gardener-model-select="true"]',
+		)!;
+		expect(restoredSelect.value).toBe('prov-openai::gpt-4.1');
+
+		// 생성 시작 시 선택한 providerId/modelId 전달 및 드롭다운 비활성화
+		const draftBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+			b.textContent?.includes(t('vaultHealth.gardenerDraftBtn')),
+		) as HTMLButtonElement;
+		draftBtn.click();
+		flushSync();
+
+		expect(restoredSelect.disabled).toBe(true);
+		expect(capturedOpts?.providerId).toBe('prov-openai');
+		expect(capturedOpts?.modelId).toBe('gpt-4.1');
+
+		resolveReport({
+			targetPath: 'Reports/Gardener/Gardener Report 2026-12-29.md',
+			folder: 'Reports/Gardener',
+			content: '# Report',
+			diffLines: [{ type: 'added', text: '# Report' }],
+			tokensUsed: 15,
+			taskSummaryCount: 0,
+			inboxSummaryCount: 0,
+		});
+		await Promise.resolve();
+		await Promise.resolve();
+		flushSync();
+
+		expect(restoredSelect.disabled).toBe(false);
 	});
 });
