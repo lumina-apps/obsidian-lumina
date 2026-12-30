@@ -13,9 +13,10 @@ import {
 	addMessageUsedSkill,
 	removeExecutingTool,
 } from '../../../core/store/chatStore';
-import type { ChatMessage, ToolCall } from '../../../shared/types/llm.types';
+import type { ChatMessage, ToolCall, ToolDefinition } from '../../../shared/types/llm.types';
 import type { MemoryWriteMode } from '../../../shared/types/memory.types';
 import { buildToolCallKey } from '../../../shared/utils/toolCallUtils';
+import { CALL_DEFERRED_TOOL_NAME } from './deferredToolManager';
 import { executeToolCall } from './toolExecutor';
 
 /** 반복 호출 감지 결과 */
@@ -27,6 +28,8 @@ export interface ExecuteAgentToolCallsOptions {
 	resolvedToolCalls: ToolCall[];
 	mcpManager: McpManager | null;
 	toolServerMap: Record<string, string>;
+	/** 지연 로딩으로 분리된 도구 스키마 맵 */
+	deferredToolsMap?: Record<string, ToolDefinition>;
 	useTextTools: boolean;
 	webSearchSettings?: WebSearchSettings;
 	signal?: AbortSignal;
@@ -91,7 +94,13 @@ export async function executeAgentToolCalls(
 			aborted = true;
 			break;
 		}
-		addExecutingTool(assistantId, { id: tc.id, name: tc.name });
+		const deferredTargetName =
+			tc.name === CALL_DEFERRED_TOOL_NAME &&
+			typeof tc.arguments?.name === 'string' &&
+			tc.arguments.name.trim()
+				? tc.arguments.name.trim()
+				: tc.name;
+		addExecutingTool(assistantId, { id: tc.id, name: deferredTargetName });
 		try {
 			// signal 전달 → 사용자 Stop 시 MCP/승인 대기 중단
 			const toolResultMsg = await executeToolCall(
@@ -111,6 +120,7 @@ export async function executeAgentToolCalls(
 						onMemoryEvent: (event) => addMessageMemoryEvent(assistantId, event),
 					}
 					: undefined,
+				opts.deferredToolsMap,
 			);
 			toolResultMessages.push(toolResultMsg);
 

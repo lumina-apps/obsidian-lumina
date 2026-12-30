@@ -140,3 +140,129 @@ export function findMatchingMemoryEntry(
 
 	return bestMatch;
 }
+
+/** 숫자/버전/날짜가 바뀐 사실 갱신 충돌 후보 임계치 */
+export const CONFLICT_VALUE_CHANGE_THRESHOLD = 0.72;
+/** 주제 중복·상충 후보 최소 유사도 임계치 */
+export const CONFLICT_TOPIC_OVERLAP_MIN = 0.45;
+
+export interface MemoryConflictCandidate {
+	entry: MemoryEntry;
+	reason: 'value-change' | 'topic-overlap';
+	score: number;
+}
+
+/** 비교용 문자열의 숫자 토큰을 플레이스홀더(`<num>`)로 마스킹합니다. */
+function maskNumericTokens(normalized: string): string {
+	return normalized.replace(/\d+(?:[.,]\d+)*/g, '<num>');
+}
+
+/** 단어 Jaccard(0.4) + 문자 바이그램 Jaccard(0.6) 기본 혼합 점수 */
+function computeLexicalBlend(normA: string, normB: string): number {
+	const wordsA = new Set(normA.split(' ').filter(Boolean));
+	const wordsB = new Set(normB.split(' ').filter(Boolean));
+	const wordSim = computeSetJaccard(wordsA, wordsB);
+
+	const compactA = normA.replace(/\s+/g, '');
+	const compactB = normB.replace(/\s+/g, '');
+	const bigramSim = computeSetJaccard(extractCharBigrams(compactA), extractCharBigrams(compactB));
+	return 0.4 * wordSim + 0.6 * bigramSim;
+}
+
+/**
+ * 새 기억 저장 시 구식화되었거나 모순 가능성이 있는 기존 기억 후보를 탐색합니다.
+ * - 숫자/버전/포트가 달라졌지만 문장 골격이 유사한 경우(`value-change`)
+ * - 표현이 부분적으로 겹치는 중위 유사도 구간(`topic-overlap`)
+ */
+export function findConflictingMemoryCandidates(
+	entries: readonly MemoryEntry[],
+	incomingContent: string,
+	options?: { maxCandidates?: number; excludeIds?: ReadonlySet<string> },
+): MemoryConflictCandidate[] {
+	const normIncoming = normalizeForComparison(incomingContent);
+	if (!normIncoming || normIncoming.length < MIN_SIMILARITY_NORMALIZED_LENGTH) {
+		return [];
+	}
+
+	const maxCandidates = Math.max(1, options?.maxCandidates ?? 3);
+	const excludeIds = options?.excludeIds;
+	const incomingNums = extractNumericTokens(normIncoming);
+	const maskedIncoming = maskNumericTokens(normIncoming);
+
+	const candidates: MemoryConflictCandidate[] = [];
+
+	for (const entry of entries) {
+		if (excludeIds?.has(entry.id)) continue;
+		const normExisting = normalizeForComparison(entry.content);
+		if (normExisting.length < MIN_SIMILARITY_NORMALIZED_LENGTH) continue;
+
+		const existingNums = extractNumericTokens(normExisting);
+		const hasNumericDifference =
+			(incomingNums.size > 0 || existingNums.size > 0) &&
+			!areSetsEqual(incomingNums, existingNums);
+
+		if (hasNumericDifference) {
+			const maskedExisting = maskNumericTokens(normExisting);
+			const maskedScore = computeLexicalBlend(maskedIncoming, maskedExisting);
+			if (maskedScore >= CONFLICT_VALUE_CHANGE_THRESHOLD) {
+				candidates.push({
+					entry,
+					reason: 'value-change',
+					score: maskedScore,
+				});
+				continue;
+			}
+		}
+
+		const rawScore = computeMemorySimilarity(incomingContent, entry.content);
+		if (rawScore >= CONFLICT_TOPIC_OVERLAP_MIN && rawScore < MEMORY_SIMILARITY_THRESHOLD) {
+			candidates.push({
+				entry,
+				reason: 'topic-overlap',
+				score: rawScore,
+			});
+		}
+	}
+
+	candidates.sort((a, b) => b.score - a.score || a.entry.id.localeCompare(b.entry.id));
+	return candidates.slice(0, maxCandidates);
+}
+
+/**
+ * 온디맨드 기억 검색용 경량 점수 계산기.
+ * 부분문자열 일치, 공백 단어 재현율, 문자 2-gram 재현율(한국어/CJK 조사 변화 대응)을 합산합니다.
+ */
+export function scoreMemorySearchQuery(entryContent: string, query: string): number {
+	const normEntry = normalizeForComparison(entryContent);
+	const normQuery = normalizeForComparison(query);
+	if (!normEntry || !normQuery) return 0;
+
+	const queryTokens = normQuery.split(' ').filter(Boolean);
+	let matchedTokens = 0;
+	for (const token of queryTokens) {
+		if (normEntry.includes(token)) {
+			matchedTokens++;
+		}
+	}
+	const tokenRecall = queryTokens.length > 0 ? matchedTokens / queryTokens.length : 0;
+
+	const compactEntry = normEntry.replace(/\s+/g, '');
+	const compactQuery = normQuery.replace(/\s+/g, '');
+	const queryBigrams = extractCharBigrams(compactQuery);
+	const entryBigrams = extractCharBigrams(compactEntry);
+	let matchedBigrams = 0;
+	for (const bg of queryBigrams) {
+		if (entryBigrams.has(bg)) {
+			matchedBigrams++;
+		}
+	}
+	const bigramRecall = queryBigrams.size > 0 ? matchedBigrams / queryBigrams.size : 0;
+
+	const substringBonus = normEntry.includes(normQuery) ? 0.5 : 0;
+	// 의미 없는 단일 바이그램 우연 일치는 제외해 노이즈 결과를 줄임
+	if (substringBonus === 0 && tokenRecall === 0 && bigramRecall < 0.3) {
+		return 0;
+	}
+
+	return substringBonus + 0.6 * tokenRecall + 0.4 * bigramRecall;
+}

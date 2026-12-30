@@ -15,6 +15,8 @@ export { formatRagContext, type FormatRagContextOptions } from './contextFormatt
 export interface WeightedSearchQuery {
 	query: string;
 	weight: number;
+	/** true이면 BM25/전문 검색을 생략하고 벡터 채널만 Additive RRF로 병합 (HyDE 가상 문서용) */
+	vectorOnly?: boolean;
 }
 
 export interface SearchVaultOptions {
@@ -126,6 +128,7 @@ async function evaluateSingleQuery(
 	vectorLimitOverride?: number,
 	excludedPaths?: string[],
 	corpusDf?: ReadonlyMap<string, number>,
+	vectorOnly = false,
 ): Promise<{
 	candidates: Map<string, SingleQueryCandidate>;
 	maxBm25Score: number;
@@ -168,10 +171,10 @@ async function evaluateSingleQuery(
 		}
 	}
 
-	// 상위 청크 대상 BM25 점수 계산 (alpha >= 1 순수 벡터 검색 시 생략)
+	// 상위 청크 대상 BM25 점수 계산 (alpha >= 1 순수 벡터 검색 또는 vectorOnly HyDE 시 생략)
 	const bm25ScoreMap = new Map<string, number>();
 	let maxBm25Score = 0.0001;
-	if (alpha < 1 && queryText.trim().length > 0) {
+	if (!vectorOnly && alpha < 1 && queryText.trim().length > 0) {
 		const bm25Candidates: ParentChunk[] = [];
 		const fulltextLimit = Math.max(50, topK * 5);
 		const fulltextHits = hasExclusions
@@ -263,7 +266,8 @@ async function evaluateSingleQuery(
 		const bRank = bm25RankMap.get(entry.parentId)!;
 		const vScore = entry.vectorScore > 0 ? 1 / (RRF_K + vRank) : 0;
 		const bScore = entry.bm25Score > 0 ? 1 / (RRF_K + bRank) : 0;
-		const rrfScore = alpha * vScore + (1 - alpha) * bScore;
+		// vectorOnly(HyDE) 시 주 쿼리 벡터 채널과 동일한 alpha 스케일을 유지해 점수 부풀림 방지
+		const rrfScore = vectorOnly ? alpha * vScore : alpha * vScore + (1 - alpha) * bScore;
 		// alpha 극단값(0/1)에서 가중치가 0인 축에만 매칭된 0점 문서를 제외
 		if (rrfScore <= 0) continue;
 
@@ -369,7 +373,7 @@ export async function searchVault(
 	const hasNonEmptyQuery = query.trim().length > 0;
 	const validExtras = hasNonEmptyQuery
 		? (options?.extraQueries ?? [])
-				.filter(eq => eq.query.trim().length > 0 && eq.weight > 0)
+				.filter(eq => eq.query.trim().length > 0 && eq.weight > 0 && (!eq.vectorOnly || alpha > 0))
 				.slice(0, 2)
 		: [];
 
@@ -428,6 +432,7 @@ export async function searchVault(
 			Math.max(30, topK * 4),
 			options?.excludedPaths,
 			options?.corpusDf,
+			Boolean(extraQuery.vectorOnly),
 		);
 		if (extraEval.maxBm25Score > globalMaxBm25) {
 			globalMaxBm25 = extraEval.maxBm25Score;

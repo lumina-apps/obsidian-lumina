@@ -17,11 +17,12 @@ vi.mock('../../rag/reranker', () => ({
 vi.mock('../../rag/queryOptimizer', () => ({
 	optimizeSearchQueries: vi.fn(),
 	generateBroadFallbackQuery: vi.fn(),
+	generateCragFallbackPlan: vi.fn(),
 }));
 
 import { searchVault } from '../../rag/search';
 import { rerankChunks } from '../../rag/reranker';
-import { optimizeSearchQueries, generateBroadFallbackQuery } from '../../rag/queryOptimizer';
+import { optimizeSearchQueries, generateCragFallbackPlan } from '../../rag/queryOptimizer';
 import { resolveRagSearchFlag, performRagSearch } from './ragSearchHelper';
 
 function makeResult(id: string, path: string, text: string, score = 0.8, rawVectorScore = 0.8): SearchResult {
@@ -197,7 +198,11 @@ describe('ragSearchHelper', () => {
 				.mockResolvedValueOnce([lowConf])
 				.mockResolvedValueOnce([fallbackHit]);
 
-			vi.mocked(generateBroadFallbackQuery).mockResolvedValueOnce('broad fallback query');
+			const hydeText = '가상 노트 본문 내용입니다. 충분히 긴 개념 설명 문장을 포함하고 있습니다.';
+			vi.mocked(generateCragFallbackPlan).mockResolvedValueOnce({
+				broadQuery: 'broad fallback query',
+				hydeDocument: hydeText,
+			});
 			vi.mocked(rerankChunks).mockResolvedValueOnce([fallbackHit]);
 
 			const steps: RagPipelineStep[] = [];
@@ -211,8 +216,13 @@ describe('ragSearchHelper', () => {
 			});
 
 			expect(optimizeSearchQueries).toHaveBeenCalledTimes(1);
-			expect(generateBroadFallbackQuery).toHaveBeenCalledTimes(1);
+			expect(generateCragFallbackPlan).toHaveBeenCalledTimes(1);
 			expect(searchVault).toHaveBeenCalledTimes(2);
+			expect(vi.mocked(searchVault).mock.calls[1][8]).toEqual(
+				expect.objectContaining({
+					extraQueries: [{ query: hydeText, weight: 0.5, vectorOnly: true }],
+				}),
+			);
 			expect(rerankChunks).toHaveBeenCalledTimes(1);
 			// mergeSearchResults가 1차 결과와 CRAG 폴백(0.7 가중치)을 비파괴 병합해 리랭커로 넘겼는지 검증
 			const mergedPassedToReranker = vi.mocked(rerankChunks).mock.calls[0][1];
@@ -294,6 +304,85 @@ describe('ragSearchHelper', () => {
 
 			const callArgs = vi.mocked(searchVault).mock.calls[0];
 			expect(callArgs[7]).toEqual(['Projects/a.md', 'v1.0/sub/doc.md', 'exact.md']);
+		});
+
+		it('hybridAlpha = 0(순수 BM25)일 때 CRAG 폴백은 vectorOnly HyDE를 전달하지 않는다', async () => {
+			const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
+			settings.rag.topK = 2;
+			settings.rag.hybridAlpha = 0;
+			settings.rag.enableCragFallback = true;
+			settings.connections.providers = [
+				{
+					id: 'p-task',
+					type: 'openai',
+					credential: 'sk-1',
+					availableModels: ['gpt-4o-mini'],
+					isVerified: true,
+				},
+			];
+			settings.connections.taskProviderId = 'p-task';
+			settings.connections.taskModelId = 'gpt-4o-mini';
+
+			vi.mocked(searchVault)
+				.mockResolvedValueOnce([])
+				.mockResolvedValueOnce([makeResult('c-fb', 'fb.md', 'bm25 hit', 0.5, 0)]);
+			vi.mocked(generateCragFallbackPlan).mockResolvedValueOnce({
+				broadQuery: 'broad bm25 query',
+				hydeDocument: '충분히 긴 가상 문서이지만 순수 BM25 모드에서는 전달되지 않아야 합니다.',
+			});
+
+			await performRagSearch({
+				userText: '질문',
+				rag: settings.rag,
+				connections: settings.connections,
+				existingContext: undefined,
+				indexer: makeIndexer(['fb.md']),
+			});
+
+			expect(searchVault).toHaveBeenCalledTimes(2);
+			const fallbackOpts = vi.mocked(searchVault).mock.calls[1][8];
+			expect(fallbackOpts?.extraQueries).toBeUndefined();
+		});
+
+		it('CRAG 응답에 broadQuery가 없고 유효한 hydeDocument만 있으면 벡터 전용(alpha=1.0) 폴백을 수행한다', async () => {
+			const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
+			settings.rag.topK = 2;
+			settings.rag.hybridAlpha = 0.5;
+			settings.rag.enableCragFallback = true;
+			settings.connections.providers = [
+				{
+					id: 'p-task',
+					type: 'openai',
+					credential: 'sk-1',
+					availableModels: ['gpt-4o-mini'],
+					isVerified: true,
+				},
+			];
+			settings.connections.taskProviderId = 'p-task';
+			settings.connections.taskModelId = 'gpt-4o-mini';
+
+			const hydeText = '최종 일관성은 분산 환경에서 복제본이 점진적으로 동일한 상태에 수렴하는 모델입니다.';
+			vi.mocked(searchVault)
+				.mockResolvedValueOnce([])
+				.mockResolvedValueOnce([makeResult('c-h', 'concept.md', '일관성 개념', 0.8, 0.8)]);
+			vi.mocked(generateCragFallbackPlan).mockResolvedValueOnce({
+				broadQuery: null,
+				hydeDocument: hydeText,
+			});
+
+			const res = await performRagSearch({
+				userText: '최종 일관성',
+				rag: settings.rag,
+				connections: settings.connections,
+				existingContext: undefined,
+				indexer: makeIndexer(['concept.md']),
+			});
+
+			expect(searchVault).toHaveBeenCalledTimes(2);
+			const fallbackCall = vi.mocked(searchVault).mock.calls[1];
+			expect(fallbackCall[0]).toBe(hydeText);
+			expect(fallbackCall[6]).toBe(1.0);
+			expect(res.ragContext).toContain('[concept.md]');
 		});
 	});
 });

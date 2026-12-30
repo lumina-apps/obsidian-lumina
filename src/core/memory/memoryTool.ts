@@ -13,18 +13,23 @@ import { withAbort } from '../../shared/utils/asyncUtils';
 import { approvalManager } from '../store/approvalStore';
 import type { MemoryManager } from './memoryManager';
 import { normalizeMemoryContent } from './memoryParser';
-import { findMatchingMemoryEntry } from './memorySimilarity';
+import {
+	findConflictingMemoryCandidates,
+	findMatchingMemoryEntry,
+} from './memorySimilarity';
 
 /** toolServerMap 식별자 */
 export const LONG_TERM_MEMORY_SERVER_ID = '__long_term_memory__';
 export const SAVE_MEMORY_TOOL_NAME = 'lumina_save_memory';
 export const UPDATE_MEMORY_TOOL_NAME = 'lumina_update_memory';
 export const DELETE_MEMORY_TOOL_NAME = 'lumina_delete_memory';
+export const SEARCH_MEMORY_TOOL_NAME = 'lumina_search_memory';
 
 const MEMORY_TOOL_NAMES = new Set([
 	SAVE_MEMORY_TOOL_NAME,
 	UPDATE_MEMORY_TOOL_NAME,
 	DELETE_MEMORY_TOOL_NAME,
+	SEARCH_MEMORY_TOOL_NAME,
 ]);
 
 /** 도구 이름이 장기메모리 내장 도구인지 확인합니다. */
@@ -103,6 +108,36 @@ export function getLongTermMemoryToolDefinitions(): ToolDefinition[] {
 	];
 }
 
+/** 장기메모리 읽기 전용 검색 도구 정의 반환 (read/edit 모드 공통) */
+export function getLongTermMemoryReadToolDefinitions(): ToolDefinition[] {
+	return [
+		{
+			name: SEARCH_MEMORY_TOOL_NAME,
+			description:
+				'Search all stored cross-session long-term memories (including older entries omitted from the prompt due to token budget).',
+			inputSchema: {
+				type: 'object',
+				properties: {
+					query: {
+						type: 'string',
+						description: 'Keywords or phrase to search for in long-term memories.',
+					},
+					scope: {
+						type: 'string',
+						enum: ['all', 'global', 'project'],
+						description: 'Optional memory scope to search (default: "all").',
+					},
+					limit: {
+						type: 'number',
+						description: 'Optional maximum number of matching entries to return (default: 10, max: 20).',
+					},
+				},
+				required: ['query'],
+			},
+		},
+	];
+}
+
 /** scope 인자 검증 및 정규화 */
 function parseScopeArg(raw: unknown): MemoryScope {
 	if (raw === 'global' || raw === 'project') {
@@ -137,6 +172,32 @@ export async function executeLongTermMemoryTool(
 	const manager = ctx.memoryManager;
 	if (!manager) {
 		throw new Error('Long-term memory manager is not initialized or disabled.');
+	}
+
+	if (toolName === SEARCH_MEMORY_TOOL_NAME) {
+		const query = typeof args.query === 'string' ? args.query.trim() : '';
+		if (!query) {
+			throw new Error('Missing required argument: "query".');
+		}
+		const rawScope = args.scope;
+		const searchScope: 'all' | MemoryScope =
+			rawScope === 'global' || rawScope === 'project' || rawScope === 'all'
+				? rawScope
+				: 'all';
+		const rawLimit = typeof args.limit === 'number' && Number.isFinite(args.limit) ? args.limit : undefined;
+
+		const matches = await manager.searchMemories(query, {
+			scope: searchScope,
+			projectId: ctx.projectId,
+			limit: rawLimit,
+		});
+		if (matches.length === 0) {
+			return { text: `No matching long-term memories found for "${query}".` };
+		}
+		const lines = matches.map((m) => `- [${m.entry.id}] (${m.entry.scope}) ${m.entry.content}`);
+		return {
+			text: `[Long-Term Memory Search Results (${matches.length})]\n${lines.join('\n')}`,
+		};
 	}
 
 	const scope = parseScopeArg(args.scope);
@@ -180,8 +241,23 @@ export async function executeLongTermMemoryTool(
 		}
 
 		const result = await manager.saveMemory(scope, content, ctx.projectId, ctx.projectName);
+		let responseText = `[Memory Saved: ${result.entry.id} (${scope})] ${result.entry.content}`;
+		if (!result.deduplicated) {
+			const conflicts = findConflictingMemoryCandidates(currentScope.entries, content, {
+				excludeIds: new Set([result.entry.id]),
+			});
+			if (conflicts.length > 0) {
+				const conflictLines = conflicts.map((c) => `- [${c.entry.id}] ${c.entry.content}`);
+				responseText += [
+					'',
+					'[Potential Outdated/Conflicting Memories]',
+					...conflictLines,
+					`If any entry above is now outdated or contradicted, call \`${DELETE_MEMORY_TOOL_NAME}\` on that ID (or \`${UPDATE_MEMORY_TOOL_NAME}\` to consolidate).`,
+				].join('\n');
+			}
+		}
 		return {
-			text: `[Memory Saved: ${result.entry.id} (${scope})] ${result.entry.content}`,
+			text: responseText,
 			...(result.deduplicated ? {} : { event: result.event }),
 		};
 	}

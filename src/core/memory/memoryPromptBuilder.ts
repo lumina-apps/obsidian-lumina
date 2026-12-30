@@ -28,7 +28,7 @@ function formatEntries(entries: readonly MemoryEntry[]): string {
  */
 export function buildLongTermMemoryPrompt(
 	snapshot: MemorySnapshot,
-	opts: { canWrite: boolean },
+	opts: { canWrite: boolean; canSearch?: boolean },
 ): string {
 	const hasEntries = snapshot.totalCount > 0;
 	if (!hasEntries && !opts.canWrite) {
@@ -47,8 +47,17 @@ export function buildLongTermMemoryPrompt(
 			`<project_memory name="${escapeXmlAttr(projectName)}">`,
 			formatEntries(snapshot.projectScope.entries),
 			'</project_memory>',
-			'</long_term_memory>',
 		);
+		if (snapshot.truncated && opts.canSearch) {
+			const omittedLabel =
+				typeof snapshot.omittedCount === 'number' && snapshot.omittedCount > 0
+					? String(snapshot.omittedCount)
+					: 'Some';
+			sections.push(
+				`[Note: ${omittedLabel} older memories omitted due to token budget. Call \`lumina_search_memory\` to search all stored entries.]`,
+			);
+		}
+		sections.push('</long_term_memory>');
 	}
 
 	if (opts.canWrite) {

@@ -234,4 +234,25 @@ describe('MemoryManager', () => {
 		manager.destroy();
 		expect(vault.offref).toHaveBeenCalledTimes(4);
 	});
+
+	it('searchMemories는 토큰 예산 초과로 잘린 오래된 기억도 검색하고 snapshot은 omittedCount를 반환한다', async () => {
+		const { plugin } = createInMemoryVaultPlugin();
+		if (plugin.settings.memory) {
+			plugin.settings.memory.maxTotalTokens = 200;
+		}
+		const manager = new MemoryManager(plugin);
+
+		await manager.saveMemory('global', '아주 오래된 핵심 선호: 타입스크립트 strict 모드 사용');
+		for (let i = 0; i < 30; i++) {
+			await manager.saveMemory('global', `최근 추가된 일반 메모 항목 번호 ${i} — 충분한 길이를 가진 테스트 문장입니다`);
+		}
+
+		const snapshot = await manager.getSnapshot();
+		expect(snapshot.truncated).toBe(true);
+		expect(snapshot.omittedCount).toBeGreaterThan(0);
+
+		const results = await manager.searchMemories('strict 타입스크립트', { scope: 'global' });
+		expect(results.length).toBeGreaterThan(0);
+		expect(results[0].entry.content).toContain('strict');
+	});
 });

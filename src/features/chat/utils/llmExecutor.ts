@@ -127,6 +127,7 @@ export async function executeLlmCall(
 			chatSettings,
 			mcpManager: plugin.mcpManager ?? null,
 			toolServerMap,
+			deferredToolsMap: ctx.deferredToolsMap,
 			useTextTools,
 			signal,
 			webSearchSettings: plugin.settings.webSearch,

@@ -65,6 +65,26 @@ describe('memoryPromptBuilder', () => {
 			expect(block).toContain('<project_memory name="Novel">\n- [m2] 주인공 이름은 서진\n</project_memory>');
 			expect(block).toContain('[Long-Term Memory Instruction]');
 		});
+
+		it('truncated이고 canSearch=true일 때만 lumina_search_memory 안내 라인을 포함한다', () => {
+			const truncatedSnapshot: MemorySnapshot = {
+				...populatedSnapshot,
+				truncated: true,
+				omittedCount: 5,
+			};
+			const withSearch = buildLongTermMemoryPrompt(truncatedSnapshot, {
+				canWrite: false,
+				canSearch: true,
+			});
+			expect(withSearch).toContain('5 older memories omitted due to token budget');
+			expect(withSearch).toContain('lumina_search_memory');
+
+			const notTruncated = buildLongTermMemoryPrompt(populatedSnapshot, {
+				canWrite: false,
+				canSearch: true,
+			});
+			expect(notTruncated).not.toContain('lumina_search_memory');
+		});
 	});
 
 	describe('injectMemoryIntoSystemMessages', () => {

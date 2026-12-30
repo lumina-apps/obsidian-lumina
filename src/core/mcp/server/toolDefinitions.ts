@@ -153,6 +153,28 @@ export function getToolDefinitions(settings: LuminaSettings): ToolDefinition[] {
 					query: { type: 'string', description: t('mcpServerTools.rag_search.argQuery') },
 					top_k: { type: 'number', description: t('mcpServerTools.rag_search.argTopK') },
 					min_similarity: { type: 'number', description: t('mcpServerTools.rag_search.argMinSimilarity') },
+					folder: {
+						type: 'string',
+						description: 'Optional vault folder path prefix to restrict search scope (includes subfolders, e.g. "Projects/Alpha").',
+					},
+					tags: {
+						type: 'array',
+						items: { type: 'string' },
+						description: 'Optional list of tags to filter notes by (AND logic; hierarchical tags match subtags, e.g. "#project" matches "#project/alpha").',
+					},
+					startDate: {
+						type: 'string',
+						description: 'Optional inclusive start date filter in YYYY-MM-DD format (local timezone).',
+					},
+					endDate: {
+						type: 'string',
+						description: 'Optional inclusive end date filter in YYYY-MM-DD format (local timezone).',
+					},
+					dateField: {
+						type: 'string',
+						enum: ['mtime', 'ctime'],
+						description: 'Optional file timestamp field for startDate/endDate filtering: "mtime" (modified time, default) or "ctime" (created time).',
+					},
 				},
 				required: ['query'],
 			},

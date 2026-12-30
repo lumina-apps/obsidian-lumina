@@ -2,9 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
 	optimizeSearchQueries,
 	generateBroadFallbackQuery,
+	generateCragFallbackPlan,
 	sanitizeRewrittenQueries,
 	resetQueryOptimizerCircuitBreaker,
 } from './queryOptimizer';
+import { parseCragFallbackPlan } from './utils/queryOutputParser';
 import type { LLMProviderConfig } from '../../shared/types/settings.types';
 import { createProvider } from '../../core/llm-providers';
 
@@ -290,6 +292,97 @@ Thinking about the user's follow-up query...
 				modelId: 'gpt-4o-mini',
 			});
 			expect(failQuery).toBeNull();
+		});
+	});
+
+	describe('parseCragFallbackPlan & generateCragFallbackPlan', () => {
+		it('<q>와 <hyde>를 분리 파싱하고 <think> 블록을 제거한다', () => {
+			const raw = `<think>개념 질문이므로 가상 문서를 작성한다.</think>
+<q>hybrid search RRF fusion</q>
+<hyde>하이브리드 검색은 벡터 코사인 유사도와 BM25 키워드 점수를 상호 순위 융합(RRF)으로 결합해 검색 정밀도를 높입니다.</hyde>`;
+			const parsed = parseCragFallbackPlan(raw, '하이브리드 검색이 뭐야?');
+			expect(parsed.broadQuery).toBe('hybrid search RRF fusion');
+			expect(parsed.hydeDocument).toBe('하이브리드 검색은 벡터 코사인 유사도와 BM25 키워드 점수를 상호 순위 융합(RRF)으로 결합해 검색 정밀도를 높입니다.');
+			expect(parsed.thinkingOnly).toBe(false);
+		});
+
+		it('<hyde>가 생략되었거나 평문만 출력되어도 broadQuery는 정상 파싱되고 hydeDocument는 null이다', () => {
+			const parsed = parseCragFallbackPlan('<q>payment gateway timeout retry</q>', '결제 타임아웃 처리');
+			expect(parsed.broadQuery).toBe('payment gateway timeout retry');
+			expect(parsed.hydeDocument).toBeNull();
+
+			const plain = parseCragFallbackPlan('벡터 검색 임베딩 오라마', 'Orama 검색 원리');
+			expect(plain.broadQuery).toBe('벡터 검색 임베딩 오라마');
+			expect(plain.hydeDocument).toBeNull();
+		});
+
+		it('너무 짧거나 길거나 거부문·예시 에코인 <hyde>는 폐기하고 <q>는 보존한다', () => {
+			const tooShort = parseCragFallbackPlan(
+				'<q>cache invalidation strategy</q>\n<hyde>Too short excerpt.</hyde>',
+				'캐시 무효화 방법',
+			);
+			expect(tooShort.broadQuery).toBe('cache invalidation strategy');
+			expect(tooShort.hydeDocument).toBeNull();
+
+			const tooLong = parseCragFallbackPlan(
+				`<q>cache invalidation strategy</q>\n<hyde>${'a'.repeat(420)}</hyde>`,
+				'캐시 무효화 방법',
+			);
+			expect(tooLong.broadQuery).toBe('cache invalidation strategy');
+			expect(tooLong.hydeDocument).toBeNull();
+
+			const refusal = parseCragFallbackPlan(
+				'<q>cache invalidation strategy</q>\n<hyde>I cannot fulfill this request because I do not have access to your notes.</hyde>',
+				'캐시 무효화 방법',
+			);
+			expect(refusal.broadQuery).toBe('cache invalidation strategy');
+			expect(refusal.hydeDocument).toBeNull();
+
+			const echo = parseCragFallbackPlan(
+				'<q>cache invalidation strategy</q>\n<hyde>Archived application logs are retained according to the configured retention policy before automatic rotation or deletion.</hyde>',
+				'캐시 무효화 방법',
+			);
+			expect(echo.broadQuery).toBe('cache invalidation strategy');
+			expect(echo.hydeDocument).toBeNull();
+		});
+
+		it('<hyde>만 유효하게 출력된 경우 <hyde>가 평문 broadQuery로 오파싱되지 않는다', () => {
+			const hydeOnly = parseCragFallbackPlan(
+				'<hyde>분산 시스템에서 최종 일관성은 일정 시간이 지나면 모든 복제본이 동일한 상태에 수렴함을 보장합니다.</hyde>',
+				'최종 일관성 설명',
+			);
+			expect(hydeOnly.broadQuery).toBeNull();
+			expect(hydeOnly.hydeDocument).toContain('최종 일관성');
+		});
+
+		it('generateCragFallbackPlan은 정상 응답에서 broadQuery와 hydeDocument를 반환하고 연속 실패 시 서킷 브레이커가 동작한다', async () => {
+			const mockProvider = {
+				chat: vi.fn()
+					.mockResolvedValueOnce({
+						content: '<q>eventual consistency distributed</q>\n<hyde>분산 시스템에서 최종 일관성은 네트워크 지연 이후 모든 노드가 동일한 값에 수렴하는 일관성 모델입니다.</hyde>',
+					})
+					.mockRejectedValueOnce(new Error('fail-1'))
+					.mockRejectedValueOnce(new Error('fail-2'))
+					.mockRejectedValueOnce(new Error('fail-3')),
+			};
+			vi.mocked(createProvider).mockReturnValue(mockProvider as unknown as ReturnType<typeof createProvider>);
+
+			const okPlan = await generateCragFallbackPlan({
+				userText: '최종 일관성이란?',
+				providerConfig: mockConfig,
+				modelId: 'gpt-4o-mini',
+			});
+			expect(okPlan).toEqual({
+				broadQuery: 'eventual consistency distributed',
+				hydeDocument: '분산 시스템에서 최종 일관성은 네트워크 지연 이후 모든 노드가 동일한 값에 수렴하는 일관성 모델입니다.',
+			});
+
+			// 연속 3회 실패 후 4번째 호출은 서킷 오픈으로 즉시 null 반환(chat 호출 생략)
+			expect(await generateCragFallbackPlan({ userText: 'q1', providerConfig: mockConfig, modelId: 'gpt-4o-mini' })).toBeNull();
+			expect(await generateCragFallbackPlan({ userText: 'q2', providerConfig: mockConfig, modelId: 'gpt-4o-mini' })).toBeNull();
+			expect(await generateCragFallbackPlan({ userText: 'q3', providerConfig: mockConfig, modelId: 'gpt-4o-mini' })).toBeNull();
+			expect(await generateCragFallbackPlan({ userText: 'q4', providerConfig: mockConfig, modelId: 'gpt-4o-mini' })).toBeNull();
+			expect(mockProvider.chat).toHaveBeenCalledTimes(4);
 		});
 	});
 });

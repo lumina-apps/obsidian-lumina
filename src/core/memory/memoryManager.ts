@@ -27,7 +27,7 @@ import {
 	resolveMemoryFilePath,
 	resolveMemoryPreferences,
 } from './memorySettings';
-import { findMatchingMemoryEntry } from './memorySimilarity';
+import { findMatchingMemoryEntry, scoreMemorySearchQuery } from './memorySimilarity';
 import { readMemoryFile, writeMemoryFile } from './memoryStoreFile';
 
 /** 기본 스냅샷 캐시 유효 시간 (10초) */
@@ -237,6 +237,10 @@ export class MemoryManager {
 			prefs.maxTotalTokens,
 		);
 
+		const totalCount = budgeted.globalEntries.length + budgeted.projectEntries.length;
+		const fullCount = globalData.entries.length + projectData.entries.length;
+		const omittedCount = Math.max(0, fullCount - totalCount);
+
 		return {
 			globalScope: {
 				scope: 'global',
@@ -252,10 +256,47 @@ export class MemoryManager {
 				entries: budgeted.projectEntries,
 				estimatedTokens: budgeted.projectTokens,
 			},
-			totalCount: budgeted.globalEntries.length + budgeted.projectEntries.length,
+			totalCount,
 			totalEstimatedTokens: budgeted.globalTokens + budgeted.projectTokens,
 			truncated: budgeted.truncated,
+			...(omittedCount > 0 ? { omittedCount } : {}),
 		};
+	}
+
+	/**
+	 * 토큰 예산 트림 전 전체 장기메모리 항목을 대상으로 경량 키워드/2-gram 검색을 수행합니다.
+	 */
+	async searchMemories(
+		query: string,
+		options?: { scope?: 'all' | MemoryScope; projectId?: string; limit?: number },
+	): Promise<Array<{ entry: MemoryEntry; score: number }>> {
+		const trimmedQuery = query.trim();
+		if (!trimmedQuery) return [];
+
+		const scopeOption = options?.scope ?? 'all';
+		const limit = Math.max(1, Math.min(20, Math.floor(options?.limit ?? 10)));
+
+		const candidates: MemoryEntry[] = [];
+		if (scopeOption === 'all' || scopeOption === 'global') {
+			const globalData = await this.getScopeEntries('global');
+			candidates.push(...globalData.entries);
+		}
+		if (scopeOption === 'all' || scopeOption === 'project') {
+			const projCtx = this.resolveProjectContext(options?.projectId);
+			const projectData = await this.getScopeEntries('project', projCtx.projectId);
+			candidates.push(...projectData.entries);
+		}
+
+		const scored: Array<{ entry: MemoryEntry; score: number }> = [];
+		for (const entry of candidates) {
+			const score = scoreMemorySearchQuery(entry.content, trimmedQuery);
+			if (score > 0) {
+				scored.push({ entry, score });
+			}
+		}
+
+		scored.sort((a, b) => b.score - a.score || a.entry.id.localeCompare(b.entry.id));
+		return scored.slice(0, limit);
 	}
 
 	/** 스코프 파일이 없으면 기본 템플릿을 생성하고 경로를 반환합니다. */

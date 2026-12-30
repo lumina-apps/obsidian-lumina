@@ -16,6 +16,14 @@ const EXAMPLE_ECHO_BLOCKLIST = new Set([
 	'log retention period archive policy',
 ]);
 
+const MIN_HYDE_CHARS = 40;
+const MAX_HYDE_CHARS = 400;
+
+/** CRAG HyDE 프롬프트 예시 문구 에코 차단 목록 */
+const HYDE_EXAMPLE_ECHO_BLOCKLIST = new Set([
+	'archived application logs are retained according to the configured retention policy before automatic rotation or deletion.',
+]);
+
 export interface ParsedQueriesResult {
 	queries: string[];
 	/** 모델이 원문과 동일한 정상 쿼리만 출력해 재작성이 불필요했던 경우 */
@@ -266,4 +274,106 @@ export function sanitizeRewrittenQueries(
 	maxQueries: number = 2,
 ): string[] {
 	return parseRewrittenQueries(rawOutput, originalQuery, maxQueries).queries;
+}
+
+export interface ParsedCragFallbackResult {
+	broadQuery: string | null;
+	hydeDocument: string | null;
+	matchedOriginalOnly: boolean;
+	thinkingOnly: boolean;
+	cleanedPreview: string;
+}
+
+/** `<hyde>` 태그에서 추출된 가상 문서 스니펫을 살균·검증합니다. */
+function cleanAndValidateHydeDocument(
+	rawHyde: string,
+	normOriginal: string,
+): string | null {
+	let text = rawHyde
+		.replace(/```[^\n]*\n?/g, '')
+		.replace(/```/g, '')
+		.replace(/\s+/g, ' ')
+		.trim()
+		.replace(/^\*\*([\s\S]+)\*\*$/, '$1')
+		.replace(/^`([\s\S]+)`$/, '$1')
+		.trim();
+
+	if (
+		(text.startsWith('"') && text.endsWith('"') && text.length >= 2) ||
+		(text.startsWith("'") && text.endsWith("'") && text.length >= 2)
+	) {
+		text = text.slice(1, -1).trim();
+	}
+
+	if (text.length < MIN_HYDE_CHARS || text.length > MAX_HYDE_CHARS) {
+		return null;
+	}
+	if (REFUSAL_OR_META_PATTERNS.some(re => re.test(text))) {
+		return null;
+	}
+
+	const normText = text.toLowerCase().replace(/\s+/g, ' ');
+	if (HYDE_EXAMPLE_ECHO_BLOCKLIST.has(normText) || normText === normOriginal) {
+		return null;
+	}
+
+	return text;
+}
+
+/**
+ * CRAG 폴백 응답에서 `<q>` 키워드 쿼리와 선택적 `<hyde>` 가상 문서를 분리 파싱합니다.
+ * `<hyde>` 구간을 제거한 뒤 기존 3단계 쿼리 파서를 호출해 평문 폴백 오염을 방지합니다.
+ */
+export function parseCragFallbackPlan(
+	rawOutput: string,
+	originalQuery: string,
+): ParsedCragFallbackResult {
+	if (!rawOutput || typeof rawOutput !== 'string') {
+		return {
+			broadQuery: null,
+			hydeDocument: null,
+			matchedOriginalOnly: false,
+			thinkingOnly: false,
+			cleanedPreview: '',
+		};
+	}
+
+	// 1. 추론/사고 블록 제거
+	let cleaned = stripAllReasoningBlocks(rawOutput);
+	if (!cleaned) {
+		return {
+			broadQuery: null,
+			hydeDocument: null,
+			matchedOriginalOnly: false,
+			thinkingOnly: rawOutput.trim().length > 0,
+			cleanedPreview: '',
+		};
+	}
+
+	// 2. 코드펜스 마커 제거
+	cleaned = cleaned.replace(/```[^\n]*\n?/g, '').replace(/```/g, '');
+
+	const normOriginal = originalQuery.trim().toLowerCase().replace(/\s+/g, ' ');
+	const cleanedPreview = cleaned.replace(/\s+/g, ' ').slice(0, 60);
+
+	// 3. 첫 번째 <hyde>...</hyde> 블록 추출 및 검증
+	const hydeMatch = /<hyde>([\s\S]*?)<\/hyde>/i.exec(cleaned);
+	const hydeDocument = hydeMatch
+		? cleanAndValidateHydeDocument(hydeMatch[1], normOriginal)
+		: null;
+
+	// 4. 모든 <hyde>...</hyde> 블록을 제거해 Tier 3 평문 줄 폴백에 섞이지 않도록 분리
+	const withoutHyde = cleaned.replace(/<hyde>[\s\S]*?<\/hyde>/gi, '').trim();
+	const parsed = withoutHyde
+		? parseRewrittenQueries(withoutHyde, originalQuery, 1)
+		: { queries: [], matchedOriginalOnly: false, thinkingOnly: false, cleanedPreview };
+	const broadQuery = parsed.queries[0] ?? null;
+
+	return {
+		broadQuery,
+		hydeDocument,
+		matchedOriginalOnly: !broadQuery && !hydeDocument && parsed.matchedOriginalOnly,
+		thinkingOnly: false,
+		cleanedPreview,
+	};
 }

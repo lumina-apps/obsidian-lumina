@@ -13,7 +13,7 @@ import type { RagSettings, ConnectionsSettings } from '../../../core/settings/se
 import { rerankChunks } from '../../rag/reranker';
 import {
 	optimizeSearchQueries,
-	generateBroadFallbackQuery,
+	generateCragFallbackPlan,
 	type ConversationTurnForQuery,
 } from '../../rag/queryOptimizer';
 import { findSupportedProvider, resolveActiveEmbeddingModelName } from '../../../shared/utils/modelUtils';
@@ -237,42 +237,75 @@ export async function performRagSearch(params: PerformRagSearchParams): Promise<
 			},
 		);
 
-		// [1.5] 경량 CRAG 1회 폴백 (결과 없음 또는 저신뢰 시 넓은 키워드 재검색)
+		// [1.5] 경량 CRAG 1회 폴백 (결과 없음 또는 저신뢰 시 넓은 키워드 + 선택적 vectorOnly HyDE 재검색)
 		let cragTriggered = false;
+		let cragHydeUsed = false;
 		if (
 			rag.enableCragFallback &&
 			taskProviderConfig &&
 			userText.trim().length > 0 &&
 			isLowConfidenceResults(results, cragThreshold)
 		) {
-			const broadQuery = await generateBroadFallbackQuery({
+			const cragPlan = await generateCragFallbackPlan({
 				userText,
 				providerConfig: taskProviderConfig,
 				modelId: connections.taskModelId,
 				signal,
 				cwd: vaultCwd,
 			});
-			if (broadQuery) {
-				cragTriggered = true;
+			if (cragPlan) {
 				const cragMinSimilarity = rag.minSimilarity > 0 ? Math.max(0.12, rag.minSimilarity * 0.7) : 0.0;
-				const fallbackResults = await searchVault(
-					broadQuery,
-					parentChunks,
-					indexer.oramaDb,
-					(texts: string[]) => indexer.embed(texts),
-					initialTopK,
-					cragMinSimilarity,
-					hybridAlpha,
-					allowedPaths,
-					{
-						app,
-						enableLinkExpansion,
-						...(oramaExcludedPaths ? { excludedPaths: oramaExcludedPaths } : {}),
-						...(corpusDf ? { corpusDf } : {}),
-						...(useReranker ? { maxChunksPerPath: 3 } : {}),
-					},
-				);
-				results = mergeSearchResults(results, fallbackResults, initialTopK);
+				if (cragPlan.broadQuery) {
+					const cragExtraQueries: WeightedSearchQuery[] | undefined =
+						cragPlan.hydeDocument && hybridAlpha > 0
+							? [{ query: cragPlan.hydeDocument, weight: 0.5, vectorOnly: true }]
+							: undefined;
+					if (cragExtraQueries) {
+						cragHydeUsed = true;
+					}
+					cragTriggered = true;
+					const fallbackResults = await searchVault(
+						cragPlan.broadQuery,
+						parentChunks,
+						indexer.oramaDb,
+						(texts: string[]) => indexer.embed(texts),
+						initialTopK,
+						cragMinSimilarity,
+						hybridAlpha,
+						allowedPaths,
+						{
+							app,
+							enableLinkExpansion,
+							...(cragExtraQueries ? { extraQueries: cragExtraQueries } : {}),
+							...(oramaExcludedPaths ? { excludedPaths: oramaExcludedPaths } : {}),
+							...(corpusDf ? { corpusDf } : {}),
+							...(useReranker ? { maxChunksPerPath: 3 } : {}),
+						},
+					);
+					results = mergeSearchResults(results, fallbackResults, initialTopK);
+				} else if (cragPlan.hydeDocument && hybridAlpha > 0) {
+					// broadQuery 파싱 없이 유효한 HyDE만 반환된 경우 벡터 전용 폴백 수행
+					cragTriggered = true;
+					cragHydeUsed = true;
+					const fallbackResults = await searchVault(
+						cragPlan.hydeDocument,
+						parentChunks,
+						indexer.oramaDb,
+						(texts: string[]) => indexer.embed(texts),
+						initialTopK,
+						cragMinSimilarity,
+						1.0,
+						allowedPaths,
+						{
+							app,
+							enableLinkExpansion,
+							...(oramaExcludedPaths ? { excludedPaths: oramaExcludedPaths } : {}),
+							...(corpusDf ? { corpusDf } : {}),
+							...(useReranker ? { maxChunksPerPath: 3 } : {}),
+						},
+					);
+					results = mergeSearchResults(results, fallbackResults, initialTopK);
+				}
 			}
 		}
 
@@ -281,6 +314,7 @@ export async function performRagSearch(params: PerformRagSearchParams): Promise<
 			...(optimizationReason ? { optimizationReason } : {}),
 			extraQueryCount: extraQueries.length,
 			cragTriggered,
+			cragHydeUsed,
 			linkExpandedCount: results.filter(r => r.expandedViaLink).length,
 		});
 

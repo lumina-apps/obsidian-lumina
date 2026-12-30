@@ -20,6 +20,7 @@ import type {
 	ILLMProvider,
 	TokenUsage,
 	ToolCall,
+	ToolDefinition,
 } from '../../shared/types/llm.types';
 import type { MemoryWriteMode } from '../../shared/types/memory.types';
 import {
@@ -65,6 +66,8 @@ export interface AgentLoopOptions {
 	mcpManager: McpManager | null;
 	/** toolName → serverId 매핑 */
 	toolServerMap: Record<string, string>;
+	/** 지연 로딩으로 분리된 도구 스키마 맵 */
+	deferredToolsMap?: Record<string, ToolDefinition>;
 	/** true = 로컬/추론 모델 텍스트 파싱 모드, false = bindTools 모드 */
 	useTextTools: boolean;
 	signal?: AbortSignal;
@@ -504,6 +507,7 @@ export async function runAgentLoop(opts: AgentLoopOptions): Promise<AgentLoopRes
 			resolvedToolCalls,
 			mcpManager,
 			toolServerMap,
+			deferredToolsMap: opts.deferredToolsMap,
 			useTextTools,
 			webSearchSettings: opts.webSearchSettings,
 			signal,

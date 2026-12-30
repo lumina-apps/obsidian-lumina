@@ -651,6 +651,70 @@ describe('search module', () => {
 			});
 			expect(results).toEqual([]);
 		});
+
+		it('vectorOnly extraQuery(HyDE)는 searchFulltext를 생략하고 alpha 스케일을 유지하며 Additive RRF로 병합한다', async () => {
+			const parentChunks: ParentChunk[] = [
+				{ id: 'p_primary', path: 'primary.md', text: 'keyword primary content', chunkIndex: 0 },
+				{ id: 'p_hyde', path: 'hyde.md', text: 'conceptual note without exact query keyword', chunkIndex: 0 },
+			];
+			const searchFulltext = vi.fn().mockResolvedValue([]);
+			const searchVec = vi.fn()
+				.mockResolvedValueOnce([
+					{ id: 'c_p', score: 0.9, activeDocument: { parentId: 'p_primary', path: 'primary.md', text: 'p' } },
+				])
+				.mockResolvedValueOnce([
+					{ id: 'c_h', score: 0.85, activeDocument: { parentId: 'p_hyde', path: 'hyde.md', text: 'h' } },
+				]);
+			const mockOramaStore = {
+				search: searchVec,
+				searchFulltext,
+			} as unknown as OramaStore;
+			const embedFn = vi.fn().mockResolvedValue([[1, 0], [0, 1]]);
+
+			const alpha = 0.5;
+			const hydeWeight = 0.5;
+			const results = await searchVault('keyword', parentChunks, mockOramaStore, embedFn, 5, 0.0, alpha, null, {
+				extraQueries: [
+					{ query: 'hypothetical conceptual note excerpt about the topic', weight: hydeWeight, vectorOnly: true },
+				],
+			});
+
+			// 주 쿼리(1회)만 fulltext 검색하고 vectorOnly extraQuery는 생략
+			expect(searchFulltext).toHaveBeenCalledTimes(1);
+			expect(embedFn).toHaveBeenCalledWith([
+				'keyword',
+				'hypothetical conceptual note excerpt about the topic',
+			]);
+
+			const primaryItem = results.find(r => r.chunk.id === 'p_primary');
+			const hydeItem = results.find(r => r.chunk.id === 'p_hyde');
+			expect(primaryItem).toBeDefined();
+			expect(hydeItem).toBeDefined();
+			// rank 1 기준: 주 쿼리는 벡터+BM25 모두 매칭 = 1/61, HyDE(vectorOnly)는 벡터 채널만 = alpha * (1/61) * weight
+			expect(primaryItem!.score).toBeCloseTo(1 / 61, 8);
+			expect(hydeItem!.score).toBeCloseTo(alpha * (1 / 61) * hydeWeight, 8);
+		});
+
+		it('alpha = 0(순수 BM25)일 때 vectorOnly extraQuery는 임베딩 전에 건너뛴다', async () => {
+			const parentChunks: ParentChunk[] = [
+				{ id: 'p_bm25', path: 'bm25.md', text: 'keyword keyword', chunkIndex: 0 },
+			];
+			const mockOramaStore = {
+				search: vi.fn().mockResolvedValue([]),
+				searchFulltext: vi.fn().mockResolvedValue([{ id: 'c_bm', parentId: 'p_bm25' }]),
+			} as unknown as OramaStore;
+			const embedFn = vi.fn().mockResolvedValue([[1, 0]]);
+
+			const results = await searchVault('keyword', parentChunks, mockOramaStore, embedFn, 5, 0.0, 0.0, null, {
+				extraQueries: [
+					{ query: 'hypothetical conceptual note excerpt', weight: 0.5, vectorOnly: true },
+				],
+			});
+
+			expect(embedFn).toHaveBeenCalledTimes(1);
+			expect(embedFn).toHaveBeenCalledWith(['keyword']);
+			expect(results.map(r => r.chunk.id)).toEqual(['p_bm25']);
+		});
 	});
 
 	describe('formatRagContext', () => {

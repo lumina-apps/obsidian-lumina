@@ -53,6 +53,8 @@ export interface MemorySnapshot {
 	totalEstimatedTokens: number;
 	/** 토큰 예산 초과로 일부 오래된 항목이 잘렸는지 여부 */
 	truncated: boolean;
+	/** 토큰 예산 초과로 생략된 전체 항목 수 (잘린 항목이 있을 때만 포함) */
+	omittedCount?: number;
 }
 
 /** 채팅 메시지에 기록되는 메모리 변경 이벤트 */

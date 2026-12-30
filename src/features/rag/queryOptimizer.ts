@@ -25,6 +25,7 @@ import {
 } from './utils/taskModelCircuitBreaker';
 import {
 	parseRewrittenQueries,
+	parseCragFallbackPlan,
 	sanitizeRewrittenQueries,
 } from './utils/queryOutputParser';
 
@@ -392,4 +393,98 @@ Output:`;
 	});
 
 	return outcome.status === 'ok' ? (outcome.queries[0] ?? null) : null;
+}
+
+export interface CragFallbackPlan {
+	broadQuery: string | null;
+	hydeDocument: string | null;
+}
+
+/**
+ * 1차 검색 결과가 없거나 저신뢰일 때(경량 CRAG) 1회 LLM 호출로
+ * 넓은 키워드 쿼리(`<q>`)와 선택적 개념 보강용 가상 노트 발췌(`<hyde>`)를 생성합니다.
+ * 타임아웃·서킷 오픈·실패 시 예외 없이 null을 반환합니다.
+ */
+export async function generateCragFallbackPlan(
+	params: Omit<OptimizeQueryParams, 'recentHistory'>,
+): Promise<CragFallbackPlan | null> {
+	const {
+		userText,
+		providerConfig,
+		modelId,
+		signal,
+		timeoutMs = DEFAULT_TIMEOUT_MS,
+		cwd,
+	} = params;
+
+	const trimmedQuery = userText.trim();
+	if (!trimmedQuery) return null;
+
+	const prompt = `1. Extract core keywords and broader synonyms as 1 concise search query wrapped in <q>...</q>.
+2. Optionally, ONLY if the question is conceptual or explanatory (NOT for specific personal names, exact dates, file names, or event lookups), write a concise 1-2 sentence hypothetical note excerpt in the SAME language as the question wrapped in <hyde>...</hyde>. Avoid fabricating specific dates or proper nouns.
+
+Example:
+Question: How long do we keep archived logs?
+Output:
+<q>log retention period archive policy</q>
+<hyde>Archived application logs are retained according to the configured retention policy before automatic rotation or deletion.</hyde>
+
+Question: ${trimmedQuery}
+Output:`;
+
+	if (taskModelCircuitBreaker.isOpen(providerConfig.id, modelId)) {
+		const lastReason = taskModelCircuitBreaker.getLastReason(providerConfig.id, modelId);
+		debugLogger.logDebug('rag', `CRAG fallback circuit open for ${providerConfig.id}/${modelId} (${lastReason ?? 'unknown'})`);
+		return null;
+	}
+
+	try {
+		const { content, timedOut } = await runChatWithHardTimeout(
+			providerConfig,
+			modelId,
+			prompt,
+			QUERY_TASK_MAX_OUTPUT_TOKENS,
+			timeoutMs,
+			'RAG CRAG Fallback',
+			signal,
+			cwd,
+		);
+
+		if (timedOut) {
+			const reason = `timeout(${timeoutMs}ms)`;
+			taskModelCircuitBreaker.recordFailure(providerConfig.id, modelId, Date.now(), reason);
+			debugLogger.logDebug('rag', `CRAG fallback timed out after ${timeoutMs}ms (${modelId})`);
+			return null;
+		}
+
+		const parsed = parseCragFallbackPlan(content, trimmedQuery);
+		if (!parsed.broadQuery && !parsed.hydeDocument) {
+			if (parsed.matchedOriginalOnly) {
+				taskModelCircuitBreaker.recordSuccess(providerConfig.id, modelId);
+				return null;
+			}
+			const reason = parsed.thinkingOnly
+				? 'thinking_only_truncated'
+				: content.trim()
+					? `filtered_invalid_output: "${parsed.cleanedPreview}"`
+					: 'empty_response';
+			taskModelCircuitBreaker.recordFailure(providerConfig.id, modelId, Date.now(), reason);
+			debugLogger.logDebug('rag', `CRAG fallback invalid output (${modelId}, ${reason})`);
+			return null;
+		}
+
+		taskModelCircuitBreaker.recordSuccess(providerConfig.id, modelId);
+		return {
+			broadQuery: parsed.broadQuery,
+			hydeDocument: parsed.hydeDocument,
+		};
+	} catch (err) {
+		if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) {
+			throw err;
+		}
+		const msg = normalizeError(err).message;
+		taskModelCircuitBreaker.recordFailure(providerConfig.id, modelId, Date.now(), msg);
+		debugLogger.logDebug('rag', `CRAG fallback error (${modelId}): ${msg}`);
+		return null;
+	}
 }

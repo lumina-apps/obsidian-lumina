@@ -22,9 +22,11 @@ import { resolveTurnAttachments, clearTurnAttachmentSnapshotCache } from './turn
 export { clearTurnAttachmentSnapshotCache };
 import { resolveRagSearchFlag, performRagSearch } from './ragSearchHelper';
 import { collectMcpTools, injectToolPrompts } from './mcpToolHelper';
+import { partitionDeferredTools } from './deferredToolManager';
 import { injectMultimodalImages } from './multimodalHelper';
 import { collectWebSearchTool } from './webSearchToolHelper';
 import { debugLogger } from '../../../shared/debugLogger';
+import { injectBlockIntoSystemMessages } from '../../../shared/utils/systemPromptUtils';
 import {
 	AGENT_SKILLS_SERVER_ID,
 	getAgentSkillToolDefinitions,
@@ -37,6 +39,7 @@ import {
 import type { SkillDocument } from '../../../shared/types/skill.types';
 import {
 	LONG_TERM_MEMORY_SERVER_ID,
+	getLongTermMemoryReadToolDefinitions,
 	getLongTermMemoryToolDefinitions,
 } from '../../../core/memory/memoryTool';
 import {
@@ -64,6 +67,8 @@ export interface ResolvedContext {
 	useTextTools: boolean;
 	mcpTools: ToolDefinition[];
 	toolServerMap: Record<string, string>;
+	/** 지연 로딩으로 분리된 도구 스키마 맵 (활성 시에만 포함) */
+	deferredToolsMap?: Record<string, ToolDefinition>;
 	attachments?: ContextAttachment[];
 	/** 과거 턴과 중복 제외된 현재 턴 첨부 폴백 목록 (후속 프루닝 탈락 복구용) */
 	dedupedCurrentAttachmentFallbacks?: DedupedAttachmentFallback[];
@@ -151,18 +156,33 @@ async function collectTurnToolsAndBlocks(params: {
 }): Promise<{
 	mcpTools: ToolDefinition[];
 	toolServerMap: Record<string, string>;
+	deferredToolsMap: Record<string, ToolDefinition>;
+	deferredCatalogBlock: string;
 	availableSkillsBlock: string;
 	explicitSkillsBlock: string;
 	memoryBlock: string;
 }> {
 	const { plugin, chatSettings, isCli, explicitSkillNames } = params;
 	const { mcp } = plugin.settings;
-	const { mcpTools, toolServerMap } = collectMcpTools({
+	const collected = collectMcpTools({
 		agentEnabled: chatSettings.agentEnabled,
 		clientToolsEnabled: mcp.clientToolsEnabled,
 		mcpManager: plugin.mcpManager ?? null,
 		agentExecutionMode: chatSettings.agentExecutionMode,
 	});
+	// CLI 에이전트를 제외하고 도구가 임계치를 초과하면 코어 + 메타 도구 2종만 상시 노출
+	const partitioned = !isCli
+		? partitionDeferredTools(collected.mcpTools, collected.toolServerMap)
+		: {
+			activeTools: collected.mcpTools,
+			deferredToolsMap: {},
+			catalogBlock: '',
+			toolServerMap: collected.toolServerMap,
+		};
+	const mcpTools = partitioned.activeTools;
+	const toolServerMap = partitioned.toolServerMap;
+	const deferredToolsMap = partitioned.deferredToolsMap;
+	const deferredCatalogBlock = partitioned.catalogBlock;
 
 	const webSearchTool = !isCli
 		? collectWebSearchTool({
@@ -222,13 +242,20 @@ async function collectTurnToolsAndBlocks(params: {
 				activeProject?.name,
 			);
 			const canWrite = !isCli && Boolean(chatSettings.agentEnabled);
+			const canSearch = !isCli && Boolean(chatSettings.agentEnabled);
+			if (canSearch) {
+				for (const memoryReadTool of getLongTermMemoryReadToolDefinitions()) {
+					mcpTools.push(memoryReadTool);
+					toolServerMap[memoryReadTool.name] = LONG_TERM_MEMORY_SERVER_ID;
+				}
+			}
 			if (canWrite) {
 				for (const memoryTool of getLongTermMemoryToolDefinitions()) {
 					mcpTools.push(memoryTool);
 					toolServerMap[memoryTool.name] = LONG_TERM_MEMORY_SERVER_ID;
 				}
 			}
-			memoryBlock = buildLongTermMemoryPrompt(snapshot, { canWrite });
+			memoryBlock = buildLongTermMemoryPrompt(snapshot, { canWrite, canSearch });
 		}
 	}
 
@@ -240,6 +267,8 @@ async function collectTurnToolsAndBlocks(params: {
 	return {
 		mcpTools,
 		toolServerMap,
+		deferredToolsMap,
+		deferredCatalogBlock,
 		availableSkillsBlock,
 		explicitSkillsBlock,
 		memoryBlock,
@@ -512,6 +541,8 @@ export async function buildLlmContext(
 	const {
 		mcpTools,
 		toolServerMap,
+		deferredToolsMap,
+		deferredCatalogBlock,
 		availableSkillsBlock,
 		explicitSkillsBlock,
 		memoryBlock,
@@ -546,6 +577,9 @@ export async function buildLlmContext(
 	// 툴 사용 지침 주입 (CLI 에이전트는 자체 네이티브/설정 도구를 사용하므로 Lumina 텍스트 툴 프롬프트 주입 생략)
 	if (!isCli) {
 		llmMessages = injectToolPrompts(llmMessages, mcpTools, useTextTools);
+		if (deferredCatalogBlock) {
+			llmMessages = injectBlockIntoSystemMessages(llmMessages, deferredCatalogBlock);
+		}
 		if (availableSkillsBlock) {
 			llmMessages = injectSkillsIntoSystemMessages(llmMessages, availableSkillsBlock);
 		}
@@ -600,6 +634,7 @@ export async function buildLlmContext(
 		useTextTools,
 		mcpTools,
 		toolServerMap,
+		...(Object.keys(deferredToolsMap).length > 0 ? { deferredToolsMap } : {}),
 		attachments: updatedAttachments,
 		...(!useSystemAttachment && shared.dedupedCurrentAttachmentFallbacks
 			? { dedupedCurrentAttachmentFallbacks: shared.dedupedCurrentAttachmentFallbacks }

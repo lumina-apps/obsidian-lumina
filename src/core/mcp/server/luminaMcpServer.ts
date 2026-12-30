@@ -1,7 +1,12 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import {
 	CallToolRequestSchema,
+	GetPromptRequestSchema,
+	ListPromptsRequestSchema,
+	ListResourcesRequestSchema,
+	ListResourceTemplatesRequestSchema,
 	ListToolsRequestSchema,
+	ReadResourceRequestSchema,
 	type CallToolResult,
 } from '@modelcontextprotocol/sdk/types.js';
 import type LuminaPlugin from '../../../main';
@@ -15,6 +20,12 @@ import { getToolDefinitions } from './toolDefinitions';
 import { dispatchToolHandler } from './handlerRegistry';
 import { HttpTransport } from './httpTransport';
 import { PathGuard } from './pathGuard';
+import {
+	handleListResources,
+	handleListResourceTemplates,
+	handleReadResource,
+} from './resourceHandlers';
+import { handleGetPrompt, handleListPrompts } from './promptHandlers';
 import type { ToolArguments, ToolHandlerContext, McpLimits } from './toolTypes';
 
 export class LuminaMcpServer {
@@ -23,6 +34,7 @@ export class LuminaMcpServer {
 	private plugin: LuminaPlugin;
 	private activeServers = new Set<McpServer>();
 	private unsubEntitlement: (() => void) | null = null;
+	private unsubSkills: (() => void) | null = null;
 	public port: number;
 	public authToken: string;
 
@@ -73,6 +85,12 @@ export class LuminaMcpServer {
 			{
 				capabilities: {
 					tools: {
+						listChanged: true,
+					},
+					resources: {
+						listChanged: true,
+					},
+					prompts: {
 						listChanged: true,
 					},
 				},
@@ -126,10 +144,57 @@ export class LuminaMcpServer {
 			}
 		});
 
+		// Resources 핸들러 (읽기 전용 볼트/활성/데일리 노트 노출)
+		server.server.setRequestHandler(ListResourcesRequestSchema, async () => {
+			return handleListResources(this.buildContext(), this.pathGuard);
+		});
+
+		server.server.setRequestHandler(ListResourceTemplatesRequestSchema, async () => {
+			return handleListResourceTemplates();
+		});
+
+		server.server.setRequestHandler(ReadResourceRequestSchema, async (request, extra) => {
+			const uri = request.params.uri;
+			const result = await handleReadResource(uri, this.buildContext(extra?.signal), this.pathGuard);
+			debugLogger.logMcp('Server Resource Read', `MCP 리소스 읽기: ${uri}`, { uri });
+			return result;
+		});
+
+		// Prompts 핸들러 (사용자 Agent Skills 노출)
+		server.server.setRequestHandler(ListPromptsRequestSchema, async () => {
+			const result = await handleListPrompts(this.plugin);
+			this.ensureSkillSubscription();
+			return result;
+		});
+
+		server.server.setRequestHandler(GetPromptRequestSchema, async (request) => {
+			const { name, arguments: promptArgs } = request.params;
+			const result = await handleGetPrompt(name, promptArgs, this.plugin);
+			this.ensureSkillSubscription();
+			debugLogger.logMcp('Server Prompt Get', `MCP 프롬프트 조회: ${name}`, { name });
+			return result;
+		});
+
 		return server;
 	}
 
 	// ─── 수명주기 ────────────────────────────────────────────────────────────
+
+	/** 지연 초기화된 SkillManager 변경을 구독해 prompts/list_changed 알림을 브로드캐스트합니다. */
+	private ensureSkillSubscription(): void {
+		if (this.unsubSkills) return;
+		const skillManager = this.plugin.skillManager;
+		if (!skillManager) return;
+		this.unsubSkills = skillManager.subscribe(() => {
+			for (const server of this.activeServers) {
+				if (server.isConnected()) {
+					void server.server.sendPromptListChanged().catch(() => {
+						// 연결 종료 레이스 시 발생하는 알림 전송 오류 무시
+					});
+				}
+			}
+		});
+	}
 
 	private ensureEntitlementSubscription(): void {
 		if (this.unsubEntitlement) return;
@@ -155,6 +220,7 @@ export class LuminaMcpServer {
 
 	async start(): Promise<void> {
 		this.ensureEntitlementSubscription();
+		this.ensureSkillSubscription();
 		await this.httpTransport.start(() => this.createMcpServer());
 		this.port = this.httpTransport.port; // 실제 바인딩된 포트 반영
 	}
@@ -162,6 +228,8 @@ export class LuminaMcpServer {
 	async stop(): Promise<void> {
 		this.unsubEntitlement?.();
 		this.unsubEntitlement = null;
+		this.unsubSkills?.();
+		this.unsubSkills = null;
 		await this.httpTransport.stop();
 		this.activeServers.clear();
 	}

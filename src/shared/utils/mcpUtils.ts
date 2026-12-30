@@ -25,6 +25,8 @@ const SAFE_READ_ONLY_TOOLS: ReadonlySet<string> = new Set([
 	'list_research_sessions',
 	'get_research_session',
 	'plan_deep_research',
+	'lumina_search_tools',
+	'lumina_search_memory',
 ]);
 
 /** 툴 이름이 위험한 작업(쓰기/수정/실행)인지 판별 */
