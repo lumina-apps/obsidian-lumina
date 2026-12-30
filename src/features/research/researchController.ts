@@ -36,6 +36,7 @@ import {
 	resolveAllowedPathsForFolder,
 	type ResearchRerankerConfig,
 } from './engine/researchCollector';
+import { reconcileEditedDraftCitations } from './engine/citationVerifier';
 import { estimatePlanCalls } from './engine/researchPlanner';
 import { ResearchStateMachine } from './engine/researchStateMachine';
 import {
@@ -229,6 +230,7 @@ export class ResearchController {
 
 		patchResearchState({
 			sessionId: createSessionId(),
+			sessionCreatedAt: Date.now(),
 			topic,
 			errorMessage: null,
 			phase: 'planning',
@@ -303,9 +305,22 @@ export class ResearchController {
 			if (q.id !== id) return q;
 			const next = { ...q, ...patch };
 			if (patch.question !== undefined && patch.question !== q.question) {
+				const prevQuestion = q.question.trim();
 				const trimmed = patch.question.trim();
-				if (patch.vaultQuery === undefined) next.vaultQuery = trimmed;
-				if (patch.webQuery === undefined) next.webQuery = trimmed;
+				// 쿼리가 직전 질문과 동일(자동 파생 상태)할 때만 새 질문을 따라갑니다.
+				if (patch.vaultQuery === undefined && q.vaultQuery === prevQuestion) {
+					next.vaultQuery = trimmed;
+				}
+				if (patch.webQuery === undefined && q.webQuery === prevQuestion) {
+					next.webQuery = trimmed;
+				}
+			}
+			// 공백만 입력된 검색어는 질문 원문 폴백이 동작하도록 빈 문자열로 정규화합니다.
+			if (patch.vaultQuery !== undefined) {
+				next.vaultQuery = patch.vaultQuery.trim() === '' ? '' : patch.vaultQuery;
+			}
+			if (patch.webQuery !== undefined) {
+				next.webQuery = patch.webQuery.trim() === '' ? '' : patch.webQuery;
 			}
 			return next;
 		});
@@ -472,6 +487,7 @@ export class ResearchController {
 				ttftTimeoutMs: this.plugin.settings.chat.ttftTimeoutMs,
 				interTokenTimeoutMs: this.plugin.settings.chat.interTokenTimeoutMs,
 				...(llm.isLocal ? { reduceReasoning: { effort: 'off' } } : {}),
+				mapConcurrency: llm.isLocal ? 1 : 3,
 				callbacks: {
 					onPhaseChange: (phase, message, round) => {
 						if (this.destroyed || runId !== this.activeRunId) return;
@@ -522,19 +538,23 @@ export class ResearchController {
 		}
 	}
 
-	/** 전체 실행 취소 */
-	public cancelActiveRun(): void {
-		this.activeRunId++;
-		this.machine.cancelAll();
+	/** 전체 실행 취소 (탭 닫힘 시 선택적으로 수집 근거 체크포인트 저장) */
+	public cancelActiveRun(options?: { persistCheckpoint?: boolean }): void {
 		const state = getResearchState();
-		if (state.phase === 'planning') {
-			patchResearchState({ phase: 'idle', stopAndSynthesizeRequested: false });
-		} else if (
+		const isActiveMidRun =
 			state.phase === 'collecting' ||
 			state.phase === 'gap-analyzing' ||
 			state.phase === 'synthesizing' ||
-			state.phase === 'verifying'
-		) {
+			state.phase === 'verifying';
+		// activeRunId를 올리기 전에 체크포인트를 저장해 중단 중에도 디스크 기록이 완료되도록 합니다.
+		if (options?.persistCheckpoint && isActiveMidRun && state.evidence.length > 0) {
+			void this.persistCurrentSession();
+		}
+		this.activeRunId++;
+		this.machine.cancelAll();
+		if (state.phase === 'planning') {
+			patchResearchState({ phase: 'idle', stopAndSynthesizeRequested: false });
+		} else if (isActiveMidRun) {
 			const nextPhase = state.draft ? 'review' : state.plan ? 'plan-review' : 'idle';
 			patchResearchState({
 				phase: nextPhase,
@@ -552,6 +572,7 @@ export class ResearchController {
 		this.machine.cancelAll();
 		patchResearchState({
 			sessionId: createSessionId(),
+			sessionCreatedAt: Date.now(),
 			phase: 'idle',
 			plan: null,
 			evidence: [],
@@ -625,7 +646,6 @@ export class ResearchController {
 			progressLog: [],
 			streamingMarkdown: '',
 			errorMessage: null,
-			evidenceSelectionDirty: false,
 		});
 		try {
 			const draft = await this.machine.resynthesize({
@@ -647,6 +667,7 @@ export class ResearchController {
 				ttftTimeoutMs: this.plugin.settings.chat.ttftTimeoutMs,
 				interTokenTimeoutMs: this.plugin.settings.chat.interTokenTimeoutMs,
 				...(llm.isLocal ? { reduceReasoning: { effort: 'off' } } : {}),
+				mapConcurrency: llm.isLocal ? 1 : 3,
 				callbacks: {
 					onPhaseChange: (phase, message) => {
 						if (this.destroyed || runId !== this.activeRunId) return;
@@ -670,6 +691,7 @@ export class ResearchController {
 					isUndoingSave: false,
 					mocApplyStatus: null,
 					isDraftDirty: false,
+					evidenceSelectionDirty: false,
 				});
 				await this.persistCurrentSession(runId);
 			}
@@ -687,18 +709,36 @@ export class ResearchController {
 		}
 	}
 
-	/** 초안 제목/본문 수동 편집 반영 (미저장 표시 및 디바운스 영속화) */
+	/** 초안 제목/본문 수동 편집 반영 (본문 변경 시 남은 인용 기준으로 참고문헌·출처 수 재집계) */
 	public updateDraft(patch: { title?: string; bodyMarkdown?: string }): void {
 		const state = getResearchState();
 		if (!state.draft) return;
 		const nextTitle = patch.title ?? state.draft.title;
 		const nextBody = patch.bodyMarkdown ?? state.draft.bodyMarkdown;
 		if (nextTitle === state.draft.title && nextBody === state.draft.bodyMarkdown) return;
+		const bodyChanged = patch.bodyMarkdown !== undefined && patch.bodyMarkdown !== state.draft.bodyMarkdown;
+		const reconciled =
+			bodyChanged && state.evidence.length > 0
+				? reconcileEditedDraftCitations({
+						bodyMarkdown: nextBody,
+						evidence: state.evidence,
+						webCitationNumbers: state.draft.webCitationNumbers,
+						prevUsedEvidenceIds: state.draft.usedEvidenceIds,
+						options: { responseLanguage: this.plugin.settings.chat.responseLanguage },
+					})
+				: null;
 		patchResearchState({
 			draft: {
 				...state.draft,
 				title: nextTitle,
 				bodyMarkdown: nextBody,
+				...(reconciled
+					? {
+							usedEvidenceIds: reconciled.usedEvidenceIds,
+							unusedEvidenceIds: reconciled.unusedEvidenceIds,
+							referencesMarkdown: reconciled.referencesMarkdown,
+						}
+					: {}),
 			},
 			isDraftDirty: true,
 		});
@@ -836,6 +876,8 @@ export class ResearchController {
 			maxRounds: limits.maxRounds,
 			enableInsightCallouts: limits.enableInsightCallouts,
 			isWebConfigured: this.isWebSearchReady(),
+			maxVaultSources: limits.maxVaultSources,
+			maxWebSources: limits.maxWebSources,
 		});
 		patchResearchState({
 			plan: {

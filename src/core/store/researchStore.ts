@@ -35,6 +35,8 @@ export type ResearchSaveUndoKind = 'trash' | 'restore' | null;
 export interface ResearchRuntimeState {
 	/** 현재 세션 ID */
 	sessionId: string;
+	/** 현재 세션 최초 생성 시각 (epoch ms) */
+	sessionCreatedAt: number;
 	/** 사용자 입력 주제 */
 	topic: string;
 	/** 검색 소스 범위 */
@@ -104,6 +106,7 @@ export function createSessionId(): string {
 export function createInitialResearchState(): ResearchRuntimeState {
 	return {
 		sessionId: createSessionId(),
+		sessionCreatedAt: Date.now(),
 		topic: '',
 		scope: 'vault',
 		vaultFilter: 'all',

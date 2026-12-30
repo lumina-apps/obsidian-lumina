@@ -403,4 +403,157 @@ describe('ResearchReportPane', () => {
 			expect(container.querySelector('.rendered-body-marker')?.textContent).toBe('Updated Body [1]');
 		});
 	});
+
+	it('conflict summary가 비어 있으면 claimA ↔ claimB 폴백 문구를 표시한다', () => {
+		patchResearchState({
+			phase: 'review',
+			evidence: [],
+			draft: {
+				title: 'Conflict Fallback Report',
+				bodyMarkdown: 'Body',
+				fullMarkdown: '# Conflict Fallback Report\n\nBody',
+				usedEvidenceIds: [],
+				unusedEvidenceIds: [],
+				strippedHallucinatedIds: [],
+				conflicts: [
+					{
+						claimA: 'Claim Alpha',
+						sourceA: 'Source A',
+						claimB: 'Claim Beta',
+						sourceB: 'Source B',
+						summary: '',
+					},
+				],
+				knowledgeGaps: [],
+				hasTimelineSection: false,
+				createdAt: Date.now(),
+			},
+		});
+
+		mounted = mount(ResearchReportPane, {
+			target: container,
+			props: { plugin: createPlugin(), controller: createController() },
+		});
+		flushSync();
+
+		const conflictItem = container.querySelector('.lumina-insight-group li');
+		expect(conflictItem?.textContent).toContain('Source A vs Source B: Claim Alpha ↔ Claim Beta');
+	});
+
+	it('draft.referencesMarkdown이 있으면 읽기 전용 참고 자료 섹션을 표시하고 위키링크 클릭 시 출처 카드를 하이라이트한다', async () => {
+		const renderSpy = vi.mocked(MarkdownRenderer.render);
+		renderSpy.mockClear();
+		renderSpy.mockImplementation(async (_app, md, el) => {
+			if (md.includes('[[Note A]]')) {
+				const a = document.createElement('a');
+				a.className = 'internal-link';
+				a.setAttribute('data-href', 'Note A');
+				a.textContent = 'Note A';
+				el.appendChild(a);
+			} else {
+				const p = document.createElement('p');
+				p.textContent = md;
+				el.appendChild(p);
+			}
+		});
+
+		patchResearchState({
+			phase: 'review',
+			evidence: [
+				{
+					id: 'E1',
+					sourceType: 'vault',
+					title: 'Note A',
+					path: 'Notes/Note A.md',
+					content: 'Vault fact',
+					snippet: 'Vault fact',
+					extractStatus: 'full',
+					subQuestionIds: ['q1'],
+					selected: true,
+				},
+			],
+			draft: {
+				title: 'Refs Preview Report',
+				bodyMarkdown: 'Body text',
+				fullMarkdown: '# Refs Preview Report\n\nBody text',
+				referencesMarkdown: '## References\n### Vault Notes\n- [[Note A]]',
+				usedEvidenceIds: ['E1'],
+				unusedEvidenceIds: [],
+				strippedHallucinatedIds: [],
+				conflicts: [],
+				knowledgeGaps: [],
+				hasTimelineSection: false,
+				createdAt: Date.now(),
+			},
+		});
+
+		mounted = mount(ResearchReportPane, {
+			target: container,
+			props: { plugin: createPlugin(), controller: createController() },
+		});
+		flushSync();
+
+		const refSection = container.querySelector('.lumina-report-references-section');
+		expect(refSection).not.toBeNull();
+
+		await vi.waitFor(() => {
+			expect(refSection?.querySelector('a.internal-link')).not.toBeNull();
+		});
+
+		(refSection?.querySelector('a.internal-link') as HTMLAnchorElement).click();
+		expect(getResearchState().highlightedEvidenceId).toBe('E1');
+
+		// referencesMarkdown과 레거시 ## References가 모두 없으면 섹션을 숨김
+		patchResearchState({
+			draft: {
+				...getResearchState().draft!,
+				referencesMarkdown: '',
+				fullMarkdown: '# Refs Preview Report\n\nBody text',
+			},
+		});
+		flushSync();
+		expect(container.querySelector('.lumina-report-references-section')).toBeNull();
+	});
+
+	it('컴팩트 모드 편집 탭에서 제목 입력창을 노출하고 입력 시 updateDraft({ title })를 호출한다', () => {
+		const controller = createController();
+		patchResearchState({
+			phase: 'review',
+			evidence: [],
+			draft: {
+				title: 'Compact Title',
+				bodyMarkdown: 'Body text',
+				fullMarkdown: '# Compact Title\n\nBody text',
+				usedEvidenceIds: [],
+				unusedEvidenceIds: [],
+				strippedHallucinatedIds: [],
+				conflicts: [],
+				knowledgeGaps: [],
+				hasTimelineSection: false,
+				createdAt: Date.now(),
+			},
+		});
+
+		mounted = mount(ResearchReportPane, {
+			target: container,
+			props: { plugin: createPlugin(), controller, isCompact: true },
+		});
+		flushSync();
+
+		// 편집 탭 전환
+		const editTab = container.querySelectorAll('.lumina-report-mode-tabs button')[1] as HTMLButtonElement;
+		editTab.click();
+		flushSync();
+
+		const titleInput = container.querySelector(
+			'input.lumina-report-compact-title-input',
+		) as HTMLInputElement | null;
+		expect(titleInput).not.toBeNull();
+		expect(titleInput?.value).toBe('Compact Title');
+		if (titleInput) {
+			titleInput.value = 'Edited Compact Title';
+			titleInput.dispatchEvent(new Event('input', { bubbles: true }));
+		}
+		expect(controller.updateDraft).toHaveBeenCalledWith({ title: 'Edited Compact Title' });
+	});
 });

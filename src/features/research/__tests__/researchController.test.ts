@@ -16,6 +16,7 @@ import type { ResearchEvidenceItem, ResearchPersistedSession } from '../../../sh
 import * as proUpgradeModal from '../../../shared/utils/proUpgradeModal';
 import { ResearchController } from '../researchController';
 import { ResearchStateMachine } from '../engine/researchStateMachine';
+import * as overwriteModal from '../ui/ResearchOverwriteConfirmModal';
 import * as noteWriter from '../writer/researchNoteWriter';
 
 function createMockProvider(): ILLMProvider {
@@ -268,8 +269,9 @@ describe('ResearchController', () => {
 
 		ctrl.updateSubQuestion('q1', { question: 'Q1 updated' });
 		expect(getResearchState().plan?.subQuestions[0].question).toBe('Q1 updated');
-		expect(getResearchState().plan?.subQuestions[0].vaultQuery).toBe('Q1 updated');
-		expect(getResearchState().plan?.subQuestions[0].webQuery).toBe('Q1 updated');
+		// LLM이 별도로 생성한 검색 쿼리는 질문 문장 수정만으로 덮어씌워지지 않아야 함
+		expect(getResearchState().plan?.subQuestions[0].vaultQuery).toBe('v1');
+		expect(getResearchState().plan?.subQuestions[0].webQuery).toBe('w1');
 
 		// enabled 토글만 할 때는 기존 LLM 생성 검색 쿼리를 유지해야 함
 		ctrl.updateSubQuestion('q2', { enabled: false });
@@ -1794,8 +1796,13 @@ describe('ResearchController', () => {
 		expect(getResearchState().lastSaved?.filePath).toBe(targetFile.path);
 
 		// 2) 업데이트 후 열린 에디터 버퍼에만 미저장 수정이 있는 경우 → restore 덮어쓰기 차단
+		// (1단계에서 디스크가 외부 수정되었으므로 업데이트 직전 덮어쓰기 확인 모달을 승인)
 		setDraft('Updated v2');
+		const overwriteSpy = vi
+			.spyOn(overwriteModal, 'confirmResearchOverwrite')
+			.mockResolvedValueOnce('overwrite');
 		await ctrl.saveReport();
+		expect(overwriteSpy).toHaveBeenCalledTimes(1);
 		expect(getResearchState().lastSaveUndoKind).toBe('restore');
 		const savedV2 = diskContent;
 		openEditorContent = `${savedV2}\n\nUnsaved editor edit`;
@@ -1968,5 +1975,350 @@ describe('ResearchController', () => {
 		expect(planSpy).not.toHaveBeenCalled();
 		expect(execSpy).not.toHaveBeenCalled();
 		emptyCtrl.destroy();
+	});
+
+	it('updateSubQuestion은 직전 질문과 같은 자동 파생 쿼리만 따라가고 직접 편집·공백 정규화를 보존한다', () => {
+		vi.spyOn(entitlementStore, 'canUseProFeature').mockReturnValue(true);
+		const { plugin } = createMockPlugin();
+		const ctrl = new ResearchController(plugin);
+		patchResearchState({
+			topic: 'Topic',
+			phase: 'plan-review',
+			plan: {
+				topic: 'Topic',
+				rationale: '',
+				subQuestions: [
+					{ id: 'q1', question: 'Q1', vaultQuery: 'v1', webQuery: 'w1', enabled: true },
+				],
+				estimatedLlmCalls: 1,
+				estimatedWebCalls: 0,
+				totalPreflightVaultHits: 0,
+			},
+		});
+
+		// 추가된 질문은 쿼리가 질문과 동일하므로 질문 수정 시 양쪽 모두 따라감
+		ctrl.addSubQuestion('Q3');
+		const addedId = getResearchState().plan?.subQuestions[1].id ?? '';
+		ctrl.updateSubQuestion(addedId, { question: 'Q3 refined' });
+		expect(getResearchState().plan?.subQuestions[1].vaultQuery).toBe('Q3 refined');
+		expect(getResearchState().plan?.subQuestions[1].webQuery).toBe('Q3 refined');
+
+		// vaultQuery만 직접 편집한 뒤 질문을 수정하면 webQuery만 따라가고 vaultQuery는 유지
+		ctrl.updateSubQuestion(addedId, { vaultQuery: 'custom vault kw' });
+		ctrl.updateSubQuestion(addedId, { question: 'Q3 final' });
+		expect(getResearchState().plan?.subQuestions[1].vaultQuery).toBe('custom vault kw');
+		expect(getResearchState().plan?.subQuestions[1].webQuery).toBe('Q3 final');
+
+		// 공백만 입력된 검색어는 질문 폴백이 동작하도록 빈 문자열로 정규화
+		ctrl.updateSubQuestion(addedId, { vaultQuery: '   ', webQuery: '\t ' });
+		expect(getResearchState().plan?.subQuestions[1].vaultQuery).toBe('');
+		expect(getResearchState().plan?.subQuestions[1].webQuery).toBe('');
+
+		// 직접 편집 후 질문 변경 시 기존 커스텀 쿼리 유지
+		ctrl.updateSubQuestion('q1', { vaultQuery: 'manual v1' });
+		ctrl.updateSubQuestion('q1', { question: 'Q1 edited' });
+		expect(getResearchState().plan?.subQuestions[0].vaultQuery).toBe('manual v1');
+		expect(getResearchState().plan?.subQuestions[0].webQuery).toBe('w1');
+		ctrl.destroy();
+	});
+
+	it('재합성 실패 및 실행 중 취소 시 evidenceSelectionDirty를 true로 유지하고 기존 초안을 보존한다', async () => {
+		vi.spyOn(entitlementStore, 'canUseProFeature').mockReturnValue(true);
+		const { plugin } = createMockPlugin({ withWeb: true });
+		const ctrl = new ResearchController(plugin);
+		const originalDraft = {
+			title: 'Original Report',
+			bodyMarkdown: 'Original Body [[Note A]].',
+			fullMarkdown: '# Original Report\n\nOriginal Body [[Note A]].',
+			usedEvidenceIds: ['E1', 'E2'],
+			unusedEvidenceIds: [],
+			strippedHallucinatedIds: [],
+			webCitationNumbers: { E2: 1 },
+			conflicts: [],
+			knowledgeGaps: [],
+			hasTimelineSection: false,
+			createdAt: Date.now(),
+		};
+		patchResearchState({
+			topic: 'AI Agents',
+			scope: 'vault-web',
+			depth: 'standard',
+			templateId: 'comparison',
+			phase: 'review',
+			evidence: SAMPLE_EVIDENCE.map((item) => ({ ...item, selected: true })),
+			draft: originalDraft,
+			evidenceSelectionDirty: false,
+		});
+
+		// (a) 실패(reject) 시 dirty 유지, review 복귀
+		ctrl.toggleEvidenceSelection('E2');
+		expect(getResearchState().evidenceSelectionDirty).toBe(true);
+		vi.spyOn(ResearchStateMachine.prototype, 'resynthesize').mockRejectedValueOnce(
+			new Error('resynth failed'),
+		);
+		await ctrl.resynthesizeSelected();
+		expect(getResearchState().phase).toBe('review');
+		expect(getResearchState().evidenceSelectionDirty).toBe(true);
+		expect(getResearchState().draft?.bodyMarkdown).toBe('Original Body [[Note A]].');
+
+		// (b) 실행 중 취소 후 늦게 resolve되어도 dirty 유지 및 기존 초안 보존
+		vi.spyOn(ResearchStateMachine.prototype, 'resynthesize').mockImplementationOnce(async () => {
+			ctrl.cancelActiveRun();
+			return { ...originalDraft, bodyMarkdown: 'Stale Resynth Body' };
+		});
+		await ctrl.resynthesizeSelected();
+		expect(getResearchState().phase).toBe('review');
+		expect(getResearchState().evidenceSelectionDirty).toBe(true);
+		expect(getResearchState().draft?.bodyMarkdown).toBe('Original Body [[Note A]].');
+		ctrl.destroy();
+	});
+
+	it('saveReport(auto)는 외부 수정 감지 시 취소·사본 저장·덮어쓰기를 분기하고, Undo 복원 후 재업데이트와 copy 저장에서는 모달을 띄우지 않는다', async () => {
+		const { plugin } = createMockPlugin();
+		const targetFile = new TFile();
+		targetFile.path = 'Research/Safe Overwrite.md';
+		targetFile.name = 'Safe Overwrite.md';
+		targetFile.basename = 'Safe Overwrite';
+		let fileExists = false;
+		let diskContent = '';
+
+		(plugin.app.vault.getAbstractFileByPath as ReturnType<typeof vi.fn>).mockImplementation(
+			(p: string) => (fileExists && p === targetFile.path ? targetFile : null),
+		);
+		(plugin.app.vault.create as ReturnType<typeof vi.fn>).mockImplementation(
+			async (p: string, content: string) => {
+				if (p === targetFile.path) {
+					fileExists = true;
+					diskContent = content;
+					return targetFile;
+				}
+				const copyFile = new TFile();
+				copyFile.path = p;
+				copyFile.basename = p.split('/').pop()?.replace(/\.md$/, '') ?? 'copy';
+				return copyFile;
+			},
+		);
+		(plugin.app.vault.read as ReturnType<typeof vi.fn>).mockImplementation(async () => diskContent);
+		(plugin.app.vault.modify as ReturnType<typeof vi.fn>).mockImplementation(
+			async (_f: TFile, content: string) => {
+				diskContent = content;
+			},
+		);
+
+		const modalSpy = vi.spyOn(overwriteModal, 'confirmResearchOverwrite');
+		const ctrl = new ResearchController(plugin);
+		patchResearchState({
+			topic: 'Safe Overwrite',
+			phase: 'review',
+			targetFolder: 'Research',
+			evidence: SAMPLE_EVIDENCE,
+			draft: {
+				title: 'Safe Overwrite',
+				bodyMarkdown: 'Body v1 [[Note A]].',
+				fullMarkdown: '# Safe Overwrite\n\nBody v1 [[Note A]].',
+				referencesMarkdown: '## References\n### Vault Notes\n- [[Note A]]',
+				usedEvidenceIds: ['E1'],
+				unusedEvidenceIds: ['E2'],
+				strippedHallucinatedIds: [],
+				conflicts: [],
+				knowledgeGaps: [],
+				hasTimelineSection: false,
+				createdAt: Date.now(),
+			},
+		});
+
+		// 최초 저장 (v1)
+		await ctrl.saveReport('auto');
+		expect(plugin.app.vault.create).toHaveBeenCalledTimes(1);
+		const v1Content = diskContent;
+
+		// 외부 수정 발생 후 재저장: cancel → 파일 무변경·review 복귀·isDraftDirty 유지
+		ctrl.updateDraft({ bodyMarkdown: 'Body v2 [[Note A]].' });
+		diskContent = '# Safe Overwrite\n\nExternal user edit';
+		modalSpy.mockResolvedValueOnce('cancel');
+		await ctrl.saveReport('auto');
+		expect(modalSpy).toHaveBeenCalledTimes(1);
+		expect(diskContent).toBe('# Safe Overwrite\n\nExternal user edit');
+		expect(getResearchState().phase).toBe('review');
+		expect(getResearchState().isDraftDirty).toBe(true);
+
+		// saveReport('copy') 직접 호출 시에는 외부 수정 모달 미표시
+		await ctrl.saveReport('copy');
+		expect(modalSpy).toHaveBeenCalledTimes(1);
+		expect(plugin.app.vault.create).toHaveBeenCalledTimes(2);
+
+		// 다시 기존 파일 가리키도록 복구 후 save-copy 선택 → vault.create 새 사본 생성
+		patchResearchState({
+			lastSaved: {
+				filePath: targetFile.path,
+				basename: targetFile.basename,
+				savedAt: Date.now(),
+				savedFolder: 'Research',
+				savedTitle: 'Safe Overwrite',
+				contentHash: noteWriter.computeResearchContentHash(v1Content),
+			},
+		});
+		modalSpy.mockResolvedValueOnce('save-copy');
+		await ctrl.saveReport('auto');
+		expect(modalSpy).toHaveBeenCalledTimes(2);
+		expect(plugin.app.vault.create).toHaveBeenCalledTimes(3);
+		expect(diskContent).toBe('# Safe Overwrite\n\nExternal user edit');
+
+		// overwrite 선택 → vault.modify 수행 (외부 수정본은 previousContent로 Undo 보관)
+		patchResearchState({
+			lastSaved: {
+				filePath: targetFile.path,
+				basename: targetFile.basename,
+				savedAt: Date.now(),
+				savedFolder: 'Research',
+				savedTitle: 'Safe Overwrite',
+				contentHash: noteWriter.computeResearchContentHash(v1Content),
+			},
+		});
+		modalSpy.mockResolvedValueOnce('overwrite');
+		await ctrl.saveReport('auto');
+		expect(modalSpy).toHaveBeenCalledTimes(3);
+		expect(plugin.app.vault.modify).toHaveBeenCalledTimes(1);
+		expect(diskContent).toContain('Body v2');
+
+		// Undo 복원 후 재업데이트 → 복원된 본문 해시로 갱신되어 거짓 모달 미표시 (overwrite 1 + restore 1 + re-update 1 = modify 3)
+		await ctrl.undoLastSave();
+		expect(diskContent).toBe('# Safe Overwrite\n\nExternal user edit');
+		await ctrl.saveReport('auto');
+		expect(modalSpy).toHaveBeenCalledTimes(3);
+		expect(plugin.app.vault.modify).toHaveBeenCalledTimes(3);
+		ctrl.destroy();
+	});
+
+	it('updateDraft는 본문 편집 시 인용·참고문헌·저장 프론트매터 출처 수를 동기화하고 제목만 수정 시 기존 참고문헌을 유지한다', async () => {
+		const { plugin } = createMockPlugin();
+		const ctrl = new ResearchController(plugin);
+		patchResearchState({
+			topic: 'Sync Citations',
+			phase: 'review',
+			targetFolder: 'Research',
+			evidence: SAMPLE_EVIDENCE,
+			draft: {
+				title: 'Sync Citations',
+				bodyMarkdown: 'Vault [[Note A]] and Web [1].',
+				fullMarkdown: '# Sync Citations\n\nVault [[Note A]] and Web [1].',
+				referencesMarkdown: '## References\n### Vault Notes\n- [[Note A]]\n### Web Sources\n1. [Web B](https://example.org/b) — example.org',
+				usedEvidenceIds: ['E1', 'E2'],
+				unusedEvidenceIds: [],
+				strippedHallucinatedIds: [],
+				webCitationNumbers: { E2: 1 },
+				conflicts: [],
+				knowledgeGaps: [],
+				hasTimelineSection: false,
+				createdAt: Date.now(),
+			},
+		});
+
+		// 제목만 변경 시 기존 참고문헌·출처 수 유지
+		ctrl.updateDraft({ title: 'Renamed Sync Citations' });
+		expect(getResearchState().draft?.usedEvidenceIds).toEqual(['E1', 'E2']);
+		expect(getResearchState().draft?.referencesMarkdown).toContain('Web B');
+
+		// 본문에서 [1] 삭제 → E2 제외 및 저장 프론트매터 web_sources: 0 반영
+		ctrl.updateDraft({ bodyMarkdown: 'Vault [[Note A]] only.' });
+		expect(getResearchState().draft?.usedEvidenceIds).toEqual(['E1']);
+		expect(getResearchState().draft?.unusedEvidenceIds).toEqual(['E2']);
+		expect(getResearchState().draft?.referencesMarkdown).toContain('[[Note A]]');
+		expect(getResearchState().draft?.referencesMarkdown).not.toContain('Web B');
+
+		await ctrl.saveReport();
+		const savedContent = (plugin.app.vault.create as ReturnType<typeof vi.fn>).mock.calls[0]?.[1] as string;
+		expect(savedContent).toContain('sources_count: 1');
+		expect(savedContent).toContain('vault_sources: 1');
+		expect(savedContent).toContain('web_sources: 0');
+		expect(savedContent).not.toContain('Web B');
+		ctrl.destroy();
+	});
+
+	it('vaultFilter/vaultFolderPath·최초 createdAt 영속화, 탭 닫힘 체크포인트 저장 및 클라우드/로컬 mapConcurrency 분기를 처리한다', async () => {
+		vi.spyOn(entitlementStore, 'canUseProFeature').mockReturnValue(true);
+		const { plugin, sessionsMap } = createMockPlugin({ withWeb: true, withLlm: true });
+		vi.spyOn(llmProviders, 'createProvider').mockReturnValue(createMockProvider());
+		const ctrl = new ResearchController(plugin);
+		const execSpy = vi.spyOn(ResearchStateMachine.prototype, 'execute').mockResolvedValueOnce({
+			evidence: SAMPLE_EVIDENCE,
+			draft: {
+				title: 'Cloud Report',
+				bodyMarkdown: 'Body [[Note A]].',
+				fullMarkdown: '# Cloud Report',
+				usedEvidenceIds: ['E1'],
+				unusedEvidenceIds: ['E2'],
+				strippedHallucinatedIds: [],
+				conflicts: [],
+				knowledgeGaps: [],
+				hasTimelineSection: false,
+				createdAt: Date.now(),
+			},
+		});
+
+		patchResearchState({
+			topic: 'Filter Persist',
+			scope: 'vault-web',
+			depth: 'standard',
+			templateId: 'briefing',
+			vaultFilter: 'folder',
+			vaultFolderPath: 'Projects/AI',
+			phase: 'plan-review',
+			sessionCreatedAt: 123456,
+			plan: {
+				topic: 'Filter Persist',
+				rationale: '',
+				subQuestions: [{ id: 'q1', question: 'Q1', vaultQuery: 'v1', webQuery: 'w1', enabled: true }],
+				estimatedLlmCalls: 3,
+				estimatedWebCalls: 2,
+				totalPreflightVaultHits: 2,
+			},
+		});
+
+		await ctrl.startExecution();
+		// 클라우드 프로바이더 → mapConcurrency: 3
+		expect(execSpy.mock.calls[0][0].mapConcurrency).toBe(3);
+
+		const savedSessionId = getResearchState().sessionId;
+		const persisted = JSON.parse(Array.from(sessionsMap.values())[0]) as {
+			sessions: ResearchPersistedSession[];
+		};
+		expect(persisted.sessions[0].vaultFilter).toBe('folder');
+		expect(persisted.sessions[0].vaultFolderPath).toBe('Projects/AI');
+		expect(persisted.sessions[0].createdAt).toBe(123456);
+
+		// 복원 시 필터·폴더·최초 createdAt 복원
+		ctrl.resetSession();
+		await ctrl.loadPersistedSession(savedSessionId);
+		expect(getResearchState().vaultFilter).toBe('folder');
+		expect(getResearchState().vaultFolderPath).toBe('Projects/AI');
+		expect(getResearchState().sessionCreatedAt).toBe(123456);
+
+		// 로컬 프로바이더 → resynthesizeSelected mapConcurrency: 1
+		const resynthSpy = vi
+			.spyOn(ResearchStateMachine.prototype, 'resynthesize')
+			.mockResolvedValueOnce(getResearchState().draft!);
+		plugin.settings.connections.providers = [
+			{
+				id: 'prov-local',
+				type: 'ollama',
+				credential: '',
+				baseUrl: 'http://localhost:11434',
+				availableModels: ['llama3'],
+				isVerified: true,
+			},
+		];
+		await ctrl.resynthesizeSelected();
+		expect(resynthSpy.mock.calls[0][0].mapConcurrency).toBe(1);
+
+		// 탭 닫힘({ persistCheckpoint: true }) 시 수집 근거 체크포인트 영속화
+		const writeSpy = plugin.app.vault.adapter.write as ReturnType<typeof vi.fn>;
+		writeSpy.mockClear();
+		patchResearchState({ phase: 'collecting', evidence: SAMPLE_EVIDENCE });
+		ctrl.cancelActiveRun({ persistCheckpoint: true });
+		await vi.waitFor(() => {
+			expect(writeSpy).toHaveBeenCalledTimes(1);
+		});
+		ctrl.destroy();
 	});
 });

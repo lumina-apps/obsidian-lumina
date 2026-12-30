@@ -2994,6 +2994,10 @@
       "preflightNotesHint": "매칭된 노트 (사전진단 미리보기)",
       "addQuestionBtn": "하위 질문 추가",
       "questionPlaceholder": "하위 질문을 입력하세요…",
+      "searchQueriesToggle": "검색어 편집",
+      "vaultQueryLabel": "볼트 검색어",
+      "webQueryLabel": "웹 검색어",
+      "queryFallbackPlaceholder": "비워 두면 하위 질문으로 검색합니다",
       "subQuestionsLimitReached": "{{depth}} 깊이에서는 하위 질문을 최대 {{max}}개까지 사용할 수 있습니다.",
       "startRunBtn": "리서치 시작",
       "savedEvidenceBanner": "이전에 수집된 근거 {{count}}건이 남아 있습니다. 재검색 없이 기존 자료만으로 바로 작성하거나, 하단의 '리서치 시작'으로 다시 수집할 수 있습니다.",
@@ -3001,7 +3005,9 @@
       "fallbackQ1": "{{topic}} — 핵심 개념과 현재 맥락",
       "fallbackQ2": "{{topic}} — 주요 근거, 사례, 상충하는 관점",
       "fallbackQ3": "{{topic}} — 실무 적용 방안 및 한계점",
-      "fallbackNotice": "모델 응답을 구조화된 플랜으로 파싱하지 못해 기본 플랜을 생성했습니다. 시작 전에 하위 질문을 검토·수정해 주세요."
+      "fallbackNotice": "모델 응답을 구조화된 플랜으로 파싱하지 못해 기본 플랜을 생성했습니다. 시작 전에 하위 질문을 검토·수정해 주세요.",
+      "draftTitleLabel": "보고서 제목 초안",
+      "confirmBackBtn": "편집을 버리고 돌아갈까요?"
     },
     "progress": {
       "stepPlan": "플랜",
@@ -3025,7 +3031,10 @@
       },
       "resynthesizeBtn": "선택 출처 {{count}}개로 재합성",
       "selectionLockedHint": "리서치 실행 중에는 출처 선택을 변경할 수 없습니다.",
-      "confirmResynthOverwriteBtn": "수동 편집 내용을 덮어쓸까요?"
+      "confirmResynthOverwriteBtn": "수동 편집 내용을 덮어쓸까요?",
+      "citedBadge": "인용됨",
+      "uncitedBadge": "미인용",
+      "citedOnlyToggle": "인용됨만 ({{count}})"
     },
     "report": {
       "editTab": "편집",
@@ -3034,7 +3043,8 @@
       "insightsSummary": "인사이트: 상충 가능성 {{conflicts}}건 · 지식 빈틈 {{gaps}}건",
       "conflictsHeading": "상충 가능성",
       "gapsHeading": "볼트 지식 빈틈 / 미검증 항목",
-      "truncatedWarning": "재시도 후에도 출력 토큰 한도로 보고서가 잘렸습니다. 최대 출력 토큰(또는 로컬 서버 컨텍스트 길이)을 늘리거나 선택 출처를 줄여 재합성하세요."
+      "truncatedWarning": "재시도 후에도 출력 토큰 한도로 보고서가 잘렸습니다. 최대 출력 토큰(또는 로컬 서버 컨텍스트 길이)을 늘리거나 선택 출처를 줄여 재합성하세요.",
+      "referencesReadonlyHint": "저장 시 자동 첨부 (읽기 전용)"
     },
     "save": {
       "titleLabel": "노트 제목",
@@ -3061,7 +3071,10 @@
       "undoDeleteTooltip": "방금 저장한 리서치 노트를 휴지통으로 이동합니다",
       "undoRestoreBtn": "이전 내용 복원",
       "undoRestoreTooltip": "직전 업데이트 이전의 노트 본문으로 되돌립니다",
-      "undoBlockedModifiedNotice": "저장 이후 노트가 수정되어 변경 내용을 보호하기 위해 실행 취소를 중단했습니다."
+      "undoBlockedModifiedNotice": "저장 이후 노트가 수정되어 변경 내용을 보호하기 위해 실행 취소를 중단했습니다.",
+      "overwriteModalTitle": "저장된 노트가 외부에서 수정되었습니다",
+      "overwriteModalMessage": "{{path}} 파일이 마지막 저장 이후 수정되었습니다.\n덮어쓰면 외부 편집 내용이 교체되며(직후 실행 취소로 복원 가능), 사본으로 저장하면 기존 노트를 보존한 채 새 노트로 저장합니다.",
+      "overwriteConfirmBtn": "덮어쓰기"
     },
     "tabs": {
       "report": "보고서",

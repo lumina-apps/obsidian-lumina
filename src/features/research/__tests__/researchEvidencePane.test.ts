@@ -302,4 +302,91 @@ describe('ResearchEvidencePane', () => {
 		flushSync();
 		expect(controller.resynthesizeSelected).toHaveBeenCalledTimes(1);
 	});
+
+	it('draft가 있으면 인용됨/미인용 배지와 인용됨만 필터 토글을 표시하고 미인용 출처 하이라이트 시 필터를 자동 해제한다', async () => {
+		const controller = createMockController();
+		patchResearchState({
+			phase: 'review',
+			evidence: [
+				{
+					id: 'E1',
+					sourceType: 'vault',
+					title: 'Vault Note',
+					path: 'Notes/Vault Note.md',
+					score: 0.87,
+					snippet: 'Vault snippet',
+					content: 'Vault content',
+					extractStatus: 'full',
+					subQuestionIds: ['q1'],
+					selected: true,
+				},
+				{
+					id: 'E2',
+					sourceType: 'web',
+					title: 'Web With URL',
+					url: 'https://example.com/article',
+					domain: 'example.com',
+					snippet: 'Web snippet',
+					content: 'Web content',
+					extractStatus: 'full',
+					subQuestionIds: ['q1'],
+					selected: true,
+				},
+				{
+					id: 'E3',
+					sourceType: 'web',
+					title: 'Web Without URL',
+					snippet: '',
+					content: 'Plain content',
+					extractStatus: 'snippet',
+					subQuestionIds: ['q1'],
+					selected: true,
+				},
+			],
+			draft: {
+				title: 'Citation Filter Report',
+				bodyMarkdown: 'Used [[Vault Note]] only.',
+				fullMarkdown: '# Citation Filter Report',
+				usedEvidenceIds: ['E1'],
+				unusedEvidenceIds: ['E2', 'E3'],
+				strippedHallucinatedIds: [],
+				conflicts: [],
+				knowledgeGaps: [],
+				hasTimelineSection: false,
+				createdAt: Date.now(),
+			},
+		});
+
+		mounted = mount(ResearchEvidencePane, {
+			target: container,
+			props: { plugin: createMockPlugin(), controller },
+		});
+		flushSync();
+
+		expect(
+			container
+				.querySelector('[data-evidence-id="E1"] .lumina-citation-status-badge')
+				?.classList.contains('is-cited'),
+		).toBe(true);
+		expect(
+			container
+				.querySelector('[data-evidence-id="E2"] .lumina-citation-status-badge')
+				?.classList.contains('is-cited'),
+		).toBe(false);
+
+		const citedToggle = container.querySelector(
+			'.lumina-evidence-cited-toggle',
+		) as HTMLButtonElement | null;
+		expect(citedToggle).not.toBeNull();
+		citedToggle?.click();
+		flushSync();
+		expect(container.querySelectorAll('.lumina-evidence-card')).toHaveLength(1);
+
+		// 미인용 출처(E2)가 하이라이트되면 citedOnly가 자동 해제되어 카드가 다시 보임
+		patchResearchState({ highlightedEvidenceId: 'E2' });
+		flushSync();
+		await vi.waitFor(() => {
+			expect(container.querySelectorAll('.lumina-evidence-card')).toHaveLength(3);
+		});
+	});
 });

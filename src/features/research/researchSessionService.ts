@@ -74,8 +74,11 @@ export class ResearchSessionService {
 		const nextPhase = found.draft ? 'review' : found.plan ? 'plan-review' : 'idle';
 		patchResearchState({
 			sessionId: found.id,
+			sessionCreatedAt: found.createdAt,
 			topic: found.topic,
 			scope: found.scope,
+			vaultFilter: found.vaultFilter ?? 'all',
+			vaultFolderPath: found.vaultFolderPath ?? '',
 			depth: found.depth,
 			templateId: found.templateId,
 			customTemplatePath:
@@ -196,6 +199,8 @@ export class ResearchSessionService {
 			id: state.sessionId,
 			topic: state.topic,
 			scope: state.scope,
+			vaultFilter: state.vaultFilter,
+			...(state.vaultFolderPath ? { vaultFolderPath: state.vaultFolderPath } : {}),
 			depth: state.depth,
 			templateId: state.templateId,
 			...(state.templateId === 'custom' && state.customTemplatePath
@@ -209,7 +214,7 @@ export class ResearchSessionService {
 			draft: state.draft,
 			savedRecord: state.lastSaved,
 			...(state.isDraftDirty ? { draftDirty: true } : {}),
-			createdAt: state.draft?.createdAt ?? Date.now(),
+			createdAt: state.sessionCreatedAt,
 			updatedAt: Date.now(),
 		};
 		const updated = await saveResearchSession(

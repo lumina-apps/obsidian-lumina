@@ -68,7 +68,7 @@ export class DeepResearchManager {
 		const leaves = this.plugin.app.workspace?.getLeavesOfType?.(DEEP_RESEARCH_VIEW_TYPE) ?? [];
 		const hasOtherLeaf = leaves.some((leaf) => leaf !== closingLeaf);
 		if (!hasOtherLeaf) {
-			this.controller?.cancelActiveRun();
+			this.controller?.cancelActiveRun({ persistCheckpoint: true });
 		}
 	}
 

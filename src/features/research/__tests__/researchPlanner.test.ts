@@ -379,4 +379,93 @@ describe('researchPlanner', () => {
 		expect(plan.title).toBe('Recovered Plan');
 		expect(plan.subQuestions[0].question).toBe('Recovered Q1?');
 	});
+
+	it('maxVaultSources/maxWebSources 기반 Map 배치 추정과 preflightChecked 플래그를 정확히 계산한다', async () => {
+		// Deep Pro(40+20=60) → ceil(60/6)=10 Map 배치 + 1 Reduce + 2 gap + 1 insight = 14
+		expect(
+			estimatePlanCalls({
+				subQuestionsCount: 6,
+				scope: 'vault-web',
+				maxRounds: 3,
+				enableInsightCallouts: true,
+				isWebConfigured: true,
+				maxVaultSources: 40,
+				maxWebSources: 20,
+			}).estimatedLlmCalls,
+		).toBe(14);
+
+		// 볼트 전용에서는 웹 한도를 제외: 40 → ceil(40/6)=7 Map + 1 Reduce + 2 gap + 1 insight = 11
+		expect(
+			estimatePlanCalls({
+				subQuestionsCount: 6,
+				scope: 'vault',
+				maxRounds: 3,
+				enableInsightCallouts: true,
+				isWebConfigured: true,
+				maxVaultSources: 40,
+				maxWebSources: 20,
+			}),
+		).toEqual({ estimatedLlmCalls: 11, estimatedWebCalls: 0 });
+
+		// 웹 미연결 vault-web에서도 웹 한도 제외
+		expect(
+			estimatePlanCalls({
+				subQuestionsCount: 4,
+				scope: 'vault-web',
+				maxRounds: 2,
+				enableInsightCallouts: true,
+				isWebConfigured: false,
+				maxVaultSources: 24,
+				maxWebSources: 12,
+			}),
+		).toEqual({ estimatedLlmCalls: 1 + 1 + 4 + 1, estimatedWebCalls: 0 });
+
+		// Quick(5+3=8 <= 8) → Map 배치 0
+		expect(
+			estimatePlanCalls({
+				subQuestionsCount: 3,
+				scope: 'vault-web',
+				maxRounds: 1,
+				enableInsightCallouts: false,
+				isWebConfigured: true,
+				maxVaultSources: 5,
+				maxWebSources: 3,
+			}),
+		).toEqual({ estimatedLlmCalls: 1, estimatedWebCalls: 3 });
+
+		const jsonBody = JSON.stringify({
+			title: 'Preflight Flag',
+			rationale: 'Because',
+			subQuestions: [{ question: 'Q1?', vaultQuery: 'v1', webQuery: 'w1' }],
+		});
+		const webPlan = await generateResearchPlan({
+			app: { vault: { getAbstractFileByPath: vi.fn() } } as unknown as App,
+			provider: createMockProvider(jsonBody),
+			modelId: 'm',
+			topic: 'Web only topic',
+			scope: 'web',
+			maxSubQuestions: 3,
+			maxRounds: 1,
+			enableInsightCallouts: false,
+			maxVaultSources: 8,
+			maxWebSources: 5,
+			indexer: null,
+		});
+		expect(webPlan.preflightChecked).toBe(false);
+
+		const vaultPlan = await generateResearchPlan({
+			app: { vault: { getAbstractFileByPath: vi.fn() } } as unknown as App,
+			provider: createMockProvider(jsonBody),
+			modelId: 'm',
+			topic: 'Vault topic',
+			scope: 'vault',
+			maxSubQuestions: 3,
+			maxRounds: 1,
+			enableInsightCallouts: false,
+			maxVaultSources: 8,
+			maxWebSources: 5,
+			indexer: null,
+		});
+		expect(vaultPlan.preflightChecked).toBe(true);
+	});
 });

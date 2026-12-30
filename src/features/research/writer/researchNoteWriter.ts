@@ -21,6 +21,7 @@ import {
 	sanitizeFilePath,
 	sanitizeFilename,
 } from '../../../shared/utils/fileUtils';
+import { hashString } from '../../../shared/utils/hash';
 import { extractRenderedTemplateFrontmatter } from '../../../shared/utils/vaultTemplateUtils';
 import { extractMarkdownFileFromLeaf, revealLeafOnMobile } from '../../../shared/utils/workspaceNavUtils';
 import { resolveResearchHeadingLabels } from './researchHeadingLabels';
@@ -402,6 +403,7 @@ export async function saveResearchNote(
 		savedAt: Date.now(),
 		savedFolder: folder,
 		savedTitle: params.title,
+		contentHash: computeResearchContentHash(params.fullMarkdown),
 	};
 }
 
@@ -437,6 +439,7 @@ export async function updateExistingResearchNote(
 			savedAt: Date.now(),
 			...(params.savedFolder !== undefined ? { savedFolder: params.savedFolder } : {}),
 			...(params.savedTitle !== undefined ? { savedTitle: params.savedTitle } : {}),
+			contentHash: computeResearchContentHash(params.fullMarkdown),
 		},
 		previousContent,
 	};
@@ -445,6 +448,21 @@ export async function updateExistingResearchNote(
 /** 줄바꿈 차이에 의한 외부 수정 오탐을 막기 위해 CRLF를 LF로 정규화합니다. */
 function normalizeLineEndings(text: string): string {
 	return text.replace(/\r\n/g, '\n');
+}
+
+/**
+ * 저장·복원된 리서치 노트의 CRLF 정규화 콘텐츠 해시를 계산합니다.
+ * 길이와 이중 32비트 해시(DJB2 + FNV-1a)를 조합해 세션 JSON 경량성과 충돌 내성을 확보합니다.
+ */
+export function computeResearchContentHash(content: string): string {
+	const normalized = normalizeLineEndings(content);
+	const h1 = hashString(normalized);
+	let h2 = 0x811c9dc5;
+	for (let i = 0; i < normalized.length; i++) {
+		h2 ^= normalized.charCodeAt(i);
+		h2 = Math.imul(h2, 0x01000193);
+	}
+	return `${normalized.length}:${h1.toString(36)}:${(h2 >>> 0).toString(36)}`;
 }
 
 /**
@@ -503,6 +521,33 @@ export async function checkResearchNoteUnmodified(
 
 	const diskContent = await app.vault.read(file);
 	if (normalizeLineEndings(diskContent) !== normalizedExpected) {
+		return 'modified';
+	}
+	return 'unmodified';
+}
+
+/**
+ * 덮어쓰기(업데이트) 직전 저장 해시와 열린 에디터 버퍼·디스크 본문을 비교해
+ * 외부 수정 또는 파일 삭제 여부를 확인합니다.
+ */
+export async function checkResearchNoteUnmodifiedByHash(
+	app: App,
+	filePath: string,
+	expectedHash: string,
+): Promise<ResearchNoteUnmodifiedStatus> {
+	const file = app.vault.getAbstractFileByPath(filePath);
+	if (!(file instanceof TFile)) {
+		return 'missing';
+	}
+
+	for (const editorText of collectOpenEditorContentsForFile(app, file)) {
+		if (computeResearchContentHash(editorText) !== expectedHash) {
+			return 'modified';
+		}
+	}
+
+	const diskContent = await app.vault.read(file);
+	if (computeResearchContentHash(diskContent) !== expectedHash) {
 		return 'modified';
 	}
 	return 'unmodified';

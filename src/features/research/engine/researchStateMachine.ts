@@ -83,6 +83,8 @@ export interface ExecuteResearchPlanParams {
 	maxOutputTokens?: number;
 	/** 최종 보고서(Reduce) 1차 합성에 적용할 추론 옵션 (로컬 모델 등) */
 	reduceReasoning?: ReasoningOptions;
+	/** Map-Reduce 배치 요약 동시 실행 상한 (로컬 모델은 1, 클라우드 모델은 최대 3) */
+	mapConcurrency?: number;
 	/** 첫 토큰 대기 타임아웃(ms) */
 	ttftTimeoutMs?: number;
 	/** 스트림 토큰 간 유휴 타임아웃(ms) */
@@ -217,6 +219,8 @@ export interface ResynthesizeParams {
 	maxOutputTokens?: number;
 	/** 최종 보고서(Reduce) 1차 합성에 적용할 추론 옵션 (로컬 모델 등) */
 	reduceReasoning?: ReasoningOptions;
+	/** Map-Reduce 배치 요약 동시 실행 상한 (로컬 모델은 1, 클라우드 모델은 최대 3) */
+	mapConcurrency?: number;
 	/** 첫 토큰 대기 타임아웃(ms) */
 	ttftTimeoutMs?: number;
 	/** 스트림 토큰 간 유휴 타임아웃(ms) */
@@ -303,6 +307,8 @@ export class ResearchStateMachine {
 				maxSubQuestions: params.limits.maxSubQuestions,
 				maxRounds: params.limits.maxRounds,
 				enableInsightCallouts: params.limits.enableInsightCallouts,
+				maxVaultSources: params.limits.maxVaultSources,
+				maxWebSources: params.limits.maxWebSources,
 				indexer: params.indexer,
 				allowedPaths: params.allowedPaths,
 				minSimilarity: params.minSimilarity,
@@ -463,6 +469,7 @@ export class ResearchStateMachine {
 				responseLanguage: params.responseLanguage,
 				maxOutputTokens: params.maxOutputTokens,
 				reduceReasoning: params.reduceReasoning,
+				mapConcurrency: params.mapConcurrency,
 				ttftTimeoutMs: params.ttftTimeoutMs,
 				interTokenTimeoutMs: params.interTokenTimeoutMs,
 				signal: runSignal,
@@ -686,6 +693,7 @@ export class ResearchStateMachine {
 		responseLanguage?: string;
 		maxOutputTokens?: number;
 		reduceReasoning?: ReasoningOptions;
+		mapConcurrency?: number;
 		ttftTimeoutMs?: number;
 		interTokenTimeoutMs?: number;
 		signal: AbortSignal;
@@ -708,6 +716,7 @@ export class ResearchStateMachine {
 			responseLanguage: params.responseLanguage,
 			maxOutputTokens: params.maxOutputTokens,
 			reduceReasoning: params.reduceReasoning,
+			mapConcurrency: params.mapConcurrency,
 			ttftTimeoutMs: params.ttftTimeoutMs,
 			interTokenTimeoutMs: params.interTokenTimeoutMs,
 			signal: params.signal,

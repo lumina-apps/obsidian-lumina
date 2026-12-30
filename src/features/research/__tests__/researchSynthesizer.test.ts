@@ -746,4 +746,98 @@ describe('researchSynthesizer', () => {
 			});
 		}
 	});
+
+	it('depth 프리셋별 가이드라인을 시스템 프롬프트에 반영한다', async () => {
+		const evidence = [makeEvidence(1)];
+		const runWithDepth = async (depth?: 'quick' | 'standard' | 'deep') => {
+			const streamMock = vi.fn(async (_msgs, _opts, onChunk: (c: string) => void) => {
+				onChunk('Report [E1].');
+				return {};
+			});
+			const provider: ILLMProvider = {
+				providerId: 'mock',
+				listModels: vi.fn().mockResolvedValue(['m']),
+				chat: vi.fn(),
+				stream: streamMock,
+				embed: vi.fn().mockResolvedValue([]),
+			};
+			await synthesizeResearchReport({
+				provider,
+				modelId: 'm',
+				topic: 'Depth test',
+				subQuestions: SAMPLE_SUB_Q,
+				selectedEvidence: evidence,
+				template: getResearchTemplateDefinition('briefing'),
+				depth,
+				enableInsightCallouts: false,
+			});
+			return streamMock.mock.calls[0][0][0].content as string;
+		};
+
+		expect(await runWithDepth('quick')).toContain('Research depth (quick):');
+		expect(await runWithDepth('standard')).toContain('Research depth (standard):');
+		expect(await runWithDepth('deep')).toContain('Research depth (deep):');
+		expect(await runWithDepth(undefined)).not.toContain('Research depth (');
+	});
+
+	it('mapConcurrency: 3일 때 배치를 병렬 실행하면서도 Reduce 입력의 원래 배치 순서를 유지한다', async () => {
+		// 18건 근거 → 배치 3개(6건씩)
+		const evidence = Array.from({ length: 18 }, (_, idx) => makeEvidence(idx + 1));
+		let active = 0;
+		let peakActive = 0;
+		const resolvers: Array<(v: { content: string }) => void> = [];
+
+		const chatMock = vi.fn(
+			() =>
+				new Promise<{ content: string }>((resolve) => {
+					active++;
+					if (active > peakActive) peakActive = active;
+					resolvers.push((v) => {
+						active--;
+						resolve(v);
+					});
+				}),
+		);
+		const streamMock = vi.fn(async (_msgs, _opts, onChunk: (c: string) => void) => {
+			onChunk('Final [E1].');
+			return {};
+		});
+		const provider: ILLMProvider = {
+			providerId: 'mock',
+			listModels: vi.fn().mockResolvedValue(['m']),
+			chat: chatMock,
+			stream: streamMock,
+			embed: vi.fn().mockResolvedValue([]),
+		};
+
+		const promise = synthesizeResearchReport({
+			provider,
+			modelId: 'm',
+			topic: 'Parallel Map',
+			subQuestions: SAMPLE_SUB_Q,
+			selectedEvidence: evidence,
+			template: getResearchTemplateDefinition('briefing'),
+			enableInsightCallouts: false,
+			mapConcurrency: 3,
+		});
+
+		await vi.waitFor(() => {
+			expect(resolvers).toHaveLength(3);
+		});
+		expect(peakActive).toBe(3);
+
+		// 역순 완료(Batch 3 → 2 → 1)해도 Reduce 입력에는 Batch 1, 2, 3 순서로 결합
+		resolvers[2]({ content: 'Digest THREE [E13]' });
+		resolvers[1]({ content: 'Digest TWO [E7]' });
+		resolvers[0]({ content: 'Digest ONE [E1]' });
+
+		await promise;
+		const reduceInput = streamMock.mock.calls[0][0][1].content as string;
+		const i1 = reduceInput.indexOf('### Batch 1\nDigest ONE [E1]');
+		const i2 = reduceInput.indexOf('### Batch 2\nDigest TWO [E7]');
+		const i3 = reduceInput.indexOf('### Batch 3\nDigest THREE [E13]');
+		expect(i1).toBeGreaterThan(-1);
+		expect(i2).toBeGreaterThan(i1);
+		expect(i3).toBeGreaterThan(i2);
+	});
 });

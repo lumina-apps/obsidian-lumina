@@ -2994,6 +2994,10 @@
       "preflightNotesHint": "一致したノート（事前チェックのプレビュー）",
       "addQuestionBtn": "サブ質問を追加",
       "questionPlaceholder": "サブ質問を入力してください…",
+      "searchQueriesToggle": "検索クエリを編集",
+      "vaultQueryLabel": "Vault検索クエリ",
+      "webQueryLabel": "Web検索クエリ",
+      "queryFallbackPlaceholder": "空欄の場合はサブ質問で検索します",
       "subQuestionsLimitReached": "{{depth}} 深度ではサブ質問を最大 {{max}} 件まで使用できます。",
       "startRunBtn": "リサーチ開始",
       "savedEvidenceBanner": "以前に収集された根拠 {{count}} 件が残っています。再検索せず既存資料のみで作成するか、下の「リサーチ開始」で再収集できます。",
@@ -3001,7 +3005,9 @@
       "fallbackQ1": "{{topic}} — 核心概念と現在の文脈",
       "fallbackQ2": "{{topic}} — 主な根拠・事例・相反する視点",
       "fallbackQ3": "{{topic}} — 実務への適用と限界",
-      "fallbackNotice": "モデル応答を構造化プランとして解析できなかったため、基本プランを生成しました。開始前にサブ質問を確認・編集してください。"
+      "fallbackNotice": "モデル応答を構造化プランとして解析できなかったため、基本プランを生成しました。開始前にサブ質問を確認・編集してください。",
+      "draftTitleLabel": "レポートタイトル案",
+      "confirmBackBtn": "変更を破棄して戻りますか？"
     },
     "progress": {
       "stepPlan": "計画",
@@ -3025,7 +3031,10 @@
       },
       "resynthesizeBtn": "選択した{{count}}件で再統合",
       "selectionLockedHint": "リサーチ実行中はソース選択を変更できません。",
-      "confirmResynthOverwriteBtn": "手動編集を上書きしますか？"
+      "confirmResynthOverwriteBtn": "手動編集を上書きしますか？",
+      "citedBadge": "引用済み",
+      "uncitedBadge": "未引用",
+      "citedOnlyToggle": "引用済みのみ ({{count}})"
     },
     "report": {
       "editTab": "編集",
@@ -3034,7 +3043,8 @@
       "insightsSummary": "インサイト: 矛盾の可能性 {{conflicts}}件 · 知識ギャップ {{gaps}}件",
       "conflictsHeading": "矛盾の可能性",
       "gapsHeading": "知識ギャップ・未検証項目",
-      "truncatedWarning": "再試行後も出力トークン上限によりレポートが途中で切れました。最大出力トークン数（またはローカルサーバーのコンテキスト長）を増やすか、選択した出典を減らして再合成してください。"
+      "truncatedWarning": "再試行後も出力トークン上限によりレポートが途中で切れました。最大出力トークン数（またはローカルサーバーのコンテキスト長）を増やすか、選択した出典を減らして再合成してください。",
+      "referencesReadonlyHint": "保存時に自動追加（読み取り専用）"
     },
     "save": {
       "titleLabel": "ノートタイトル",
@@ -3061,7 +3071,10 @@
       "undoDeleteTooltip": "保存したばかりのリサーチノートをゴミ箱に移動します",
       "undoRestoreBtn": "以前の内容に戻す",
       "undoRestoreTooltip": "直前の更新前のノート本文に戻します",
-      "undoBlockedModifiedNotice": "保存後にノートが編集されたため、変更を保護するために元に戻す操作を中止しました。"
+      "undoBlockedModifiedNotice": "保存後にノートが編集されたため、変更を保護するために元に戻す操作を中止しました。",
+      "overwriteModalTitle": "保存済みノートが外部で変更されました",
+      "overwriteModalMessage": "{{path}} は前回の保存以降に編集されています。\n上書きすると外部での編集内容が置き換わります（直後の元に戻すで復元可能）。コピーとして保存すると既存のノートを保持したまま新規保存します。",
+      "overwriteConfirmBtn": "上書き"
     },
     "tabs": {
       "report": "レポート",

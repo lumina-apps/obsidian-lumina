@@ -33,9 +33,12 @@ export interface CitationVerificationResult {
 	referencesMarkdown: string;
 }
 
-/** 단일 `[E1]` 또는 묶음 `[E1, E2]` / `[E1; E2]` 인용 토큰 매칭 정규식 */
-const EVIDENCE_GROUP_REGEX = /\[(\s*E\d+(?:\s*[,;]\s*E\d+)*\s*)\]/g;
-const EVIDENCE_SINGLE_REGEX = /E(\d+)/g;
+/** 단일 `[E1]`, 대소문자 무관 `[e1]`, 범위 `[E1-E3]`/`[E1–E3]` 및 묶음 `[E1, e2-e4]` 인용 토큰 매칭 정규식 */
+const EVIDENCE_GROUP_REGEX =
+	/\[(\s*[Ee]\d+(?:\s*[-–]\s*[Ee]?\d+)?(?:\s*[,;]\s*[Ee]\d+(?:\s*[-–]\s*[Ee]?\d+)?)*\s*)\]/g;
+const EVIDENCE_TOKEN_OR_RANGE_REGEX = /[Ee](\d+)(?:\s*[-–]\s*[Ee]?(\d+))?/g;
+/** 비정상적으로 큰 범위(`[E1-E99999]`)로 인한 루프 폭증을 막는 명시적 확장 상한 */
+const MAX_EXPLICIT_RANGE_SPAN = 20;
 const FENCE_OPEN_REGEX = /^([ \t]*)(`{3,}|~{3,})/;
 const REMOVED_SENTINEL = '\uE000';
 const CODE_SPAN_OPEN = '\uE001';
@@ -66,20 +69,79 @@ function findDuplicateVaultBasenames(items: readonly ResearchEvidenceItem[]): Se
 }
 
 /**
- * 볼트 근거 위키링크를 생성합니다. 동명 노트가 존재하면 `[[경로|제목]]`으로 구분합니다.
+ * 볼트 근거 위키링크를 생성합니다. 동명 노트가 존재하면 `[[경로|제목]]`으로 구분하며,
+ * 마크다운 표 내부에서는 열 구분자 충돌을 막기 위해 파이프를 `\|`로 이스케이프합니다.
  */
 function formatVaultWikilink(
 	item: ResearchEvidenceItem,
 	duplicateBasenames: ReadonlySet<string>,
+	escapePipe: boolean = false,
 ): string {
 	const basename = normalizeNoteBasename(item);
 	if (duplicateBasenames.has(basename.toLowerCase()) && item.path) {
 		const cleanPath = normalizePath(item.path).replace(/\.md$/i, '').replace(/[[\]|]/g, '');
 		if (cleanPath && cleanPath.toLowerCase() !== basename.toLowerCase()) {
-			return `[[${cleanPath}|${basename}]]`;
+			const sep = escapePipe ? '\\|' : '|';
+			return `[[${cleanPath}${sep}${basename}]]`;
 		}
 	}
 	return `[[${basename}]]`;
+}
+
+/**
+ * 마크다운 표의 구분선 행(`| --- | --- |`, 인용 블록 `>` 접두 포함) 여부를 판정합니다.
+ * 파이프(`|`)를 반드시 요구해 일반 수평선(`---`)이나 setext 제목 구분선과의 오탐을 방지합니다.
+ */
+function isTableDelimiterRow(line: string): boolean {
+	const stripped = line.replace(/^\s*(?:>\s*)*/, '');
+	if (!stripped.includes('|')) return false;
+	return /^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(stripped);
+}
+
+/**
+ * 펜스 코드블록을 제외한 마크다운 표(헤더·구분선·데이터 행)의 줄 인덱스를 수집합니다.
+ */
+function computeTableRowIndices(lines: readonly string[]): Set<number> {
+	const tableRows = new Set<number>();
+	let activeFenceChar: string | null = null;
+	let activeFenceLen = 0;
+
+	for (let i = 0; i < lines.length; i++) {
+		const line = lines[i];
+		if (activeFenceChar !== null) {
+			if (isClosingFenceLine(line, activeFenceChar, activeFenceLen)) {
+				activeFenceChar = null;
+				activeFenceLen = 0;
+			}
+			continue;
+		}
+		const fenceMatch = line.match(FENCE_OPEN_REGEX);
+		if (fenceMatch) {
+			activeFenceChar = fenceMatch[2][0];
+			activeFenceLen = fenceMatch[2].length;
+			continue;
+		}
+		if (
+			i + 1 < lines.length &&
+			line.includes('|') &&
+			!FENCE_OPEN_REGEX.test(lines[i + 1]) &&
+			isTableDelimiterRow(lines[i + 1])
+		) {
+			tableRows.add(i);
+			tableRows.add(i + 1);
+			let j = i + 2;
+			while (j < lines.length) {
+				const row = lines[j];
+				if (!row.trim() || !row.includes('|') || FENCE_OPEN_REGEX.test(row)) {
+					break;
+				}
+				tableRows.add(j);
+				j++;
+			}
+			i = j - 1;
+		}
+	}
+	return tableRows;
 }
 
 /**
@@ -175,8 +237,14 @@ export function verifyAndFormatCitations(
 	options?: CitationFormatOptions,
 ): CitationVerificationResult {
 	const evidenceById = new Map<string, ResearchEvidenceItem>();
+	let maxValidEvidenceNum = 0;
 	for (const item of selectedEvidence) {
 		evidenceById.set(item.id, item);
+		const numMatch = item.id.match(/^E(\d+)$/);
+		if (numMatch) {
+			const n = Number(numMatch[1]);
+			if (n > maxValidEvidenceNum) maxValidEvidenceNum = n;
+		}
 	}
 	const duplicateBasenames = findDuplicateVaultBasenames(selectedEvidence);
 
@@ -185,37 +253,69 @@ export function verifyAndFormatCitations(
 	const webCitationNumbers: Record<string, number> = {};
 	let nextWebNum = 1;
 
+	const lineEnding = rawMarkdown.includes('\r\n') ? '\r\n' : '\n';
+	const lines = rawMarkdown.split(/\r?\n/);
+	const tableRowIndices = computeTableRowIndices(lines);
+	// 현재 처리 중인 줄이 마크다운 표 내부인지 여부 (동명 노트 위키링크 파이프 이스케이프용)
+	let inTableRow = false;
+
 	const replaceCitationGroup = (_match: string, groupContent: string): string => {
 		const formattedTokens: Array<{ type: 'vault' | 'web'; text: string }> = [];
 		const seenInGroup = new Set<string>();
 		let tokenMatch: RegExpExecArray | null;
-		EVIDENCE_SINGLE_REGEX.lastIndex = 0;
+		EVIDENCE_TOKEN_OR_RANGE_REGEX.lastIndex = 0;
 
-		while ((tokenMatch = EVIDENCE_SINGLE_REGEX.exec(groupContent)) !== null) {
-			const id = `E${tokenMatch[1]}`;
-			if (seenInGroup.has(id)) continue;
-			seenInGroup.add(id);
+		while ((tokenMatch = EVIDENCE_TOKEN_OR_RANGE_REGEX.exec(groupContent)) !== null) {
+			const startNum = Number(tokenMatch[1]);
+			const endStr = tokenMatch[2];
+			const candidateIds: string[] = [];
 
-			const item = evidenceById.get(id);
-			if (!item) {
-				hallucinatedSet.add(id);
-				continue;
+			if (endStr === undefined) {
+				candidateIds.push(`E${startNum}`);
+			} else {
+				const endNum = Number(endStr);
+				if (endNum < startNum) {
+					// 역순 범위([E5-E2])는 개별 끝점 ID로 안전 처리합니다.
+					candidateIds.push(`E${startNum}`, `E${endNum}`);
+				} else if (endNum - startNum <= MAX_EXPLICIT_RANGE_SPAN) {
+					for (let n = startNum; n <= endNum; n++) {
+						candidateIds.push(`E${n}`);
+					}
+				} else {
+					// 초대형 비정상 범위([E1-E99999])는 유효 최대 번호까지만 확장하고 초과 끝점만 환각으로 기록합니다.
+					const cappedEnd = Math.min(endNum, maxValidEvidenceNum);
+					for (let n = startNum; n <= cappedEnd; n++) {
+						candidateIds.push(`E${n}`);
+					}
+					candidateIds.push(`E${endNum}`);
+				}
 			}
 
-			usedSet.add(id);
-			if (item.sourceType === 'vault') {
-				formattedTokens.push({
-					type: 'vault',
-					text: formatVaultWikilink(item, duplicateBasenames),
-				});
-			} else {
-				if (webCitationNumbers[id] === undefined) {
-					webCitationNumbers[id] = nextWebNum++;
+			for (const id of candidateIds) {
+				if (seenInGroup.has(id)) continue;
+				seenInGroup.add(id);
+
+				const item = evidenceById.get(id);
+				if (!item) {
+					hallucinatedSet.add(id);
+					continue;
 				}
-				formattedTokens.push({
-					type: 'web',
-					text: `[${webCitationNumbers[id]}]`,
-				});
+
+				usedSet.add(id);
+				if (item.sourceType === 'vault') {
+					formattedTokens.push({
+						type: 'vault',
+						text: formatVaultWikilink(item, duplicateBasenames, inTableRow),
+					});
+				} else {
+					if (webCitationNumbers[id] === undefined) {
+						webCitationNumbers[id] = nextWebNum++;
+					}
+					formattedTokens.push({
+						type: 'web',
+						text: `[${webCitationNumbers[id]}]`,
+					});
+				}
 			}
 		}
 
@@ -235,12 +335,10 @@ export function verifyAndFormatCitations(
 		return combined;
 	};
 
-	const lineEnding = rawMarkdown.includes('\r\n') ? '\r\n' : '\n';
-	const lines = rawMarkdown.split(/\r?\n/);
 	let activeFenceChar: string | null = null;
 	let activeFenceLen = 0;
 
-	const processedLines = lines.map((line) => {
+	const processedLines = lines.map((line, index) => {
 		if (activeFenceChar !== null) {
 			if (isClosingFenceLine(line, activeFenceChar, activeFenceLen)) {
 				activeFenceChar = null;
@@ -262,6 +360,7 @@ export function verifyAndFormatCitations(
 		if (!body) return indent;
 
 		const { masked, spans } = maskInlineCodeSpans(body);
+		inTableRow = tableRowIndices.has(index);
 		const replacedBody = masked.replace(EVIDENCE_GROUP_REGEX, replaceCitationGroup);
 		const hadSentinel = replacedBody.includes(REMOVED_SENTINEL);
 		const cleanedBody =
@@ -346,4 +445,139 @@ export function buildReferencesSection(
 	}
 
 	return sections.join('\n');
+}
+
+/** 수동 편집 후 본문에 남은 인용 기준으로 재집계한 결과 */
+export interface ReconcileEditedDraftCitationsResult {
+	/** 본문에 남아 있는 근거 ID 목록 */
+	usedEvidenceIds: string[];
+	/** 수집되었으나 본문에 남아 있지 않은 근거 ID 목록 */
+	unusedEvidenceIds: string[];
+	/** 본문 인용 기준으로 재생성된 `## References` 마크다운 */
+	referencesMarkdown: string;
+}
+
+const WIKILINK_REGEX = /\[\[([^\r\n]+?)\]\]/g;
+const WEB_CITATION_NUM_REGEX = /\[(\d+)\](?![(:])/g;
+
+/**
+ * 수동 편집된 보고서 본문에서 실제 남아 있는 볼트 위키링크와 웹 인용 번호를 스캔해
+ * `usedEvidenceIds`·`unusedEvidenceIds`·`referencesMarkdown`을 재집계합니다.
+ * 기존 `webCitationNumbers` 번호 매핑은 유지해 본문 인용 번호가 어긋나지 않도록 보호합니다.
+ */
+export function reconcileEditedDraftCitations(params: {
+	bodyMarkdown: string;
+	evidence: readonly ResearchEvidenceItem[];
+	webCitationNumbers?: Record<string, number>;
+	prevUsedEvidenceIds?: readonly string[];
+	options?: CitationFormatOptions;
+}): ReconcileEditedDraftCitationsResult {
+	const evidenceById = new Map<string, ResearchEvidenceItem>();
+	const vaultByPath = new Map<string, ResearchEvidenceItem>();
+	const vaultByBasename = new Map<string, ResearchEvidenceItem[]>();
+
+	for (const item of params.evidence) {
+		evidenceById.set(item.id, item);
+		if (item.sourceType !== 'vault') continue;
+		if (item.path) {
+			const pathKey = normalizePath(item.path).replace(/\.md$/i, '').toLowerCase();
+			if (pathKey) vaultByPath.set(pathKey, item);
+		}
+		const baseKey = normalizeNoteBasename(item).toLowerCase();
+		const list = vaultByBasename.get(baseKey);
+		if (list) {
+			list.push(item);
+		} else {
+			vaultByBasename.set(baseKey, [item]);
+		}
+	}
+
+	const numToWebId = new Map<number, string>();
+	for (const [id, num] of Object.entries(params.webCitationNumbers ?? {})) {
+		numToWebId.set(num, id);
+	}
+
+	const duplicateBasenames = findDuplicateVaultBasenames(params.evidence);
+	const prevUsedSet = new Set(params.prevUsedEvidenceIds ?? []);
+	const usedSet = new Set<string>();
+
+	const lines = params.bodyMarkdown.split(/\r?\n/);
+	let activeFenceChar: string | null = null;
+	let activeFenceLen = 0;
+
+	for (const line of lines) {
+		if (activeFenceChar !== null) {
+			if (isClosingFenceLine(line, activeFenceChar, activeFenceLen)) {
+				activeFenceChar = null;
+				activeFenceLen = 0;
+			}
+			continue;
+		}
+		const fenceMatch = line.match(FENCE_OPEN_REGEX);
+		if (fenceMatch) {
+			activeFenceChar = fenceMatch[2][0];
+			activeFenceLen = fenceMatch[2].length;
+			continue;
+		}
+
+		const { masked } = maskInlineCodeSpans(line);
+
+		// 위키링크 내부 `[1]` 오탐을 막기 위해 먼저 위키링크를 스캔·마스킹합니다.
+		WIKILINK_REGEX.lastIndex = 0;
+		const withoutWikilinks = masked.replace(WIKILINK_REGEX, (_match, rawInner: string) => {
+			const rawTarget = rawInner.split(/\\?\|/, 1)[0].split('#', 1)[0].trim();
+			if (!rawTarget) return ' ';
+			const normTarget = normalizePath(rawTarget).replace(/\.md$/i, '').toLowerCase();
+			const byPath = vaultByPath.get(normTarget);
+			if (byPath) {
+				usedSet.add(byPath.id);
+				return ' ';
+			}
+			if (!normTarget.includes('/')) {
+				const candidates = vaultByBasename.get(normTarget) ?? [];
+				if (candidates.length === 1) {
+					usedSet.add(candidates[0].id);
+				} else if (candidates.length > 1) {
+					// 동명 노트에서 경로 없이 제목만 적힌 경우 직전 사용 내역으로 유일하게 특정될 때만 인정
+					const prevMatches = candidates.filter((c) => prevUsedSet.has(c.id));
+					if (prevMatches.length === 1) {
+						usedSet.add(prevMatches[0].id);
+					}
+				}
+			}
+			return ' ';
+		});
+
+		WEB_CITATION_NUM_REGEX.lastIndex = 0;
+		let webMatch: RegExpExecArray | null;
+		while ((webMatch = WEB_CITATION_NUM_REGEX.exec(withoutWikilinks)) !== null) {
+			const webId = numToWebId.get(Number(webMatch[1]));
+			if (webId && evidenceById.has(webId)) {
+				usedSet.add(webId);
+			}
+		}
+	}
+
+	const usedEvidenceIds = params.evidence
+		.map((item) => item.id)
+		.filter((id) => usedSet.has(id));
+	const unusedEvidenceIds = params.evidence
+		.map((item) => item.id)
+		.filter((id) => !usedSet.has(id));
+	const usedItems = usedEvidenceIds
+		.map((id) => evidenceById.get(id))
+		.filter((item): item is ResearchEvidenceItem => item !== undefined);
+
+	const referencesMarkdown = buildReferencesSection(
+		usedItems,
+		params.webCitationNumbers ?? {},
+		params.options,
+		duplicateBasenames,
+	);
+
+	return {
+		usedEvidenceIds,
+		unusedEvidenceIds,
+		referencesMarkdown,
+	};
 }

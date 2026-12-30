@@ -2994,6 +2994,10 @@
       "preflightNotesHint": "Notas correspondentes (prévia inicial)",
       "addQuestionBtn": "Adicionar subpergunta",
       "questionPlaceholder": "Digite uma subpergunta…",
+      "searchQueriesToggle": "Editar consultas de pesquisa",
+      "vaultQueryLabel": "Consulta do cofre",
+      "webQueryLabel": "Consulta web",
+      "queryFallbackPlaceholder": "Deixe vazio para pesquisar com a subpergunta",
       "subQuestionsLimitReached": "A profundidade {{depth}} suporta até {{max}} subperguntas.",
       "startRunBtn": "Iniciar pesquisa",
       "savedEvidenceBanner": "{{count}} fontes coletadas anteriormente estão disponíveis. Sintetize diretamente sem pesquisar novamente ou clique em «Iniciar pesquisa» abaixo para coletar de novo.",
@@ -3001,7 +3005,9 @@
       "fallbackQ1": "{{topic}} — conceitos centrais e contexto atual",
       "fallbackQ2": "{{topic}} — evidências principais, exemplos e perspectivas contrastantes",
       "fallbackQ3": "{{topic}} — aplicações práticas e limitações",
-      "fallbackNotice": "Não foi possível interpretar a resposta do modelo como um plano estruturado. Um plano padrão foi gerado — revise ou edite as subperguntas antes de iniciar."
+      "fallbackNotice": "Não foi possível interpretar a resposta do modelo como um plano estruturado. Um plano padrão foi gerado — revise ou edite as subperguntas antes de iniciar.",
+      "draftTitleLabel": "Rascunho do título",
+      "confirmBackBtn": "Descartar alterações?"
     },
     "progress": {
       "stepPlan": "Plano",
@@ -3025,7 +3031,10 @@
       },
       "resynthesizeBtn": "Ressintetizar com {{count}} selecionadas",
       "selectionLockedHint": "A seleção de fontes fica bloqueada enquanto a pesquisa está em execução.",
-      "confirmResynthOverwriteBtn": "Sobrescrever edições manuais?"
+      "confirmResynthOverwriteBtn": "Sobrescrever edições manuais?",
+      "citedBadge": "Citado",
+      "uncitedBadge": "Não citado",
+      "citedOnlyToggle": "Apenas citadas ({{count}})"
     },
     "report": {
       "editTab": "Editar",
@@ -3034,7 +3043,8 @@
       "insightsSummary": "Insights: {{conflicts}} possíveis conflitos · {{gaps}} lacunas",
       "conflictsHeading": "Possíveis conflitos",
       "gapsHeading": "Lacunas de conhecimento e itens não verificados",
-      "truncatedWarning": "O relatório foi cortado no limite de tokens de saída mesmo após nova tentativa. Aumente o máximo de tokens de saída (ou o tamanho do contexto do servidor local), ou reduza as fontes selecionadas e ressintetize."
+      "truncatedWarning": "O relatório foi cortado no limite de tokens de saída mesmo após nova tentativa. Aumente o máximo de tokens de saída (ou o tamanho do contexto do servidor local), ou reduza as fontes selecionadas e ressintetize.",
+      "referencesReadonlyHint": "Anexado automaticamente ao salvar (somente leitura)"
     },
     "save": {
       "titleLabel": "Título da nota",
@@ -3061,7 +3071,10 @@
       "undoDeleteTooltip": "Mover a nota de pesquisa recém-salva para a lixeira",
       "undoRestoreBtn": "Restaurar anterior",
       "undoRestoreTooltip": "Restaurar o conteúdo da nota anterior à última atualização",
-      "undoBlockedModifiedNotice": "A nota foi editada após ser salva. A ação de desfazer foi cancelada para proteger suas alterações."
+      "undoBlockedModifiedNotice": "A nota foi editada após ser salva. A ação de desfazer foi cancelada para proteger suas alterações.",
+      "overwriteModalTitle": "A nota foi modificada fora do Studio",
+      "overwriteModalMessage": "{{path}} foi editada desde o último salvamento.\nSobrescrever substituirá suas edições externas (ainda restauráveis com Desfazer logo em seguida), ou você pode salvar como uma nova cópia.",
+      "overwriteConfirmBtn": "Sobrescrever"
     },
     "tabs": {
       "report": "Relatório",

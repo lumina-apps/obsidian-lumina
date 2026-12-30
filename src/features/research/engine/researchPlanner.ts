@@ -21,6 +21,7 @@ import { searchVault } from '../../rag/search';
 import { cleanReportTitle } from '../writer/researchNoteWriter';
 import type { ResearchTemplateDefinition } from '../templates/researchTemplates';
 import { extractJsonObject } from './researchJsonUtils';
+import { MAP_BATCH_SIZE, SINGLE_PASS_MAX_ITEMS } from './researchSynthesizer';
 
 export { extractJsonObject } from './researchJsonUtils';
 
@@ -236,11 +237,23 @@ export function estimatePlanCalls(params: {
 	enableInsightCallouts: boolean;
 	/** 웹 검색 프로바이더 연결 여부 (생략 시 기존 호환성을 위해 true로 간주) */
 	isWebConfigured?: boolean;
+	/** 볼트 출처 최대 수집 한도 (제공 시 실제 Map-Reduce 배치 수 기준으로 추정) */
+	maxVaultSources?: number;
+	/** 웹 출처 최대 수집 한도 (제공 시 실제 Map-Reduce 배치 수 기준으로 추정) */
+	maxWebSources?: number;
 }): { estimatedLlmCalls: number; estimatedWebCalls: number } {
 	const { subQuestionsCount, scope, maxRounds, enableInsightCallouts, isWebConfigured = true } = params;
 	const activeQ = Math.max(1, subQuestionsCount);
 	const gapRounds = Math.max(0, maxRounds - 1);
-	const mapCalls = activeQ > 4 ? Math.ceil(activeQ / 2) : 0;
+	let mapCalls: number;
+	if (params.maxVaultSources !== undefined || params.maxWebSources !== undefined) {
+		const effectiveVault = scope === 'web' ? 0 : Math.max(0, params.maxVaultSources ?? 0);
+		const effectiveWeb = scope === 'vault' || !isWebConfigured ? 0 : Math.max(0, params.maxWebSources ?? 0);
+		const maxTotalSources = effectiveVault + effectiveWeb;
+		mapCalls = maxTotalSources > SINGLE_PASS_MAX_ITEMS ? Math.ceil(maxTotalSources / MAP_BATCH_SIZE) : 0;
+	} else {
+		mapCalls = activeQ > 4 ? Math.ceil(activeQ / 2) : 0;
+	}
 	const synthCalls = 1 + mapCalls;
 	const insightCalls = enableInsightCallouts ? 1 : 0;
 	const estimatedLlmCalls = gapRounds + synthCalls + insightCalls;
@@ -333,6 +346,10 @@ export interface GenerateResearchPlanParams {
 	maxSubQuestions: number;
 	maxRounds: number;
 	enableInsightCallouts: boolean;
+	/** 볼트 출처 최대 수집 한도 (예상 Map 배치 수 산정용) */
+	maxVaultSources?: number;
+	/** 웹 출처 최대 수집 한도 (예상 Map 배치 수 산정용) */
+	maxWebSources?: number;
 	indexer: VaultIndexer | null;
 	allowedPaths?: string[] | null;
 	responseLanguage?: string;
@@ -450,6 +467,7 @@ export async function generateResearchPlan(
 	});
 	let subQuestions = finalPlan.subQuestions;
 	let totalPreflightVaultHits = 0;
+	let preflightChecked = false;
 
 	if (params.scope !== 'web' && !params.signal?.aborted) {
 		const preflight = await runVaultPreflightCheck({
@@ -463,6 +481,7 @@ export async function generateResearchPlan(
 		});
 		subQuestions = preflight.updatedQuestions;
 		totalPreflightVaultHits = preflight.totalUniquePaths;
+		preflightChecked = true;
 	}
 
 	const { estimatedLlmCalls, estimatedWebCalls } = estimatePlanCalls({
@@ -471,6 +490,8 @@ export async function generateResearchPlan(
 		maxRounds: params.maxRounds,
 		enableInsightCallouts: params.enableInsightCallouts,
 		isWebConfigured: webReady,
+		...(params.maxVaultSources !== undefined ? { maxVaultSources: params.maxVaultSources } : {}),
+		...(params.maxWebSources !== undefined ? { maxWebSources: params.maxWebSources } : {}),
 	});
 
 	return {
@@ -481,6 +502,7 @@ export async function generateResearchPlan(
 		estimatedLlmCalls,
 		estimatedWebCalls,
 		totalPreflightVaultHits,
+		preflightChecked,
 		...(usedFallback ? { usedFallback: true } : {}),
 	};
 }

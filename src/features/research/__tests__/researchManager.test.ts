@@ -92,6 +92,7 @@ describe('DeepResearchManager', () => {
 		vi.mocked(plugin.app.workspace.getLeavesOfType).mockReturnValue([leafA]);
 		manager.cancelActiveRunIfNoOtherViews(leafA);
 		expect(cancelSpy).toHaveBeenCalledTimes(1);
+		expect(cancelSpy).toHaveBeenCalledWith({ persistCheckpoint: true });
 
 		manager.destroy();
 		expect(getResearchState().topic).toBe('');

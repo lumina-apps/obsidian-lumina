@@ -2994,6 +2994,10 @@
       "preflightNotesHint": "相符的筆記（預檢預覽）",
       "addQuestionBtn": "新增子問題",
       "questionPlaceholder": "請輸入子問題…",
+      "searchQueriesToggle": "編輯搜尋查詢",
+      "vaultQueryLabel": "儲存庫搜尋詞",
+      "webQueryLabel": "網頁搜尋詞",
+      "queryFallbackPlaceholder": "留空則使用子問題進行搜尋",
       "subQuestionsLimitReached": "{{depth}} 深度最多支援 {{max}} 個子問題。",
       "startRunBtn": "開始研究",
       "savedEvidenceBanner": "此計畫仍有 {{count}} 筆先前收集的依據可用。可直接依據現有資料撰寫（不重新檢索），或點擊下方「開始研究」重新收集。",
@@ -3001,7 +3005,9 @@
       "fallbackQ1": "{{topic}} — 核心概念與當前背景",
       "fallbackQ2": "{{topic}} — 主要依據、案例與對立觀點",
       "fallbackQ3": "{{topic}} — 實際應用與局限性",
-      "fallbackNotice": "無法將模型回應解析為結構化計畫，已產生預設計畫。請在開始前檢視或修改子問題。"
+      "fallbackNotice": "無法將模型回應解析為結構化計畫，已產生預設計畫。請在開始前檢視或修改子問題。",
+      "draftTitleLabel": "報告標題草稿",
+      "confirmBackBtn": "捨棄變更並返回？"
     },
     "progress": {
       "stepPlan": "規劃",
@@ -3025,7 +3031,10 @@
       },
       "resynthesizeBtn": "使用已選 {{count}} 個來源重新合成",
       "selectionLockedHint": "研究執行期間無法變更來源選取。",
-      "confirmResynthOverwriteBtn": "要覆寫手動編輯內容嗎？"
+      "confirmResynthOverwriteBtn": "要覆寫手動編輯內容嗎？",
+      "citedBadge": "已引用",
+      "uncitedBadge": "未引用",
+      "citedOnlyToggle": "僅已引用 ({{count}})"
     },
     "report": {
       "editTab": "編輯",
@@ -3034,7 +3043,8 @@
       "insightsSummary": "洞察：{{conflicts}} 處潛在衝突 · {{gaps}} 項知識缺口",
       "conflictsHeading": "潛在衝突",
       "gapsHeading": "知識缺口與未驗證項目",
-      "truncatedWarning": "重試後報告仍因輸出 Token 上限而被截斷。請提高最大輸出 Token 數（或本地伺服器的上下文長度），或減少所選來源後重新合成。"
+      "truncatedWarning": "重試後報告仍因輸出 Token 上限而被截斷。請提高最大輸出 Token 數（或本地伺服器的上下文長度），或減少所選來源後重新合成。",
+      "referencesReadonlyHint": "儲存時自動附加（唯讀）"
     },
     "save": {
       "titleLabel": "筆記標題",
@@ -3061,7 +3071,10 @@
       "undoDeleteTooltip": "將剛儲存的研究筆記移至資源回收筒",
       "undoRestoreBtn": "還原先前內容",
       "undoRestoreTooltip": "還原至上次更新前的筆記本文",
-      "undoBlockedModifiedNotice": "筆記在儲存後已被修改，為保護您的變更已取消復原操作。"
+      "undoBlockedModifiedNotice": "筆記在儲存後已被修改，為保護您的變更已取消復原操作。",
+      "overwriteModalTitle": "已儲存的筆記在外部被修改",
+      "overwriteModalMessage": "{{path}} 自上次儲存後已被編輯。\n覆寫將取代您的外部編輯內容（儲存後仍可立即復原），或選擇另存副本以保留原筆記。",
+      "overwriteConfirmBtn": "覆寫"
     },
     "tabs": {
       "report": "報告",

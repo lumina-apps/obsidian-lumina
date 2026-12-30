@@ -3063,6 +3063,10 @@ export interface TranslationDeepResearch {
     preflightNotesHint: string;
     addQuestionBtn: string;
     questionPlaceholder: string;
+    searchQueriesToggle: string;
+    vaultQueryLabel: string;
+    webQueryLabel: string;
+    queryFallbackPlaceholder: string;
     subQuestionsLimitReached: string;
     startRunBtn: string;
     savedEvidenceBanner: string;
@@ -3071,6 +3075,8 @@ export interface TranslationDeepResearch {
     fallbackQ2: string;
     fallbackQ3: string;
     fallbackNotice: string;
+    draftTitleLabel: string;
+    confirmBackBtn: string;
   };
   error: {
     heading: string;
@@ -3123,6 +3129,9 @@ export interface TranslationDeepResearch {
     resynthesizeBtn: string;
     selectionLockedHint: string;
     confirmResynthOverwriteBtn: string;
+    citedBadge: string;
+    uncitedBadge: string;
+    citedOnlyToggle: string;
   };
   report: {
     editTab: string;
@@ -3132,6 +3141,7 @@ export interface TranslationDeepResearch {
     conflictsHeading: string;
     gapsHeading: string;
     truncatedWarning: string;
+    referencesReadonlyHint: string;
   };
   save: {
     titleLabel: string;
@@ -3159,6 +3169,9 @@ export interface TranslationDeepResearch {
     undoRestoreBtn: string;
     undoRestoreTooltip: string;
     undoBlockedModifiedNotice: string;
+    overwriteModalTitle: string;
+    overwriteModalMessage: string;
+    overwriteConfirmBtn: string;
   };
   tabs: {
     report: string;

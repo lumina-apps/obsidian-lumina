@@ -5,6 +5,7 @@
 	import MarkdownPreview from "../../../shared/ui/MarkdownPreview.svelte";
 	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
 	import type { ResearchController } from "../researchController";
+	import { extractLegacyReferencesMarkdown } from "../writer/researchHeadingLabels";
 
 	let {
 		plugin,
@@ -22,6 +23,11 @@
 	const draft = $derived(state.draft);
 	const bodyMarkdown = $derived(state.draft?.bodyMarkdown ?? "");
 	const webCitationNumbers = $derived(state.draft?.webCitationNumbers);
+	const previewReferencesMarkdown = $derived(
+		draft
+			? (draft.referencesMarkdown ?? extractLegacyReferencesMarkdown(draft.fullMarkdown))
+			: "",
+	);
 	const needsSave = $derived(Boolean(draft && (!state.lastSaved || state.isDraftDirty)));
 	let viewMode = $state<"preview" | "edit">("preview");
 
@@ -214,7 +220,7 @@
 						<div class="lumina-insight-title">{$tStore("deepResearch.report.conflictsHeading")}</div>
 						<ul>
 							{#each draft.conflicts as c}
-								<li><strong>{c.sourceA}</strong> vs <strong>{c.sourceB}</strong>: {c.summary}</li>
+								<li><strong>{c.sourceA}</strong> vs <strong>{c.sourceB}</strong>: {c.summary || `${c.claimA} ↔ ${c.claimB}`}</li>
 							{/each}
 						</ul>
 					</div>
@@ -233,17 +239,52 @@
 		{/if}
 
 		{#if viewMode === "preview"}
-			<MarkdownPreview
-				app={plugin.app}
-				markdown={bodyMarkdown}
-				sourcePath=""
-				className="lumina-report-preview"
-				bindLinks={false}
-				renderKey={webCitationNumbers}
-				onRendered={handleReportRendered}
-				onClick={handlePreviewClick}
-			/>
+			<div class="lumina-report-preview-scroll">
+				<MarkdownPreview
+					app={plugin.app}
+					markdown={bodyMarkdown}
+					sourcePath=""
+					className="lumina-report-preview"
+					bindLinks={false}
+					renderKey={webCitationNumbers}
+					onRendered={handleReportRendered}
+					onClick={handlePreviewClick}
+				/>
+				{#if previewReferencesMarkdown}
+					<div
+						class="lumina-report-references-section"
+						aria-label={$tStore("deepResearch.report.referencesReadonlyHint")}
+					>
+						<div class="lumina-report-references-caption">
+							{$tStore("deepResearch.report.referencesReadonlyHint")}
+						</div>
+						<MarkdownPreview
+							app={plugin.app}
+							markdown={previewReferencesMarkdown}
+							sourcePath=""
+							className="lumina-report-references-preview"
+							bindLinks={false}
+							onClick={handlePreviewClick}
+						/>
+					</div>
+				{/if}
+			</div>
 		{:else}
+			{#if isCompact}
+				<label class="lumina-report-compact-title-field">
+					<span class="lumina-report-compact-title-label">
+						{$tStore("deepResearch.save.titleLabel")}
+					</span>
+					<input
+						type="text"
+						class="lumina-report-compact-title-input"
+						value={draft.title}
+						placeholder={$tStore("deepResearch.save.titlePlaceholder")}
+						oninput={(e) =>
+							controller.updateDraft({ title: (e.currentTarget as HTMLInputElement).value })}
+					/>
+				</label>
+			{/if}
 			<textarea
 				class="lumina-report-editor"
 				value={draft.bodyMarkdown}
@@ -331,12 +372,30 @@
 		margin: 0;
 		padding-left: 18px;
 	}
-	.lumina-report-pane :global(.lumina-report-preview) {
+	.lumina-report-preview-scroll {
 		flex: 1;
+		min-height: 0;
 		overflow-y: auto;
 		padding: 4px 2px 16px;
+	}
+	.lumina-report-pane :global(.lumina-report-preview) {
 		line-height: 1.6;
 		user-select: text;
+	}
+	.lumina-report-references-section {
+		margin-top: 16px;
+		padding-top: 12px;
+		border-top: 1px dashed var(--background-modifier-border);
+	}
+	.lumina-report-references-caption {
+		font-size: 0.74em;
+		color: var(--text-muted);
+		margin-bottom: 6px;
+	}
+	.lumina-report-pane :global(.lumina-report-references-preview) {
+		line-height: 1.55;
+		user-select: text;
+		opacity: 0.92;
 	}
 	.lumina-report-pane :global(.lumina-report-preview button.lumina-web-citation-ref) {
 		display: inline;
@@ -365,5 +424,20 @@
 		font-family: var(--font-monospace);
 		font-size: 0.86em;
 		line-height: 1.5;
+	}
+	.lumina-report-compact-title-field {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		flex-shrink: 0;
+	}
+	.lumina-report-compact-title-label {
+		font-size: 0.76em;
+		color: var(--text-muted);
+		font-weight: 500;
+	}
+	.lumina-report-compact-title-input {
+		width: 100%;
+		font-size: 0.9em;
 	}
 </style>

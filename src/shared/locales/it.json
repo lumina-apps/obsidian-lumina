@@ -2994,6 +2994,10 @@
       "preflightNotesHint": "Note corrispondenti (anteprima preliminare)",
       "addQuestionBtn": "Aggiungi sotto-domanda",
       "questionPlaceholder": "Inserisci una sottodomanda…",
+      "searchQueriesToggle": "Modifica query di ricerca",
+      "vaultQueryLabel": "Query vault",
+      "webQueryLabel": "Query web",
+      "queryFallbackPlaceholder": "Lascia vuoto per cercare con la sottodomanda",
       "subQuestionsLimitReached": "La profondità {{depth}} supporta fino a {{max}} sottodomande.",
       "startRunBtn": "Avvia ricerca",
       "savedEvidenceBanner": "{{count}} fonti raccolte in precedenza sono disponibili. Puoi sintetizzare direttamente senza ripetere la ricerca, oppure cliccare «Avvia ricerca» in basso per raccogliere di nuovo.",
@@ -3001,7 +3005,9 @@
       "fallbackQ1": "{{topic}} — concetti chiave e contesto attuale",
       "fallbackQ2": "{{topic}} — evidenze principali, esempi e prospettive contrastanti",
       "fallbackQ3": "{{topic}} — applicazioni pratiche e limiti",
-      "fallbackNotice": "Impossibile analizzare la risposta del modello come piano strutturato. È stato generato un piano predefinito — controlla o modifica le domande prima di avviare."
+      "fallbackNotice": "Impossibile analizzare la risposta del modello come piano strutturato. È stato generato un piano predefinito — controlla o modifica le domande prima di avviare.",
+      "draftTitleLabel": "Bozza titolo",
+      "confirmBackBtn": "Scartare le modifiche?"
     },
     "progress": {
       "stepPlan": "Piano",
@@ -3025,7 +3031,10 @@
       },
       "resynthesizeBtn": "Risintetizza con {{count}} selezionate",
       "selectionLockedHint": "La selezione delle fonti è bloccata mentre la ricerca è in corso.",
-      "confirmResynthOverwriteBtn": "Sovrascrivere le modifiche manuali?"
+      "confirmResynthOverwriteBtn": "Sovrascrivere le modifiche manuali?",
+      "citedBadge": "Citato",
+      "uncitedBadge": "Non citato",
+      "citedOnlyToggle": "Solo citate ({{count}})"
     },
     "report": {
       "editTab": "Modifica",
@@ -3034,7 +3043,8 @@
       "insightsSummary": "Approfondimenti: {{conflicts}} possibili conflitti · {{gaps}} lacune",
       "conflictsHeading": "Possibili conflitti",
       "gapsHeading": "Lacune informative e punti non verificati",
-      "truncatedWarning": "Il report è stato troncato al limite di token di output anche dopo un nuovo tentativo. Aumenta il limite massimo di token di output (o la lunghezza del contesto del server locale), oppure riduci le fonti selezionate e risintetizza."
+      "truncatedWarning": "Il report è stato troncato al limite di token di output anche dopo un nuovo tentativo. Aumenta il limite massimo di token di output (o la lunghezza del contesto del server locale), oppure riduci le fonti selezionate e risintetizza.",
+      "referencesReadonlyHint": "Aggiunto automaticamente al salvataggio (sola lettura)"
     },
     "save": {
       "titleLabel": "Titolo nota",
@@ -3061,7 +3071,10 @@
       "undoDeleteTooltip": "Sposta nel cestino la nota di ricerca appena salvata",
       "undoRestoreBtn": "Ripristina precedente",
       "undoRestoreTooltip": "Ripristina il contenuto della nota precedente all’ultimo aggiornamento",
-      "undoBlockedModifiedNotice": "La nota è stata modificata dopo il salvataggio. L’annullamento è stato interrotto per proteggere le modifiche."
+      "undoBlockedModifiedNotice": "La nota è stata modificata dopo il salvataggio. L’annullamento è stato interrotto per proteggere le modifiche.",
+      "overwriteModalTitle": "La nota è stata modificata fuori dallo Studio",
+      "overwriteModalMessage": "{{path}} è stata modificata dall'ultimo salvataggio.\nSovrascrivere sostituirà le modifiche esterne (ripristinabili subito dopo con Annulla), oppure puoi salvare come nuova copia.",
+      "overwriteConfirmBtn": "Sovrascrivi"
     },
     "tabs": {
       "report": "Report",

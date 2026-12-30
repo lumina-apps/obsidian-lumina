@@ -481,4 +481,143 @@ describe('ResearchPlanPane', () => {
 		(alertBanner?.querySelector('button') as HTMLButtonElement | null)?.click();
 		expect(onOpenRagSettings).toHaveBeenCalledTimes(1);
 	});
+
+	it('검색어 편집 토글 클릭 시 볼트/웹 쿼리 입력창을 펼치고 입력 시 updateSubQuestion을 호출하며 web 범위에서는 볼트 입력창을 숨긴다', () => {
+		const { plugin } = createMockPlugin();
+		plugin.settings.webSearch.enabled = true;
+		plugin.settings.webSearch.activeProviderId = 'tavily';
+		plugin.settings.webSearch.providers = [
+			{
+				type: 'tavily',
+				enabled: true,
+				apiKey: 'tvly-test',
+			} as unknown as LuminaPlugin['settings']['webSearch']['providers'][number],
+		];
+		settingsStore.set(plugin.settings);
+		controller = new ResearchController(plugin);
+		const updateSpy = vi.spyOn(controller, 'updateSubQuestion');
+
+		patchResearchState({
+			phase: 'plan-review',
+			scope: 'vault-web',
+			topic: '쿼리 편집 테스트',
+			plan: {
+				topic: '쿼리 편집 테스트',
+				rationale: '',
+				subQuestions: [
+					{ id: 'q1', question: 'Q1', vaultQuery: 'vault kw', webQuery: 'web kw', enabled: true },
+				],
+				estimatedLlmCalls: 2,
+				estimatedWebCalls: 1,
+				totalPreflightVaultHits: 2,
+			},
+		});
+
+		mounted = mount(ResearchPlanPane, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				onBack: vi.fn(),
+				onOpenWebSettings: vi.fn(),
+			},
+		});
+		flushSync();
+
+		expect(container.querySelector('.lumina-plan-queries')).toBeNull();
+		const toggleBtn = container.querySelector(
+			'.lumina-plan-card-actions button[aria-expanded]',
+		) as HTMLButtonElement | null;
+		expect(toggleBtn).not.toBeNull();
+		toggleBtn?.click();
+		flushSync();
+
+		const vaultInput = container.querySelector(
+			'input[data-query-type="vault"]',
+		) as HTMLInputElement | null;
+		const webInput = container.querySelector(
+			'input[data-query-type="web"]',
+		) as HTMLInputElement | null;
+		expect(vaultInput?.value).toBe('vault kw');
+		expect(webInput?.value).toBe('web kw');
+
+		if (vaultInput) {
+			vaultInput.value = 'updated vault kw';
+			vaultInput.dispatchEvent(new Event('input', { bubbles: true }));
+		}
+		expect(updateSpy).toHaveBeenCalledWith('q1', { vaultQuery: 'updated vault kw' });
+
+		// web 범위에서는 볼트 검색어 입력창을 숨기고 웹 검색어 입력창만 표시
+		patchResearchState({ scope: 'web' });
+		flushSync();
+		expect(container.querySelector('input[data-query-type="vault"]')).toBeNull();
+		expect(container.querySelector('input[data-query-type="web"]')).not.toBeNull();
+	});
+
+	it('preflightChecked: false이면 0건 경고를 숨기고, title/rationale 표시·편집 시 뒤로 확인·질문 추가 자동 포커스를 처리한다', async () => {
+		const { plugin } = createMockPlugin();
+		controller = new ResearchController(plugin);
+		const onBack = vi.fn();
+
+		patchResearchState({
+			phase: 'plan-review',
+			scope: 'vault',
+			topic: '원본 긴 주제 문장',
+			evidence: [],
+			draft: null,
+			plan: {
+				topic: '원본 긴 주제 문장',
+				title: '간결한 제목 초안',
+				rationale: '핵심 축을 2개로 분해했습니다.',
+				subQuestions: [
+					{ id: 'q1', question: 'Q1', vaultQuery: 'q1', webQuery: '', enabled: true },
+				],
+				estimatedLlmCalls: 2,
+				estimatedWebCalls: 0,
+				totalPreflightVaultHits: 0,
+				preflightChecked: false,
+			},
+		});
+
+		mounted = mount(ResearchPlanPane, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				onBack,
+				onOpenWebSettings: vi.fn(),
+			},
+		});
+		flushSync();
+
+		// preflightChecked: false → 볼트 근거 0건 오경고 숨김
+		expect(container.querySelector('.lumina-low-evidence-banner')).toBeNull();
+		// 보고서 제목 초안 및 분해 근거 표시
+		expect(container.querySelector('.lumina-plan-draft-title')?.textContent).toContain('간결한 제목 초안');
+		expect(container.querySelector('.lumina-plan-rationale')?.textContent).toBe(
+			'핵심 축을 2개로 분해했습니다.',
+		);
+
+		// + 하위 질문 추가 → 새 입력창에 자동 포커스 + 편집 상태 활성화
+		const addBtn = container.querySelector('.lumina-plan-footer > button') as HTMLButtonElement;
+		addBtn.click();
+		await vi.waitFor(() => {
+			const inputs = container.querySelectorAll('input.lumina-plan-q-input');
+			expect(inputs).toHaveLength(2);
+			expect(document.activeElement).toBe(inputs[1]);
+		});
+
+		// 편집 후 뒤로 클릭 → 1차 클릭은 확인 모드, 2차 클릭 시 onBack 호출
+		const backBtn = container.querySelector(
+			'.lumina-plan-cta-group button:not(.mod-cta)',
+		) as HTMLButtonElement;
+		backBtn.click();
+		flushSync();
+		expect(backBtn.classList.contains('is-confirming')).toBe(true);
+		expect(onBack).not.toHaveBeenCalled();
+
+		backBtn.click();
+		flushSync();
+		expect(onBack).toHaveBeenCalledTimes(1);
+	});
 });

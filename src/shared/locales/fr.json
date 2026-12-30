@@ -2994,6 +2994,10 @@
       "preflightNotesHint": "Notes correspondantes (aperçu préliminaire)",
       "addQuestionBtn": "Ajouter une sous-question",
       "questionPlaceholder": "Saisissez une sous-question…",
+      "searchQueriesToggle": "Modifier les requêtes de recherche",
+      "vaultQueryLabel": "Requête coffre",
+      "webQueryLabel": "Requête web",
+      "queryFallbackPlaceholder": "Laissez vide pour rechercher avec la sous-question",
       "subQuestionsLimitReached": "La profondeur {{depth}} prend en charge jusqu'à {{max}} sous-questions.",
       "startRunBtn": "Lancer la recherche",
       "savedEvidenceBanner": "{{count}} sources collectées précédemment sont disponibles. Synthétisez directement sans relancer de recherche, ou cliquez sur « Lancer la recherche » ci-dessous pour collecter à nouveau.",
@@ -3001,7 +3005,9 @@
       "fallbackQ1": "{{topic}} — concepts clés et contexte actuel",
       "fallbackQ2": "{{topic}} — preuves principales, exemples et points de vue divergents",
       "fallbackQ3": "{{topic}} — applications pratiques et limites",
-      "fallbackNotice": "La réponse du modèle n'a pas pu être analysée comme un plan structuré. Un plan par défaut a été généré — veuillez vérifier ou modifier les sous-questions avant de démarrer."
+      "fallbackNotice": "La réponse du modèle n'a pas pu être analysée comme un plan structuré. Un plan par défaut a été généré — veuillez vérifier ou modifier les sous-questions avant de démarrer.",
+      "draftTitleLabel": "Ébauche de titre",
+      "confirmBackBtn": "Ignorer les modifications ?"
     },
     "progress": {
       "stepPlan": "Plan",
@@ -3025,7 +3031,10 @@
       },
       "resynthesizeBtn": "Resynthétiser avec {{count}} sélectionnées",
       "selectionLockedHint": "La sélection des sources est verrouillée pendant l'exécution de la recherche.",
-      "confirmResynthOverwriteBtn": "Écraser les modifications manuelles ?"
+      "confirmResynthOverwriteBtn": "Écraser les modifications manuelles ?",
+      "citedBadge": "Cité",
+      "uncitedBadge": "Non cité",
+      "citedOnlyToggle": "Citées uniquement ({{count}})"
     },
     "report": {
       "editTab": "Modifier",
@@ -3034,7 +3043,8 @@
       "insightsSummary": "Analyses : {{conflicts}} conflits potentiels · {{gaps}} lacunes",
       "conflictsHeading": "Conflits potentiels",
       "gapsHeading": "Lacunes et éléments non vérifiés",
-      "truncatedWarning": "Le rapport a été tronqué à la limite de jetons de sortie même après une nouvelle tentative. Augmentez le nombre maximal de jetons de sortie (ou la longueur de contexte du serveur local), ou réduisez les sources sélectionnées et resynthétisez."
+      "truncatedWarning": "Le rapport a été tronqué à la limite de jetons de sortie même après une nouvelle tentative. Augmentez le nombre maximal de jetons de sortie (ou la longueur de contexte du serveur local), ou réduisez les sources sélectionnées et resynthétisez.",
+      "referencesReadonlyHint": "Ajouté automatiquement lors de l’enregistrement (lecture seule)"
     },
     "save": {
       "titleLabel": "Titre de la note",
@@ -3061,7 +3071,10 @@
       "undoDeleteTooltip": "Déplacer la note de recherche récemment enregistrée vers la corbeille",
       "undoRestoreBtn": "Restaurer l’ancien contenu",
       "undoRestoreTooltip": "Restaurer le contenu de la note d’avant la dernière mise à jour",
-      "undoBlockedModifiedNotice": "La note a été modifiée après son enregistrement. L’annulation a été interrompue pour protéger vos modifications."
+      "undoBlockedModifiedNotice": "La note a été modifiée après son enregistrement. L’annulation a été interrompue pour protéger vos modifications.",
+      "overwriteModalTitle": "La note a été modifiée hors du Studio",
+      "overwriteModalMessage": "{{path}} a été modifiée depuis le dernier enregistrement.\nÉcraser remplacera vos modifications externes (restaurables via Annuler juste après), ou vous pouvez enregistrer une nouvelle copie.",
+      "overwriteConfirmBtn": "Écraser"
     },
     "tabs": {
       "report": "Rapport",

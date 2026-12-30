@@ -21,11 +21,14 @@ import { t } from '../../shared/locales/helpers';
 import { normalizeError } from '../../shared/utils/errorUtils';
 import { requestProUpgrade } from '../../shared/utils/proUpgradeModal';
 import { loadCustomResearchTemplate } from './templates/researchTemplates';
+import { confirmResearchOverwrite } from './ui/ResearchOverwriteConfirmModal';
 import { extractLegacyReferencesMarkdown } from './writer/researchHeadingLabels';
 import {
 	assembleResearchNoteMarkdown,
 	canUpdateResearchSavedRecord,
 	checkResearchNoteUnmodified,
+	checkResearchNoteUnmodifiedByHash,
+	computeResearchContentHash,
 	restoreResearchNoteContent,
 	saveResearchNote,
 	undoSavedResearchNote,
@@ -90,9 +93,48 @@ export class ResearchSaveService {
 		if (!state.draft || state.phase === 'saving') return;
 		this.deps.clearDraftPersistTimer();
 		const runId = this.deps.nextRunId();
-		const shouldUpdateExisting = mode === 'auto' && this.canUpdateSavedNote();
+		let shouldUpdateExisting = mode === 'auto' && this.canUpdateSavedNote();
 		patchResearchState({ phase: 'saving' });
 		try {
+			// 기존 노트 업데이트 직전 기준 해시가 있는 경우에만 외부 수정 여부를 검사합니다.
+			// (레거시 세션 등 해시 미보유 레코드는 기존과 동일하게 즉시 업데이트 진행)
+			if (shouldUpdateExisting && state.lastSaved) {
+				const undoMatch =
+					this.lastSaveUndoAction &&
+					this.lastSaveUndoAction.sessionId === state.sessionId &&
+					this.lastSaveUndoAction.filePath === state.lastSaved.filePath
+						? this.lastSaveUndoAction
+						: null;
+				const expectedHash =
+					state.lastSaved.contentHash ??
+					(undoMatch ? computeResearchContentHash(undoMatch.writtenContent) : undefined);
+
+				if (expectedHash) {
+					const modStatus = await checkResearchNoteUnmodifiedByHash(
+						this.deps.app,
+						state.lastSaved.filePath,
+						expectedHash,
+					);
+					if (this.deps.isDestroyed() || runId !== this.deps.getRunId()) return;
+					if (modStatus === 'modified') {
+						const action = await confirmResearchOverwrite(
+							this.deps.app,
+							state.lastSaved.filePath,
+						);
+						if (this.deps.isDestroyed() || runId !== this.deps.getRunId()) return;
+						if (action === 'cancel') {
+							patchResearchState({ phase: 'review' });
+							return;
+						}
+						if (action === 'save-copy') {
+							shouldUpdateExisting = false;
+						}
+					} else if (modStatus === 'missing') {
+						shouldUpdateExisting = false;
+					}
+				}
+			}
+
 			const usedVaultCount = state.draft.usedEvidenceIds.filter((id) =>
 				state.evidence.some((e) => e.id === id && e.sourceType === 'vault'),
 			).length;
@@ -339,7 +381,15 @@ export class ResearchSaveService {
 				}
 				this.setLastSaveUndoAction(null);
 				if (restored) {
-					patchResearchState({ isDraftDirty: true, mocApplyStatus: null });
+					// 복원 직후 재업데이트 시 거짓 외부 수정 경고가 뜨지 않도록 복원된 본문의 해시로 갱신
+					patchResearchState({
+						lastSaved: {
+							...saved,
+							contentHash: computeResearchContentHash(undoAction.previousContent),
+						},
+						isDraftDirty: true,
+						mocApplyStatus: null,
+					});
 					new Notice(t('deepResearch.save.restoredPrevNotice'));
 					await this.deps.persistCurrentSession(runId);
 				} else {

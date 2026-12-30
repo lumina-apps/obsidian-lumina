@@ -141,9 +141,12 @@ export async function saveResearchSession(
 	return enqueueFileWrite(filePath, async () => {
 		try {
 			const existing = await readSessionsFile(app, filePath);
+			const prev = existing.find((s) => s.id === session.id);
 			const compactSession: ResearchPersistedSession = {
 				...session,
 				evidence: capSessionEvidenceSize(session.evidence),
+				// 기존 세션 갱신 시 최초 생성 시각을 보존합니다.
+				createdAt: prev ? prev.createdAt : session.createdAt,
 				updatedAt: Date.now(),
 			};
 			const filtered = existing.filter((s) => s.id !== session.id);
@@ -203,10 +206,12 @@ export async function saveMcpResearchSession(
 	return enqueueFileWrite(filePath, async () => {
 		try {
 			const existing = await readSessionsFile(app, filePath);
+			const prev = existing.find((s) => s.id === session.id);
 			const compactSession: ResearchPersistedSession = {
 				...session,
 				origin: 'mcp',
 				evidence: capSessionEvidenceSize(session.evidence),
+				createdAt: prev ? prev.createdAt : session.createdAt,
 				updatedAt: Date.now(),
 			};
 			const filtered = existing.filter((s) => s.id !== session.id);

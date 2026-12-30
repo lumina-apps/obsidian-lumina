@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from "svelte";
 	import type LuminaPlugin from "../../../main";
 	import { sessionModelId, sessionProviderId } from "../../../core/store/chatStore";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
@@ -11,6 +12,7 @@
 	import { openSettingsTab } from "../../../shared/utils/openSettingsTab";
 	import { isWebSearchProviderConfigured } from "../../../shared/utils/webSearchConfig";
 	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
+	import { useConfirmState } from "../../../shared/utils/useConfirmState.svelte.ts";
 	import type { ResearchController } from "../researchController";
 	import {
 		getResolvedResearchLlmInfo,
@@ -53,6 +55,10 @@
 		Boolean(plan && enabledSubQuestionCount >= maxSubQuestions),
 	);
 	let expandedHitQuestionIds = $state<Record<string, boolean>>({});
+	let expandedQueryIds = $state<Record<string, boolean>>({});
+	let planListEl = $state<HTMLDivElement | null>(null);
+	let hasEditedPlan = $state(false);
+	const backConfirm = useConfirmState();
 	const liveSettings = $derived($settingsStore ?? plugin.settings);
 	const researchPrefs = $derived(resolveDeepResearchPreferences(liveSettings));
 	const effectiveLlmInfo = $derived.by(() => {
@@ -106,6 +112,8 @@
 		Boolean(webSearchConfig?.enabled && isWebSearchProviderConfigured(activeWebProvider)),
 	);
 	const showWebEstimate = $derived(state.scope !== "vault" && isWebConfigured);
+	const showVaultQuery = $derived(state.scope !== "web");
+	const showWebQuery = $derived(state.scope !== "vault" && isWebConfigured);
 	const isVaultWebFallback = $derived(state.scope === "vault-web" && !isWebConfigured);
 	const isWebOnlyBlocked = $derived(state.scope === "web" && !isWebConfigured);
 	const ragIndexing = $derived($indexingState);
@@ -145,8 +153,28 @@
 		plan ? plan.subQuestions.filter((q) => q.enabled && q.question.trim().length > 0).length : 0,
 	);
 	const isLowVaultEvidence = $derived(
-		Boolean(plan && state.scope !== "web" && plan.totalPreflightVaultHits < 3),
+		Boolean(
+			plan &&
+				state.scope !== "web" &&
+				plan.preflightChecked !== false &&
+				plan.totalPreflightVaultHits < 3,
+		),
 	);
+	const needsBackConfirm = $derived(hasEditedPlan || savedEvidenceCount > 0);
+	const showDraftTitle = $derived(
+		Boolean(plan?.title?.trim() && plan.title.trim() !== plan.topic.trim()),
+	);
+
+	// 세션이 바뀌면 플랜 편집 여부 및 뒤로 가기 확인 상태를 초기화
+	let lastSessionId = "";
+	$effect(() => {
+		const sid = state.sessionId;
+		if (lastSessionId && lastSessionId !== sid) {
+			hasEditedPlan = false;
+			backConfirm.reset();
+		}
+		lastSessionId = sid;
+	});
 
 	// 플랜 검토 중 웹 검색 설정 연결 상태가 변경되면 예상 호출 수를 즉시 재계산
 	let prevWebConfigured: boolean | undefined;
@@ -172,6 +200,14 @@
 		};
 	}
 
+	/** 하위 질문 카드의 검색 쿼리 편집 영역 펼침 상태를 토글합니다. */
+	function toggleQueryEditor(id: string): void {
+		expandedQueryIds = {
+			...expandedQueryIds,
+			[id]: !expandedQueryIds[id],
+		};
+	}
+
 	function formatNoteBasename(path: string): string {
 		const normalized = path.replace(/\\/g, "/");
 		const fileName = normalized.split("/").pop() ?? normalized;
@@ -194,6 +230,20 @@
 			$researchStore.plan?.subQuestions.find((item) => item.id === id)?.enabled ?? currentlyEnabled;
 		if (inputEl.checked !== actual) {
 			inputEl.checked = actual;
+		} else if (actual !== currentlyEnabled) {
+			hasEditedPlan = true;
+		}
+	}
+
+	/** 하위 질문 추가 후 실제로 항목이 늘어났으면 새로 생성된 입력창에 포커스합니다. */
+	async function handleAddSubQuestion(): Promise<void> {
+		const prevLen = plan?.subQuestions.length ?? 0;
+		controller.addSubQuestion("");
+		if (($researchStore.plan?.subQuestions.length ?? 0) > prevLen) {
+			hasEditedPlan = true;
+			await tick();
+			const inputs = planListEl?.querySelectorAll<HTMLInputElement>("input.lumina-plan-q-input");
+			inputs?.[inputs.length - 1]?.focus();
 		}
 	}
 	async function handleStartExecution(): Promise<void> {
@@ -224,6 +274,15 @@
 			<div>
 				<h3>{$tStore("deepResearch.plan.heading")}</h3>
 				<div class="lumina-plan-topic">{plan.topic}</div>
+				{#if showDraftTitle}
+					<div class="lumina-plan-draft-title">
+						<span class="lumina-plan-instructions-label">{$tStore("deepResearch.plan.draftTitleLabel")}:</span>
+						<span>{plan.title?.trim()}</span>
+					</div>
+				{/if}
+				{#if plan.rationale.trim()}
+					<div class="lumina-plan-rationale">{plan.rationale.trim()}</div>
+				{/if}
 				{#if state.customInstructions.trim()}
 					<div class="lumina-plan-instructions">
 						<span class="lumina-plan-instructions-label">{$tStore("deepResearch.start.customInstructionsLabel")}:</span>
@@ -358,7 +417,7 @@
 			</div>
 		{/if}
 
-		<div class="lumina-plan-list">
+		<div class="lumina-plan-list" bind:this={planListEl}>
 			{#each plan.subQuestions as q, idx (q.id)}
 				<div class="lumina-plan-card" class:is-disabled={!q.enabled}>
 					<div class="lumina-plan-card-top">
@@ -379,10 +438,12 @@
 							class="lumina-plan-q-input"
 							value={q.question}
 							placeholder={$tStore("deepResearch.plan.questionPlaceholder")}
-							oninput={(e) =>
+							oninput={(e) => {
+								hasEditedPlan = true;
 								controller.updateSubQuestion(q.id, {
 									question: (e.currentTarget as HTMLInputElement).value,
-								})}
+								});
+							}}
 						/>
 						{#if state.scope !== "web" && q.preflightVaultHits !== undefined}
 							{@const hitPaths = q.preflightVaultPaths ?? []}
@@ -408,11 +469,27 @@
 							{/if}
 						{/if}
 						<div class="lumina-plan-card-actions">
+							{#if showVaultQuery || showWebQuery}
+								<button
+									type="button"
+									class="lumina-icon-btn"
+									class:is-expanded={Boolean(expandedQueryIds[q.id])}
+									aria-expanded={Boolean(expandedQueryIds[q.id])}
+									aria-label={$tStore("deepResearch.plan.searchQueriesToggle")}
+									title={$tStore("deepResearch.plan.searchQueriesToggle")}
+									onclick={() => toggleQueryEditor(q.id)}
+								>
+									<span use:icon={"search"}></span>
+								</button>
+							{/if}
 							<button
 								type="button"
 								class="lumina-icon-btn"
 								disabled={idx === 0}
-								onclick={() => controller.reorderSubQuestion(q.id, "up")}
+								onclick={() => {
+									hasEditedPlan = true;
+									controller.reorderSubQuestion(q.id, "up");
+								}}
 								aria-label="Move up"
 							>
 								<span use:icon={"arrow-up"}></span>
@@ -421,7 +498,10 @@
 								type="button"
 								class="lumina-icon-btn"
 								disabled={idx === plan.subQuestions.length - 1}
-								onclick={() => controller.reorderSubQuestion(q.id, "down")}
+								onclick={() => {
+									hasEditedPlan = true;
+									controller.reorderSubQuestion(q.id, "down");
+								}}
 								aria-label="Move down"
 							>
 								<span use:icon={"arrow-down"}></span>
@@ -430,13 +510,60 @@
 								type="button"
 								class="lumina-icon-btn"
 								disabled={plan.subQuestions.length <= 1}
-								onclick={() => controller.removeSubQuestion(q.id)}
+								onclick={() => {
+									hasEditedPlan = true;
+									controller.removeSubQuestion(q.id);
+								}}
 								aria-label={$tStore("common.delete")}
 							>
 								<span use:icon={"trash-2"}></span>
 							</button>
 						</div>
 					</div>
+					{#if (showVaultQuery || showWebQuery) && expandedQueryIds[q.id]}
+						<div class="lumina-plan-queries">
+							{#if showVaultQuery}
+								<label class="lumina-plan-query-row">
+									<span class="lumina-plan-query-label">
+										{$tStore("deepResearch.plan.vaultQueryLabel")}
+									</span>
+									<input
+										type="text"
+										class="lumina-plan-query-input"
+										data-query-type="vault"
+										value={q.vaultQuery}
+										placeholder={$tStore("deepResearch.plan.queryFallbackPlaceholder")}
+										oninput={(e) => {
+											hasEditedPlan = true;
+											controller.updateSubQuestion(q.id, {
+												vaultQuery: (e.currentTarget as HTMLInputElement).value,
+											});
+										}}
+									/>
+								</label>
+							{/if}
+							{#if showWebQuery}
+								<label class="lumina-plan-query-row">
+									<span class="lumina-plan-query-label">
+										{$tStore("deepResearch.plan.webQueryLabel")}
+									</span>
+									<input
+										type="text"
+										class="lumina-plan-query-input"
+										data-query-type="web"
+										value={q.webQuery}
+										placeholder={$tStore("deepResearch.plan.queryFallbackPlaceholder")}
+										oninput={(e) => {
+											hasEditedPlan = true;
+											controller.updateSubQuestion(q.id, {
+												webQuery: (e.currentTarget as HTMLInputElement).value,
+											});
+										}}
+									/>
+								</label>
+							{/if}
+						</div>
+					{/if}
 					{#if state.scope !== "web" && expandedHitQuestionIds[q.id] && q.preflightVaultPaths && q.preflightVaultPaths.length > 0}
 						<div class="lumina-preflight-notes">
 							<div class="lumina-preflight-notes-hint">
@@ -472,12 +599,20 @@
 							max: maxSubQuestions,
 						})
 					: undefined}
-				onclick={() => controller.addSubQuestion("")}
+				onclick={() => void handleAddSubQuestion()}
 			>
 				+ {$tStore("deepResearch.plan.addQuestionBtn")} ({enabledSubQuestionCount}/{maxSubQuestions})
 			</button>
 			<div class="lumina-plan-cta-group">
-				<button type="button" onclick={onBack}>{$tStore("common.back")}</button>
+				<button
+					type="button"
+					class:is-confirming={backConfirm.confirming}
+					onclick={() => backConfirm.confirmOrArm(onBack, needsBackConfirm)}
+				>
+					{backConfirm.confirming
+						? $tStore("deepResearch.plan.confirmBackBtn")
+						: $tStore("common.back")}
+				</button>
 				<button
 					type="button"
 					class="mod-cta"
@@ -515,6 +650,20 @@
 	.lumina-plan-topic {
 		color: var(--text-muted);
 		font-size: 0.88em;
+	}
+	.lumina-plan-draft-title {
+		margin-top: 4px;
+		font-size: 0.82em;
+		color: var(--text-normal);
+		display: inline-flex;
+		flex-wrap: wrap;
+		gap: 4px;
+	}
+	.lumina-plan-rationale {
+		margin-top: 4px;
+		font-size: 0.8em;
+		line-height: 1.45;
+		color: var(--text-muted);
 	}
 	.lumina-plan-instructions {
 		margin-top: 4px;
@@ -786,6 +935,34 @@
 		color: var(--text-muted);
 		padding: 3px;
 	}
+	.lumina-icon-btn.is-expanded {
+		color: var(--interactive-accent);
+	}
+	.lumina-plan-queries {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		padding: 8px;
+		border-radius: 6px;
+		background: var(--background-primary);
+		border: 1px solid var(--background-modifier-border);
+	}
+	.lumina-plan-query-row {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.lumina-plan-query-label {
+		font-size: 0.78em;
+		color: var(--text-muted);
+		white-space: nowrap;
+		min-width: 80px;
+	}
+	.lumina-plan-query-input {
+		flex: 1;
+		min-width: 0;
+		font-size: 0.85em;
+	}
 	@container (max-width: 520px) {
 		.lumina-plan-card-top {
 			flex-wrap: wrap;
@@ -796,6 +973,14 @@
 		.lumina-plan-card-actions {
 			margin-left: auto;
 		}
+		.lumina-plan-query-row {
+			flex-direction: column;
+			align-items: stretch;
+			gap: 4px;
+		}
+		.lumina-plan-query-label {
+			min-width: 0;
+		}
 	}
 	:global(body.is-mobile) .lumina-plan-card-top {
 		flex-wrap: wrap;
@@ -805,6 +990,14 @@
 	}
 	:global(body.is-mobile) .lumina-plan-card-actions {
 		margin-left: auto;
+	}
+	:global(body.is-mobile) .lumina-plan-query-row {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 4px;
+	}
+	:global(body.is-mobile) .lumina-plan-query-label {
+		min-width: 0;
 	}
 	.lumina-plan-footer {
 		display: flex;
@@ -820,5 +1013,11 @@
 	.lumina-plan-cta-group {
 		display: inline-flex;
 		gap: 8px;
+	}
+	.lumina-plan-cta-group button.is-confirming {
+		color: var(--text-error);
+		border-color: color-mix(in srgb, var(--text-error) 50%, transparent);
+		background: color-mix(in srgb, var(--text-error) 10%, var(--background-primary));
+		font-weight: 600;
 	}
 </style>

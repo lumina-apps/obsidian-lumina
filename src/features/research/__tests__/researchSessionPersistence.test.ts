@@ -177,4 +177,20 @@ describe('researchSessionPersistence', () => {
 		expect(loaded).toHaveLength(1);
 		expect(loaded[0].id).toBe('custom-dir');
 	});
+
+	it('동일 ID 세션을 재저장해도 최초 createdAt을 보존한다 (UI 및 MCP)', async () => {
+		const { app } = createMemoryApp();
+
+		await saveResearchSession(app, makeSession('keep-ui', { createdAt: 1000 }), DIR);
+		await saveResearchSession(app, makeSession('keep-ui', { createdAt: 9999, topic: 'Updated' }), DIR);
+		const uiLoaded = await loadResearchSessions(app, DIR);
+		expect(uiLoaded[0].createdAt).toBe(1000);
+		expect(uiLoaded[0].topic).toBe('Updated');
+
+		await saveMcpResearchSession(app, makeSession('keep-mcp', { createdAt: 2000 }), DIR);
+		await saveMcpResearchSession(app, makeSession('keep-mcp', { createdAt: 8888, topic: 'MCP Updated' }), DIR);
+		const mcpLoaded = await loadMcpResearchSessions(app, DIR);
+		expect(mcpLoaded[0].createdAt).toBe(2000);
+		expect(mcpLoaded[0].topic).toBe('MCP Updated');
+	});
 });

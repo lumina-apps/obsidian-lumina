@@ -19,6 +19,7 @@
 
 	const state = $derived($researchStore);
 	let filterTab = $state<"all" | "vault" | "web">("all");
+	let citedOnly = $state(false);
 	let listEl = $state<HTMLDivElement | null>(null);
 	const resynthConfirm = useConfirmState();
 
@@ -46,11 +47,25 @@
 	const vaultCount = $derived(state.evidence.filter((e) => e.sourceType === "vault").length);
 	const webCount = $derived(state.evidence.filter((e) => e.sourceType === "web").length);
 	const selectedCount = $derived(state.evidence.filter((e) => e.selected).length);
+	const usedEvidenceIdSet = $derived(new Set(state.draft?.usedEvidenceIds ?? []));
+	const citedCount = $derived(
+		state.draft ? state.evidence.filter((e) => usedEvidenceIdSet.has(e.id)).length : 0,
+	);
+
+	$effect(() => {
+		if (!state.draft) {
+			citedOnly = false;
+		}
+	});
 
 	const filteredItems = $derived.by(() => {
-		if (filterTab === "vault") return state.evidence.filter((e) => e.sourceType === "vault");
-		if (filterTab === "web") return state.evidence.filter((e) => e.sourceType === "web");
-		return state.evidence;
+		let items = state.evidence;
+		if (filterTab === "vault") items = items.filter((e) => e.sourceType === "vault");
+		else if (filterTab === "web") items = items.filter((e) => e.sourceType === "web");
+		if (state.draft && citedOnly) {
+			items = items.filter((e) => usedEvidenceIdSet.has(e.id));
+		}
+		return items;
 	});
 
 	$effect(() => {
@@ -60,6 +75,9 @@
 		// 현재 필터 탭에서 강조 대상이 숨겨져 있으면 전체 탭으로 자동 전환 후 스크롤
 		if (targetItem && filterTab !== "all" && targetItem.sourceType !== filterTab) {
 			filterTab = "all";
+		}
+		if (citedOnly && targetItem && !usedEvidenceIdSet.has(targetItem.id)) {
+			citedOnly = false;
 		}
 		let cancelled = false;
 		void tick().then(() => {
@@ -103,6 +121,17 @@
 		<button type="button" class="lumina-pill-btn" class:is-active={filterTab === "web"} onclick={() => (filterTab = "web")}>
 			{$tStore("deepResearch.evidence.tabWeb", { count: webCount })}
 		</button>
+		{#if state.draft}
+			<button
+				type="button"
+				class="lumina-pill-btn lumina-evidence-cited-toggle"
+				class:is-active={citedOnly}
+				aria-pressed={citedOnly}
+				onclick={() => (citedOnly = !citedOnly)}
+			>
+				{$tStore("deepResearch.evidence.citedOnlyToggle", { count: citedCount })}
+			</button>
+		{/if}
 	</div>
 
 	<div class="lumina-evidence-list" bind:this={listEl}>
@@ -149,6 +178,12 @@
 							{/if}
 							<span class="lumina-meta-tag">
 								{$tStore(`deepResearch.evidence.status.${item.extractStatus}`)}
+							</span>
+						{/if}
+						{#if state.draft}
+							{@const isCited = usedEvidenceIdSet.has(item.id)}
+							<span class="lumina-citation-status-badge" class:is-cited={isCited}>
+								{$tStore(isCited ? "deepResearch.evidence.citedBadge" : "deepResearch.evidence.uncitedBadge")}
 							</span>
 						{/if}
 					</div>
@@ -273,6 +308,18 @@
 		padding: 1px 5px;
 		border-radius: 4px;
 		background: var(--background-primary);
+	}
+	.lumina-citation-status-badge {
+		padding: 1px 6px;
+		border-radius: 999px;
+		background: var(--background-primary);
+		color: var(--text-muted);
+		font-weight: 500;
+	}
+	.lumina-citation-status-badge.is-cited {
+		background: color-mix(in srgb, var(--color-green, #2ea043) 16%, transparent);
+		color: var(--color-green, #2ea043);
+		font-weight: 600;
 	}
 	.lumina-evidence-snippet {
 		font-size: 0.78em;

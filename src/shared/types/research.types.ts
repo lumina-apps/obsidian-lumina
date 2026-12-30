@@ -69,6 +69,8 @@ export interface ResearchPlan {
 	estimatedWebCalls: number;
 	/** 사전진단 기준 전체 고유 볼트 노트 수 */
 	totalPreflightVaultHits: number;
+	/** 볼트 사전진단 실행 여부 (웹 전용 플랜 생성 시 false) */
+	preflightChecked?: boolean;
 	/** LLM JSON 파싱 실패로 결정론적 기본 플랜으로 폴백되었는지 여부 */
 	usedFallback?: boolean;
 }
@@ -179,6 +181,8 @@ export interface ResearchSavedRecord {
 	savedFolder?: string;
 	/** 저장 당시 보고서 제목 (충돌 회피 `(2)` 재저장 업데이트 판별 스냅샷) */
 	savedTitle?: string;
+	/** 마지막으로 저장·복원한 마크다운 본문의 CRLF 정규화 콘텐츠 해시 (외부 수정 감지용) */
+	contentHash?: string;
 }
 
 /** 리서치 세션 생성 출처 (UI Studio / MCP) */
@@ -216,6 +220,10 @@ export interface ResearchPersistedSession {
 	topic: string;
 	/** 소스 범위 */
 	scope: ResearchScope;
+	/** 볼트 범위 필터 방식 */
+	vaultFilter?: ResearchVaultFilter;
+	/** 볼트 특정 폴더 경로 (vaultFilter === 'folder') */
+	vaultFolderPath?: string;
 	/** 깊이 */
 	depth: ResearchDepth;
 	/** 선택 템플릿 */

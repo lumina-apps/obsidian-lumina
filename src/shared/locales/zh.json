@@ -2994,6 +2994,10 @@
       "preflightNotesHint": "匹配的笔记（预检预览）",
       "addQuestionBtn": "添加子问题",
       "questionPlaceholder": "请输入子问题…",
+      "searchQueriesToggle": "编辑搜索查询",
+      "vaultQueryLabel": "仓库搜索词",
+      "webQueryLabel": "网页搜索词",
+      "queryFallbackPlaceholder": "留空则使用子问题进行搜索",
       "subQuestionsLimitReached": "{{depth}} 深度最多支持 {{max}} 个子问题。",
       "startRunBtn": "开始研究",
       "savedEvidenceBanner": "此计划仍有 {{count}} 条先前收集的依据可用。可直接基于现有资料生成（不重新检索），或点击下方“开始研究”重新收集。",
@@ -3001,7 +3005,9 @@
       "fallbackQ1": "{{topic}} — 核心概念与当前背景",
       "fallbackQ2": "{{topic}} — 主要依据、案例与对立观点",
       "fallbackQ3": "{{topic}} — 实际应用与局限性",
-      "fallbackNotice": "无法将模型响应解析为结构化计划，已生成默认计划。请在开始前检查或修改子问题。"
+      "fallbackNotice": "无法将模型响应解析为结构化计划，已生成默认计划。请在开始前检查或修改子问题。",
+      "draftTitleLabel": "报告标题草稿",
+      "confirmBackBtn": "放弃更改并返回？"
     },
     "progress": {
       "stepPlan": "规划",
@@ -3025,7 +3031,10 @@
       },
       "resynthesizeBtn": "使用已选 {{count}} 个来源重新合成",
       "selectionLockedHint": "研究运行期间无法更改来源选择。",
-      "confirmResynthOverwriteBtn": "覆盖手动编辑内容？"
+      "confirmResynthOverwriteBtn": "覆盖手动编辑内容？",
+      "citedBadge": "已引用",
+      "uncitedBadge": "未引用",
+      "citedOnlyToggle": "仅已引用 ({{count}})"
     },
     "report": {
       "editTab": "编辑",
@@ -3034,7 +3043,8 @@
       "insightsSummary": "洞察：{{conflicts}} 处潜在冲突 · {{gaps}} 项知识空白",
       "conflictsHeading": "潜在冲突",
       "gapsHeading": "知识空白与未验证项",
-      "truncatedWarning": "重试后报告仍因输出 Token 上限而被截断。请提高最大输出 Token 数（或本地服务器的上下文长度），或减少所选来源后重新合成。"
+      "truncatedWarning": "重试后报告仍因输出 Token 上限而被截断。请提高最大输出 Token 数（或本地服务器的上下文长度），或减少所选来源后重新合成。",
+      "referencesReadonlyHint": "保存时自动附加（只读）"
     },
     "save": {
       "titleLabel": "笔记标题",
@@ -3061,7 +3071,10 @@
       "undoDeleteTooltip": "将刚保存的研究笔记移至回收站",
       "undoRestoreBtn": "恢复先前内容",
       "undoRestoreTooltip": "恢复至上次更新前的笔记正文",
-      "undoBlockedModifiedNotice": "笔记在保存后已被修改，为保护您的更改已取消撤销操作。"
+      "undoBlockedModifiedNotice": "笔记在保存后已被修改，为保护您的更改已取消撤销操作。",
+      "overwriteModalTitle": "已保存的笔记在外部被修改",
+      "overwriteModalMessage": "{{path}} 自上次保存后已被编辑。\n覆盖将替换您的外部编辑内容（保存后仍可立即撤销恢复），或选择保存为副本以保留原笔记。",
+      "overwriteConfirmBtn": "覆盖"
     },
     "tabs": {
       "report": "报告",

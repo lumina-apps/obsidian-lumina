@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { setLanguage } from '../../../shared/locales/helpers';
-import { verifyAndFormatCitations } from '../engine/citationVerifier';
+import {
+	reconcileEditedDraftCitations,
+	verifyAndFormatCitations,
+} from '../engine/citationVerifier';
 import type { ResearchEvidenceItem } from '../../../shared/types/research.types';
 
 const SAMPLE_EVIDENCE: ResearchEvidenceItem[] = [
@@ -173,5 +176,176 @@ describe('verifyAndFormatCitations', () => {
 		expect(result.referencesMarkdown).toContain('- [[FolderA/Summary|Summary]]');
 		expect(result.referencesMarkdown).toContain('- [[FolderB/Summary|Summary]]');
 		expect(result.referencesMarkdown).toContain('- [[Unique Note]]');
+	});
+
+	it('마크다운 표 내부 동명 볼트 노트는 [[경로\\|제목]]으로 이스케이프하고 표 밖·참고문헌·코드펜스·고유 노트는 보존한다', () => {
+		const duplicateEvidence: ResearchEvidenceItem[] = [
+			{
+				...SAMPLE_EVIDENCE[0],
+				id: 'E1',
+				title: 'Summary',
+				path: 'FolderA/Summary.md',
+			},
+			{
+				...SAMPLE_EVIDENCE[0],
+				id: 'E2',
+				title: 'Summary',
+				path: 'FolderB/Summary.md',
+			},
+			{
+				...SAMPLE_EVIDENCE[0],
+				id: 'E3',
+				title: 'Unique Note',
+				path: 'Notes/Unique Note.md',
+			},
+		];
+
+		const input = [
+			'Paragraph outside [E1].',
+			'',
+			'| Item | Source |',
+			'| --- | --- |',
+			'| Row 1 | [E1] and [E3] |',
+			'| Row 2 | [E2] |',
+			'',
+			'Col A | Col B',
+			'--- | ---',
+			'Val | [E2]',
+			'',
+			'```markdown',
+			'| Code | [E1] |',
+			'| --- | --- |',
+			'| Row | [E2] |',
+			'```',
+		].join('\n');
+
+		const result = verifyAndFormatCitations(input, duplicateEvidence);
+		expect(result.verifiedMarkdown).toContain('Paragraph outside [[FolderA/Summary|Summary]].');
+		expect(result.verifiedMarkdown).toContain('| Row 1 | [[FolderA/Summary\\|Summary]] and [[Unique Note]] |');
+		expect(result.verifiedMarkdown).toContain('| Row 2 | [[FolderB/Summary\\|Summary]] |');
+		expect(result.verifiedMarkdown).toContain('Val | [[FolderB/Summary\\|Summary]]');
+		expect(result.verifiedMarkdown).toContain('| Code | [E1] |');
+		expect(result.verifiedMarkdown).toContain('| Row | [E2] |');
+		expect(result.referencesMarkdown).toContain('- [[FolderA/Summary|Summary]]');
+		expect(result.referencesMarkdown).toContain('- [[FolderB/Summary|Summary]]');
+		expect(result.referencesMarkdown).not.toContain('\\|');
+	});
+
+	it('reconcileEditedDraftCitations는 수동 편집 후 남은 인용 기준으로 참고문헌과 출처 수를 재집계하고 번호를 유지한다', () => {
+		const evidence: ResearchEvidenceItem[] = [
+			{
+				...SAMPLE_EVIDENCE[0],
+				id: 'E1',
+				title: 'Summary',
+				path: 'FolderA/Summary.md',
+			},
+			{
+				...SAMPLE_EVIDENCE[0],
+				id: 'E2',
+				title: 'Summary',
+				path: 'FolderB/Summary.md',
+			},
+			{
+				...SAMPLE_EVIDENCE[1],
+				id: 'E3',
+				title: 'Web One',
+				url: 'https://one.example.org',
+				domain: 'one.example.org',
+			},
+			{
+				...SAMPLE_EVIDENCE[1],
+				id: 'E4',
+				title: 'Web Two',
+				url: 'https://two.example.org',
+				domain: 'two.example.org',
+			},
+			{
+				...SAMPLE_EVIDENCE[1],
+				id: 'E5',
+				title: 'Web Three',
+				url: 'https://three.example.org',
+				domain: 'three.example.org',
+			},
+		];
+		const webCitationNumbers = { E3: 1, E4: 2, E5: 3 };
+
+		// [2](E4)와 E2를 삭제, 표 내부 이스케이프 동명 위키링크(E1) 및 [1][3] 유지
+		// 코드블록·인라인코드·마크다운 링크 [2](url)·참조 정의 [2]: url·무관 위키링크는 무시
+		const edited = [
+			'| Item | Ref |',
+			'| --- | --- |',
+			'| Row | [[FolderA/Summary\\|Summary]] |',
+			'',
+			'Claims [1][3] and [[My Personal Note]] plus [2](https://other.example.com).',
+			'Inline `[2]` and `[[FolderB/Summary|Summary]]` must be ignored.',
+			'[2]: https://ref.example.com',
+			'```md',
+			'[[FolderB/Summary|Summary]] [2]',
+			'```',
+		].join('\n');
+
+		const reconciled = reconcileEditedDraftCitations({
+			bodyMarkdown: edited,
+			evidence,
+			webCitationNumbers,
+			prevUsedEvidenceIds: ['E1', 'E2', 'E3', 'E4', 'E5'],
+		});
+		expect(reconciled.usedEvidenceIds).toEqual(['E1', 'E3', 'E5']);
+		expect(reconciled.unusedEvidenceIds).toEqual(['E2', 'E4']);
+		expect(reconciled.referencesMarkdown).toContain('[[FolderA/Summary|Summary]]');
+		expect(reconciled.referencesMarkdown).not.toContain('FolderB/Summary');
+		expect(reconciled.referencesMarkdown).toContain('1. [Web One](https://one.example.org)');
+		expect(reconciled.referencesMarkdown).not.toContain('Web Two');
+		expect(reconciled.referencesMarkdown).toContain('3. [Web Three](https://three.example.org)');
+
+		// [2] 복원 시 다시 포함됨
+		const restored = reconcileEditedDraftCitations({
+			bodyMarkdown: `${edited}\n\nRestored [2].`,
+			evidence,
+			webCitationNumbers,
+			prevUsedEvidenceIds: reconciled.usedEvidenceIds,
+		});
+		expect(restored.usedEvidenceIds).toEqual(['E1', 'E3', 'E4', 'E5']);
+
+		// 모든 인용 제거 시 빈 referencesMarkdown
+		const cleared = reconcileEditedDraftCitations({
+			bodyMarkdown: 'No citations left here.',
+			evidence,
+			webCitationNumbers,
+		});
+		expect(cleared.usedEvidenceIds).toEqual([]);
+		expect(cleared.unusedEvidenceIds).toEqual(['E1', 'E2', 'E3', 'E4', 'E5']);
+		expect(cleared.referencesMarkdown).toBe('');
+	});
+
+	it('대소문자 무관 [e1], 범위 [E1-E3]/[E1–E3], 혼합 묶음, 역순·초대형 비정상 범위를 안전하게 처리한다', () => {
+		const evidence: ResearchEvidenceItem[] = [
+			{ ...SAMPLE_EVIDENCE[0], id: 'E1', title: 'Note 1', path: 'Note 1.md' },
+			{ ...SAMPLE_EVIDENCE[1], id: 'E2', title: 'Web 2', url: 'https://2.example.org', domain: '2.example.org' },
+			{ ...SAMPLE_EVIDENCE[1], id: 'E3', title: 'Web 3', url: 'https://3.example.org', domain: '3.example.org' },
+			{ ...SAMPLE_EVIDENCE[1], id: 'E4', title: 'Web 4', url: 'https://4.example.org', domain: '4.example.org' },
+		];
+
+		// 소문자 [e1] + 하이픈 범위 [E2-E3] + 엔대시 범위 [E3–E4] + 혼합 묶음 [e1, e2-e3]
+		const basic = verifyAndFormatCitations(
+			'Single [e1]. Range [E2-E3]. En-dash [E3–E4]. Mixed [e1, e2-e3].',
+			evidence,
+		);
+		expect(basic.verifiedMarkdown).toBe(
+			'Single [[Note 1]]. Range [1][2]. En-dash [2][3]. Mixed [[Note 1]] [1][2].',
+		);
+		expect(basic.usedEvidenceIds).toEqual(['E1', 'E2', 'E3', 'E4']);
+		expect(basic.strippedHallucinatedIds).toEqual([]);
+
+		// 초대형 비정상 범위 [E1-E99999] → 유효 최대 ID(E4)까지만 확장하고 E99999만 환각 기록
+		const huge = verifyAndFormatCitations('Huge [E1-E99999].', evidence);
+		expect(huge.usedEvidenceIds).toEqual(['E1', 'E2', 'E3', 'E4']);
+		expect(huge.strippedHallucinatedIds).toEqual(['E99999']);
+		expect(huge.strippedHallucinatedIds).toHaveLength(1);
+
+		// 역순 범위 [E3-E1] → 개별 끝점(E3, E1)만 처리
+		const reversed = verifyAndFormatCitations('Rev [E3-E1].', evidence);
+		expect(reversed.usedEvidenceIds).toEqual(['E1', 'E3']);
+		expect(reversed.unusedEvidenceIds).toEqual(['E2', 'E4']);
 	});
 });

@@ -2994,6 +2994,10 @@
       "preflightNotesHint": "Matched notes (pre-flight preview)",
       "addQuestionBtn": "Add sub-question",
       "questionPlaceholder": "Enter a sub-question…",
+      "searchQueriesToggle": "Edit search queries",
+      "vaultQueryLabel": "Vault query",
+      "webQueryLabel": "Web query",
+      "queryFallbackPlaceholder": "Leave empty to search with the sub-question",
       "subQuestionsLimitReached": "{{depth}} depth supports up to {{max}} sub-questions.",
       "startRunBtn": "Start research",
       "savedEvidenceBanner": "{{count}} previously collected sources are available for this plan. Synthesize directly without re-searching, or click Start research to collect again.",
@@ -3001,7 +3005,9 @@
       "fallbackQ1": "{{topic}} — core concepts and current context",
       "fallbackQ2": "{{topic}} — key evidence, examples, and contrasting perspectives",
       "fallbackQ3": "{{topic}} — practical applications and limitations",
-      "fallbackNotice": "The model response could not be parsed as a structured plan. A default plan was generated — please review or edit the sub-questions before starting."
+      "fallbackNotice": "The model response could not be parsed as a structured plan. A default plan was generated — please review or edit the sub-questions before starting.",
+      "draftTitleLabel": "Draft title",
+      "confirmBackBtn": "Discard changes?"
     },
     "progress": {
       "stepPlan": "Plan",
@@ -3025,7 +3031,10 @@
       },
       "resynthesizeBtn": "Re-synthesize with {{count}} selected",
       "selectionLockedHint": "Source selection is locked while research is running.",
-      "confirmResynthOverwriteBtn": "Overwrite manual edits?"
+      "confirmResynthOverwriteBtn": "Overwrite manual edits?",
+      "citedBadge": "Cited",
+      "uncitedBadge": "Not cited",
+      "citedOnlyToggle": "Cited only ({{count}})"
     },
     "report": {
       "editTab": "Edit",
@@ -3034,7 +3043,8 @@
       "insightsSummary": "Insights: {{conflicts}} potential conflicts · {{gaps}} knowledge gaps",
       "conflictsHeading": "Potential conflicts",
       "gapsHeading": "Knowledge gaps & unverified items",
-      "truncatedWarning": "The report was cut off at the output token limit even after retry. Increase Max Output Tokens (or local server context length), or reduce selected sources and re-synthesize."
+      "truncatedWarning": "The report was cut off at the output token limit even after retry. Increase Max Output Tokens (or local server context length), or reduce selected sources and re-synthesize.",
+      "referencesReadonlyHint": "Auto-appended on save (read-only)"
     },
     "save": {
       "titleLabel": "Note title",
@@ -3061,7 +3071,10 @@
       "undoDeleteTooltip": "Move the newly saved research note to trash",
       "undoRestoreBtn": "Restore previous",
       "undoRestoreTooltip": "Restore the note content from before the last update",
-      "undoBlockedModifiedNotice": "Note was edited after saving. Undo was cancelled to protect your changes."
+      "undoBlockedModifiedNotice": "Note was edited after saving. Undo was cancelled to protect your changes.",
+      "overwriteModalTitle": "Note was modified outside Studio",
+      "overwriteModalMessage": "{{path}} has been edited since the last save.\nOverwriting will replace your external edits (you can still restore them with Undo right after), or you can save as a new copy instead.",
+      "overwriteConfirmBtn": "Overwrite"
     },
     "tabs": {
       "report": "Report",

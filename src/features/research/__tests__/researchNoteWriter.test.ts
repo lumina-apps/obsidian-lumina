@@ -6,7 +6,9 @@ import {
 	buildInsightCalloutsMarkdown,
 	canUpdateResearchSavedRecord,
 	checkResearchNoteUnmodified,
+	checkResearchNoteUnmodifiedByHash,
 	cleanReportTitle,
+	computeResearchContentHash,
 	computeResearchNotePath,
 	extractLeadingMarkdownTitle,
 	mergeResearchFrontmatter,
@@ -548,5 +550,93 @@ describe('researchNoteWriter & sessionPersistence', () => {
 
 		// 5) 파일이 볼트에 존재하지 않는 경우 → missing
 		expect(await checkResearchNoteUnmodified(app, 'Research/Missing.md', '# Title')).toBe('missing');
+	});
+
+	it('computeResearchContentHash 및 checkResearchNoteUnmodifiedByHash는 CRLF를 정규화하고 수정·삭제를 감지한다', async () => {
+		const hLf = computeResearchContentHash('# Title\n\nBody');
+		const hCrlf = computeResearchContentHash('# Title\r\n\r\nBody');
+		const hChanged = computeResearchContentHash('# Title\n\nBody edited');
+		expect(hLf).toBe(hCrlf);
+		expect(hLf).not.toBe(hChanged);
+
+		const createdFile = Object.assign(new TFile(), {
+			path: 'Research/HashCheck.md',
+			basename: 'HashCheck',
+			extension: 'md',
+		});
+		let diskContent = '';
+		let editorContent: string | null = null;
+		const app = {
+			vault: {
+				configDir: '.obsidian',
+				getAbstractFileByPath: (p: string) => (p === createdFile.path ? createdFile : null),
+				create: vi.fn(async (_p: string, content: string) => {
+					diskContent = content;
+					return createdFile;
+				}),
+				read: vi.fn(async () => diskContent),
+				modify: vi.fn(async (_f: TFile, content: string) => {
+					diskContent = content;
+				}),
+				createFolder: vi.fn(async () => undefined),
+				adapter: { exists: vi.fn(async () => true) },
+			},
+			workspace: {
+				getActiveViewOfType: vi.fn(() => null),
+				getLeavesOfType: vi.fn(() =>
+					editorContent === null
+						? []
+						: [
+								{
+									view: {
+										file: createdFile,
+										editor: { getValue: () => editorContent as string },
+									},
+								},
+							],
+				),
+				getLeaf: vi.fn(() => ({ openFile: vi.fn() })),
+			},
+		} as unknown as App;
+
+		const saved = await saveResearchNote(app, {
+			title: 'HashCheck',
+			fullMarkdown: '# Title\n\nInitial',
+			targetFolder: 'Research',
+			openAfterSave: false,
+		});
+		expect(saved.contentHash).toBe(computeResearchContentHash('# Title\n\nInitial'));
+
+		const updated = await updateExistingResearchNote(app, {
+			filePath: createdFile.path,
+			fullMarkdown: '# Title\n\nUpdated',
+			openAfterSave: false,
+		});
+		expect(updated?.record.contentHash).toBe(computeResearchContentHash('# Title\n\nUpdated'));
+
+		const expectedHash = updated?.record.contentHash ?? '';
+		// CRLF 차이만 있으면 unmodified
+		diskContent = '# Title\r\n\r\nUpdated';
+		expect(await checkResearchNoteUnmodifiedByHash(app, createdFile.path, expectedHash)).toBe(
+			'unmodified',
+		);
+
+		// 열린 에디터 미저장 버퍼가 다르면 modified
+		editorContent = '# Title\n\nUnsaved editor edit';
+		expect(await checkResearchNoteUnmodifiedByHash(app, createdFile.path, expectedHash)).toBe(
+			'modified',
+		);
+
+		// 디스크 본문이 다르면 modified
+		editorContent = null;
+		diskContent = '# Title\n\nDisk external edit';
+		expect(await checkResearchNoteUnmodifiedByHash(app, createdFile.path, expectedHash)).toBe(
+			'modified',
+		);
+
+		// 미존재 파일이면 missing
+		expect(await checkResearchNoteUnmodifiedByHash(app, 'Research/None.md', expectedHash)).toBe(
+			'missing',
+		);
 	});
 });

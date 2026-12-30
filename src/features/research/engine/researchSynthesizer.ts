@@ -31,11 +31,11 @@ import { hasExistingReferencesHeading } from '../writer/researchHeadingLabels';
 import { selectBalancedEvidenceSample } from './evidenceStore';
 import { extractJsonObject } from './researchJsonUtils';
 
-const SINGLE_PASS_MAX_ITEMS = 8;
+export const SINGLE_PASS_MAX_ITEMS = 8;
 const SINGLE_PASS_MAX_CHARS = 28_000;
 const SINGLE_PASS_MAX_CHARS_PER_ITEM = 3800;
 const MAP_MAX_CHARS_PER_ITEM = 2800;
-const MAP_BATCH_SIZE = 6;
+export const MAP_BATCH_SIZE = 6;
 // 추론(thinking) 모델이 off를 무시하는 경우에도 본문을 충분히 출력할 수 있도록 여유 토큰 할당
 const MAP_MAX_OUTPUT_TOKENS = 4096;
 const REDUCE_MIN_OUTPUT_TOKENS = 8192;
@@ -126,6 +126,23 @@ export function hasTimelineDiversity(evidence: readonly ResearchEvidenceItem[]):
 	return months.size >= 2;
 }
 
+/**
+ * 리서치 깊이 프리셋에 맞는 분량·분석 깊이 가이드라인을 반환합니다.
+ * 미지정(`undefined`)이면 기존 동작·테스트 호환을 위해 빈 문자열을 반환합니다.
+ */
+function resolveDepthGuidance(depth?: ResearchDepth): string {
+	if (depth === 'quick') {
+		return 'Research depth (quick): Keep the report concise and executive-focused — prioritize the highest-signal findings and core takeaways without unnecessary padding. If additional user instructions specify length/detail, follow those first and stay within the output token limit.';
+	}
+	if (depth === 'standard') {
+		return 'Research depth (standard): Provide balanced analytical depth covering key evidence, nuances, trade-offs, and concrete supporting examples across the sub-questions. If additional user instructions specify length/detail, follow those first and stay within the output token limit.';
+	}
+	if (depth === 'deep') {
+		return 'Research depth (deep): Provide comprehensive, thorough multi-angle synthesis exploring evidence details, cross-source comparisons, edge cases, limitations, and deeper implications across all sub-questions. If additional user instructions specify length/detail, follow those first and stay within the output token limit.';
+	}
+	return '';
+}
+
 /** 합성 입력 파라미터 */
 export interface SynthesizeResearchParams {
 	provider: ILLMProvider;
@@ -146,6 +163,8 @@ export interface SynthesizeResearchParams {
 	maxOutputTokens?: number;
 	/** 최종 보고서(Reduce) 1차 합성에 적용할 추론 옵션 (로컬 모델 등) */
 	reduceReasoning?: ReasoningOptions;
+	/** Map-Reduce 배치 요약 동시 실행 상한 (기본 1, 최대 3) */
+	mapConcurrency?: number;
 	/** 첫 토큰 대기 타임아웃(ms) */
 	ttftTimeoutMs?: number;
 	/** 스트림 토큰 간 유휴 타임아웃(ms) */
@@ -210,6 +229,8 @@ export async function synthesizeResearchReport(
 			? params.template.bodyInsightOverlapRule
 			: '';
 
+	const depthGuidanceRule = resolveDepthGuidance(params.depth);
+
 	const customInstructionsRule = trimmedInstructions
 		? `Additional user instructions (follow strictly unless they conflict with citation/grounding rules):\n${trimmedInstructions}`
 		: '';
@@ -230,6 +251,7 @@ export async function synthesizeResearchReport(
 		'- Do NOT output YAML frontmatter (it will be added automatically).',
 		referencesRule,
 		overlapRule,
+		depthGuidanceRule,
 		customInstructionsRule,
 		timelineRule,
 		langRule,
@@ -276,60 +298,73 @@ export async function synthesizeResearchReport(
 		for (let i = 0; i < items.length; i += MAP_BATCH_SIZE) {
 			batches.push(items.slice(i, i + MAP_BATCH_SIZE));
 		}
-		const mappedSummaries: string[] = [];
-		for (let i = 0; i < batches.length; i++) {
-			if (params.signal?.aborted) throw new Error('Synthesis aborted');
-			params.onProgress?.(
-				t('deepResearch.progressMsg.summarizingBatch', {
-					current: i + 1,
-					total: batches.length,
-				}),
-			);
-			const mapRes = await chatWithTruncationRetry({
-				provider: params.provider,
-				messages: [
-					{
-						role: 'system',
-						content: mapSystemLines.join('\n'),
-					},
-					{
-						role: 'user',
-						content: [
-							`Topic: ${params.topic}`,
-							'',
-							'Sub-questions:',
-							subQBlock || `- ${params.topic}`,
-							'',
-							formatEvidenceBlock(batches[i], MAP_MAX_CHARS_PER_ITEM),
-						].join('\n'),
-					},
-				],
-				options: {
-					model: params.modelId,
-					temperature: 0.1,
-					maxOutputTokens: MAP_MAX_OUTPUT_TOKENS,
-					reasoning: { effort: 'off' },
-					...(params.ttftTimeoutMs !== undefined ? { ttftTimeoutMs: params.ttftTimeoutMs } : {}),
-					...(params.interTokenTimeoutMs !== undefined ? { interTokenTimeoutMs: params.interTokenTimeoutMs } : {}),
-					signal: params.signal,
-				},
-			});
-			if (params.signal?.aborted) throw new Error('Synthesis aborted');
-			if (mapRes.truncated) {
-				debugLogger.logWarn(
-					'research',
-					`Research map batch ${i + 1}/${batches.length} remained truncated (finishReason: ${mapRes.finishReason ?? 'unknown'})`,
+		// 클라우드 모델은 제한된 워커 풀(최대 3)로 병렬 실행하되 결과 순서는 원래 배치 인덱스로 보존합니다.
+		const concurrency = Math.max(1, Math.min(3, Math.floor(params.mapConcurrency ?? 1), batches.length));
+		const batchOutputs: Array<string | null> = new Array(batches.length).fill(null);
+		let nextBatchIdx = 0;
+		let startedCount = 0;
+
+		const runWorker = async (): Promise<void> => {
+			while (true) {
+				if (params.signal?.aborted) throw new Error('Synthesis aborted');
+				const idx = nextBatchIdx++;
+				if (idx >= batches.length) return;
+				startedCount++;
+				params.onProgress?.(
+					t('deepResearch.progressMsg.summarizingBatch', {
+						current: startedCount,
+						total: batches.length,
+					}),
 				);
+				const mapRes = await chatWithTruncationRetry({
+					provider: params.provider,
+					messages: [
+						{
+							role: 'system',
+							content: mapSystemLines.join('\n'),
+						},
+						{
+							role: 'user',
+							content: [
+								`Topic: ${params.topic}`,
+								'',
+								'Sub-questions:',
+								subQBlock || `- ${params.topic}`,
+								'',
+								formatEvidenceBlock(batches[idx], MAP_MAX_CHARS_PER_ITEM),
+							].join('\n'),
+						},
+					],
+					options: {
+						model: params.modelId,
+						temperature: 0.1,
+						maxOutputTokens: MAP_MAX_OUTPUT_TOKENS,
+						reasoning: { effort: 'off' },
+						...(params.ttftTimeoutMs !== undefined ? { ttftTimeoutMs: params.ttftTimeoutMs } : {}),
+						...(params.interTokenTimeoutMs !== undefined ? { interTokenTimeoutMs: params.interTokenTimeoutMs } : {}),
+						signal: params.signal,
+					},
+				});
+				if (params.signal?.aborted) throw new Error('Synthesis aborted');
+				if (mapRes.truncated) {
+					debugLogger.logWarn(
+						'research',
+						`Research map batch ${idx + 1}/${batches.length} remained truncated (finishReason: ${mapRes.finishReason ?? 'unknown'})`,
+					);
+				}
+				if (mapRes.cleanedContent) {
+					batchOutputs[idx] = `### Batch ${idx + 1}\n${mapRes.cleanedContent}`;
+				} else {
+					debugLogger.logWarn(
+						'research',
+						`Research map batch ${idx + 1}/${batches.length} produced empty summary after retry`,
+					);
+				}
 			}
-			if (mapRes.cleanedContent) {
-				mappedSummaries.push(`### Batch ${i + 1}\n${mapRes.cleanedContent}`);
-			} else {
-				debugLogger.logWarn(
-					'research',
-					`Research map batch ${i + 1}/${batches.length} produced empty summary after retry`,
-				);
-			}
-		}
+		};
+
+		await Promise.all(Array.from({ length: concurrency }, () => runWorker()));
+		const mappedSummaries = batchOutputs.filter((s): s is string => s !== null);
 		if (mappedSummaries.length === 0) {
 			debugLogger.logWarn(
 				'research',
