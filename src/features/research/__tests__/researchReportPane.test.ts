@@ -231,8 +231,12 @@ describe('ResearchReportPane', () => {
 
 		// Edit 탭 전환 및 수동 편집
 		const modeBtns = container.querySelectorAll('.lumina-report-mode-tabs button') as NodeListOf<HTMLButtonElement>;
+		expect(modeBtns[0].getAttribute('aria-pressed')).toBe('true');
+		expect(modeBtns[1].getAttribute('aria-pressed')).toBe('false');
 		modeBtns[1].click();
 		flushSync();
+		expect(modeBtns[0].getAttribute('aria-pressed')).toBe('false');
+		expect(modeBtns[1].getAttribute('aria-pressed')).toBe('true');
 		const editor = container.querySelector('.lumina-report-editor') as HTMLTextAreaElement;
 		expect(editor).not.toBeNull();
 		editor.value = 'Updated body markdown';

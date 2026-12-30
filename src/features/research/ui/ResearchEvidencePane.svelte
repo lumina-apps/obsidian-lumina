@@ -111,25 +111,49 @@
 </script>
 
 <div class="lumina-evidence-pane">
-	<div class="lumina-evidence-tabs">
-		<button type="button" class="lumina-pill-btn" class:is-active={filterTab === "all"} onclick={() => (filterTab = "all")}>
-			{$tStore("deepResearch.evidence.tabAll", { count: state.evidence.length })}
-		</button>
-		<button type="button" class="lumina-pill-btn" class:is-active={filterTab === "vault"} onclick={() => (filterTab = "vault")}>
-			{$tStore("deepResearch.evidence.tabVault", { count: vaultCount })}
-		</button>
-		<button type="button" class="lumina-pill-btn" class:is-active={filterTab === "web"} onclick={() => (filterTab = "web")}>
-			{$tStore("deepResearch.evidence.tabWeb", { count: webCount })}
-		</button>
+	<div class="lumina-evidence-controls">
+		<div class="lumina-evidence-tabs" role="group">
+			<button
+				type="button"
+				class="lumina-evidence-tab-btn"
+				class:is-active={filterTab === "all"}
+				aria-pressed={filterTab === "all"}
+				onclick={() => (filterTab = "all")}
+			>
+				{$tStore("deepResearch.evidence.tabAll", { count: state.evidence.length })}
+			</button>
+			<button
+				type="button"
+				class="lumina-evidence-tab-btn"
+				class:is-active={filterTab === "vault"}
+				aria-pressed={filterTab === "vault"}
+				onclick={() => (filterTab = "vault")}
+			>
+				{$tStore("deepResearch.evidence.tabVault", { count: vaultCount })}
+			</button>
+			<button
+				type="button"
+				class="lumina-evidence-tab-btn"
+				class:is-active={filterTab === "web"}
+				aria-pressed={filterTab === "web"}
+				onclick={() => (filterTab = "web")}
+			>
+				{$tStore("deepResearch.evidence.tabWeb", { count: webCount })}
+			</button>
+		</div>
 		{#if state.draft}
 			<button
 				type="button"
-				class="lumina-pill-btn lumina-evidence-cited-toggle"
+				role="switch"
+				class="lumina-evidence-cited-toggle"
 				class:is-active={citedOnly}
-				aria-pressed={citedOnly}
+				aria-checked={citedOnly}
 				onclick={() => (citedOnly = !citedOnly)}
 			>
-				{$tStore("deepResearch.evidence.citedOnlyToggle", { count: citedCount })}
+				<span class="lumina-evidence-switch-track" aria-hidden="true">
+					<span class="lumina-evidence-switch-thumb"></span>
+				</span>
+				<span>{$tStore("deepResearch.evidence.citedOnlyToggle", { count: citedCount })}</span>
 			</button>
 		{/if}
 	</div>
@@ -226,10 +250,102 @@
 		gap: 8px;
 		min-width: 0;
 	}
-	.lumina-evidence-tabs {
+	.lumina-evidence-controls {
 		display: flex;
-		gap: 4px;
+		align-items: center;
+		justify-content: space-between;
+		gap: 6px 10px;
 		flex-wrap: wrap;
+	}
+	.lumina-evidence-tabs {
+		display: inline-flex;
+		align-items: center;
+		gap: 2px;
+		padding: 2px;
+		border-radius: 7px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-secondary);
+		flex-shrink: 0;
+	}
+	button.lumina-evidence-tab-btn {
+		display: inline-flex;
+		align-items: center;
+		height: auto;
+		padding: 3px 8px;
+		border: none;
+		border-radius: 5px;
+		background: transparent;
+		box-shadow: none;
+		color: var(--text-muted);
+		font-size: 0.78em;
+		font-weight: 500;
+		line-height: 1.3;
+		white-space: nowrap;
+		cursor: pointer;
+		transition: background 0.12s ease, color 0.12s ease;
+	}
+	button.lumina-evidence-tab-btn:hover {
+		color: var(--text-normal);
+		box-shadow: none;
+	}
+	button.lumina-evidence-tab-btn.is-active {
+		background: var(--background-primary);
+		color: var(--text-normal);
+		font-weight: 600;
+		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+	}
+	button.lumina-evidence-cited-toggle {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		height: auto;
+		padding: 2px 4px;
+		border: none;
+		border-radius: 6px;
+		background: transparent;
+		box-shadow: none;
+		color: var(--text-muted);
+		font-size: 0.78em;
+		font-weight: 500;
+		line-height: 1.3;
+		white-space: nowrap;
+		cursor: pointer;
+		transition: color 0.12s ease;
+	}
+	button.lumina-evidence-cited-toggle:hover {
+		color: var(--text-normal);
+		background: transparent;
+		box-shadow: none;
+	}
+	button.lumina-evidence-cited-toggle.is-active {
+		color: var(--text-normal);
+		font-weight: 600;
+	}
+	.lumina-evidence-switch-track {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+		width: 26px;
+		height: 15px;
+		border-radius: 999px;
+		background: var(--background-modifier-border-hover, var(--background-modifier-border));
+		transition: background 0.15s ease;
+		flex-shrink: 0;
+	}
+	.lumina-evidence-switch-thumb {
+		width: 11px;
+		height: 11px;
+		border-radius: 50%;
+		background: var(--toggle-thumb-color, #ffffff);
+		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+		transform: translateX(2px);
+		transition: transform 0.15s ease;
+	}
+	button.lumina-evidence-cited-toggle.is-active .lumina-evidence-switch-track {
+		background: var(--interactive-accent);
+	}
+	button.lumina-evidence-cited-toggle.is-active .lumina-evidence-switch-thumb {
+		transform: translateX(13px);
 	}
 	.lumina-evidence-list {
 		flex: 1;

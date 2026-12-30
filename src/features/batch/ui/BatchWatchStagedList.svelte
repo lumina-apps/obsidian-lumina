@@ -172,13 +172,13 @@
 	{/if}
 
 	<div class="lumina-watch-section-title is-spaced">
-		<span>{$tStore("batchStudio.watch.activitySectionTitle")}</span>
+		<span>{$tStore("batchStudio.watch.activitySectionTitle")} ({activityLogs.length})</span>
 	</div>
 	{#if activityLogs.length === 0}
 		<div class="lumina-watch-empty">{$tStore("batchStudio.watch.activityEmpty")}</div>
 	{:else}
 		<div class="lumina-watch-log-list">
-			{#each activityLogs.slice(0, 30) as entry (entry.id)}
+			{#each activityLogs as entry (entry.id)}
 				<div class="lumina-watch-log-row" title={entry.detail ?? undefined}>
 					<div class="lumina-watch-log-main">
 						<span class="lumina-watch-badge is-{entry.status}">
@@ -318,11 +318,19 @@
 		display: flex;
 		flex-direction: column;
 		gap: 4px;
+		max-height: 280px;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		padding: 6px;
+		border: 1px solid var(--background-modifier-border);
+		border-radius: 8px;
+		background: var(--background-primary);
 	}
 
 	.lumina-watch-log-row {
 		display: flex;
 		flex-direction: column;
+		flex-shrink: 0;
 		gap: 3px;
 		padding: 5px 8px;
 		border-radius: 6px;

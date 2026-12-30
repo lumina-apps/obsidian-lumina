@@ -3034,7 +3034,7 @@
       "confirmResynthOverwriteBtn": "수동 편집 내용을 덮어쓸까요?",
       "citedBadge": "인용됨",
       "uncitedBadge": "미인용",
-      "citedOnlyToggle": "인용됨만 ({{count}})"
+      "citedOnlyToggle": "인용 출처만 ({{count}})"
     },
     "report": {
       "editTab": "편집",

@@ -227,7 +227,7 @@
 					bind:value={mocTitleInput}
 				/>
 				<div class="lumina-orphan-moc-form__row">
-					<select class="lumina-orphan-select" bind:value={mocGroupBy}>
+					<select class="dropdown lumina-orphan-select" bind:value={mocGroupBy}>
 						<option value="folder">{$tStore("batchStudio.orphans.mocGroupFolder")}</option>
 						<option value="tag">{$tStore("batchStudio.orphans.mocGroupTag")}</option>
 						<option value="none">{$tStore("batchStudio.orphans.mocGroupNone")}</option>
@@ -478,8 +478,8 @@
 		color: var(--text-error);
 	}
 
-	.lumina-orphan-input,
-	.lumina-orphan-select {
+	.lumina-orphan-input {
+		min-width: 0;
 		padding: 5px 8px;
 		font-size: 12px;
 		border: 1px solid var(--background-modifier-border);
@@ -488,8 +488,39 @@
 		color: var(--text-normal);
 	}
 
-	.lumina-orphan-input {
+	/* Obsidian 네이티브 select.dropdown의 쉐브론 아이콘(background-image)을 유지하면서 드롭다운 외형을 명확히 표시 */
+	select.lumina-orphan-select {
+		box-sizing: border-box;
 		min-width: 0;
+		height: 32px;
+		padding-block: 0;
+		padding-inline: 10px 28px;
+		font-size: 12px;
+		line-height: 1.2;
+		border: 1px solid var(--background-modifier-border);
+		border-radius: 6px;
+		background-color: var(--background-primary);
+		color: var(--text-normal);
+		box-shadow: none;
+		text-overflow: ellipsis;
+		cursor: pointer;
+		transition: border-color 0.15s ease, background-color 0.15s ease;
+	}
+
+	select.lumina-orphan-select:hover:not(:disabled) {
+		border-color: var(--background-modifier-border-hover);
+		background-color: var(--background-primary-alt);
+	}
+
+	select.lumina-orphan-select:focus-visible {
+		outline: none;
+		border-color: var(--interactive-accent);
+		box-shadow: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 20%, transparent);
+	}
+
+	select.lumina-orphan-select:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
 	}
 
 	.lumina-orphan-moc-form {
@@ -526,16 +557,19 @@
 		height: 24px;
 	}
 
-	:global(body.is-mobile) .lumina-orphan-select {
-		max-width: 100%;
-	}
-
-	:global(body.is-mobile) .lumina-orphan-input,
-	:global(body.is-mobile) .lumina-orphan-select {
+	:global(body.is-mobile) .lumina-orphan-input {
 		height: auto;
 		min-height: 28px;
 		padding-top: 3px;
 		padding-bottom: 3px;
+	}
+
+	:global(body.is-mobile) select.lumina-orphan-select {
+		max-width: 100%;
+		height: auto;
+		min-height: 34px;
+		padding-block: 3px;
+		font-size: 14px;
 	}
 
 	:global(body.is-mobile) .lumina-orphan-btn {

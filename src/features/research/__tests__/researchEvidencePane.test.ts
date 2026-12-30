@@ -141,13 +141,17 @@ describe('ResearchEvidencePane', () => {
 		resynthBtn.click();
 		expect(controller.resynthesizeSelected).toHaveBeenCalledTimes(1);
 
-		// vault / web 탭 필터링
+		// vault / web 세그먼트 토글 필터링 (인용 필터 스위치는 별도 컨트롤로 분리됨)
 		const tabs = container.querySelectorAll('.lumina-evidence-tabs button') as NodeListOf<HTMLButtonElement>;
+		expect(tabs).toHaveLength(3);
+		expect(tabs[0].getAttribute('aria-pressed')).toBe('true');
 		tabs[1].click();
 		flushSync();
+		expect(tabs[1].getAttribute('aria-pressed')).toBe('true');
 		expect(container.querySelectorAll('.lumina-evidence-card')).toHaveLength(1);
 		tabs[2].click();
 		flushSync();
+		expect(tabs[2].getAttribute('aria-pressed')).toBe('true');
 		expect(container.querySelectorAll('.lumina-evidence-card')).toHaveLength(2);
 
 		// 모든 근거 선택 해제 시 재합성 버튼 비활성화
@@ -378,8 +382,12 @@ describe('ResearchEvidencePane', () => {
 			'.lumina-evidence-cited-toggle',
 		) as HTMLButtonElement | null;
 		expect(citedToggle).not.toBeNull();
+		expect(citedToggle?.getAttribute('role')).toBe('switch');
+		expect(citedToggle?.getAttribute('aria-checked')).toBe('false');
+		expect(citedToggle?.closest('.lumina-evidence-tabs')).toBeNull();
 		citedToggle?.click();
 		flushSync();
+		expect(citedToggle?.getAttribute('aria-checked')).toBe('true');
 		expect(container.querySelectorAll('.lumina-evidence-card')).toHaveLength(1);
 
 		// 미인용 출처(E2)가 하이라이트되면 citedOnly가 자동 해제되어 카드가 다시 보임
@@ -387,6 +395,7 @@ describe('ResearchEvidencePane', () => {
 		flushSync();
 		await vi.waitFor(() => {
 			expect(container.querySelectorAll('.lumina-evidence-card')).toHaveLength(3);
+			expect(citedToggle?.getAttribute('aria-checked')).toBe('false');
 		});
 	});
 });

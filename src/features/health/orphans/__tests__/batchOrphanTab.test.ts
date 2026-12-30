@@ -339,6 +339,16 @@ describe('BatchOrphanTab HITL 확인 다이얼로그 (ORP-10)', () => {
 			/:global\(body\.is-mobile\)\s*\.lumina-orphan-archive-group\s*\{[^}]*min-width:\s*min\(200px,\s*100%\);/,
 		);
 
+		// 정렬·MOC 그룹화 <select>가 Obsidian 네이티브 dropdown 쉐브론(background-image)을 덮어쓰지 않도록 background-color와 우측 여백을 유지하는지 검증
+		for (const styleBody of [toolbarStyle, listPaneStyle]) {
+			expect(styleBody).toMatch(
+				/select\.lumina-orphan-select\s*\{[^}]*padding-inline:\s*10px\s+28px;[^}]*background-color:\s*var\(--background-primary\);/,
+			);
+			expect(styleBody).not.toMatch(
+				/select\.lumina-orphan-select\s*\{[^}]*\bbackground:\s*/,
+			);
+		}
+
 		// 태블릿 가로폭(>720px)에서는 2단을 유지하도록 @container (max-width: 720px) 내부에 1열 스택 배치 및 목록↔상세 전환 규칙은 좁은 데스크탑·모바일 공통 적용
 		expect(tabStyle).toMatch(
 			/@container\s*\(max-width:\s*720px\)\s*\{[\s\S]*:global\(body\.is-mobile\)\s*\.lumina-orphan-workbench\s*\{/,
@@ -395,6 +405,9 @@ describe('BatchOrphanTab HITL 확인 다이얼로그 (ORP-10)', () => {
 		expect(container.querySelector('.lumina-orphan-mobile-filter-toggle')).toBeNull();
 		expect(container.querySelector('.lumina-orphan-mobile-back')).toBeNull();
 		expect(container.querySelector('.lumina-orphan-toolbar .lumina-orphan-segmented')).not.toBeNull();
+		const sortSelect = container.querySelector<HTMLSelectElement>('.lumina-orphan-toolbar select.lumina-orphan-select');
+		expect(sortSelect).not.toBeNull();
+		expect(sortSelect?.classList.contains('dropdown')).toBe(true);
 
 		const workbench = container.querySelector('.lumina-orphan-workbench');
 		expect(workbench?.classList.contains('is-mobile-list')).toBe(false);

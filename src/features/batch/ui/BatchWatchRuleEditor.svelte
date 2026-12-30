@@ -676,10 +676,25 @@
 		flex-direction: column;
 		gap: 4px;
 		flex: 1;
+		min-width: 0;
+	}
+
+	.lumina-watch-field-row > .lumina-watch-field:not(.is-narrow) {
+		flex: 1 1 140px;
+		min-width: min(140px, 100%);
 	}
 
 	.lumina-watch-field.is-narrow {
-		max-width: 120px;
+		flex: 0 1 88px;
+		min-width: 76px;
+		max-width: 96px;
+	}
+
+	/* 직계 텍스트/숫자 입력칸만 너비를 채우고, 하위 체크박스(.lumina-watch-chip-check input)에는 영향을 주지 않음 */
+	.lumina-watch-field > input:not([type="checkbox"]) {
+		width: 100%;
+		min-width: 0;
+		box-sizing: border-box;
 	}
 
 	.lumina-watch-field label,

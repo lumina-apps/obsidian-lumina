@@ -627,4 +627,22 @@ describe('BatchWatchTab Phase 2 UI 테스트 (WCH-02, WCH-05, WCH-19)', () => {
 
 		await unmount(component);
 	});
+
+	it('규칙 편집기 스타일에서 입력칸 100% 너비 규칙이 하위 레시피 체크박스에 적용되지 않는다', async () => {
+		const { readFileSync } = await import('node:fs');
+		const { resolve } = await import('node:path');
+		const editorSource = readFileSync(
+			resolve(__dirname, '../../ui/BatchWatchRuleEditor.svelte'),
+			'utf8',
+		);
+		const styleMatch = editorSource.match(/<style>([\s\S]*?)<\/style>/);
+		expect(styleMatch).not.toBeNull();
+		const styleBody = styleMatch?.[1] ?? '';
+
+		// 하위 체크박스까지 매칭하는 후손 선택자 `.lumina-watch-field input`이 없어야 함
+		expect(styleBody).not.toMatch(/\.lumina-watch-field\s+input\b/);
+		expect(styleBody).toMatch(
+			/\.lumina-watch-field\s*>\s*input:not\(\[type="checkbox"\]\)\s*\{[^}]*width:\s*100%;/,
+		);
+	});
 });

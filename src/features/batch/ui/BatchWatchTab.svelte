@@ -743,6 +743,14 @@
 		gap: 14px;
 	}
 
+	.lumina-watch-pane :global(button:not(:disabled)) {
+		cursor: pointer;
+	}
+
+	.lumina-watch-pane :global(button:disabled) {
+		cursor: not-allowed;
+	}
+
 	.lumina-watch-topbar {
 		display: flex;
 		flex-direction: column;

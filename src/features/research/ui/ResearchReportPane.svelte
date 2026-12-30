@@ -3,6 +3,7 @@
 	import { patchResearchState, researchStore } from "../../../core/store/researchStore";
 	import { tStore } from "../../../shared/locales/index";
 	import MarkdownPreview from "../../../shared/ui/MarkdownPreview.svelte";
+	import { icon } from "../../../shared/utils/iconAction";
 	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
 	import type { ResearchController } from "../researchController";
 	import { extractLegacyReferencesMarkdown } from "../writer/researchHeadingLabels";
@@ -161,22 +162,26 @@
 			<div class="lumina-report-heading" title={draft.title}>{draft.title}</div>
 		{/if}
 		<div class="lumina-report-toolbar">
-			<div class="lumina-report-mode-tabs">
+			<div class="lumina-report-mode-tabs" role="group">
 				<button
 					type="button"
-					class="lumina-pill-btn"
+					class="lumina-report-mode-btn"
 					class:is-active={viewMode === "preview"}
+					aria-pressed={viewMode === "preview"}
 					onclick={() => (viewMode = "preview")}
 				>
-					{$tStore("common.preview")}
+					<span class="lumina-report-mode-icon" use:icon={"eye"} aria-hidden="true"></span>
+					<span>{$tStore("common.preview")}</span>
 				</button>
 				<button
 					type="button"
-					class="lumina-pill-btn"
+					class="lumina-report-mode-btn"
 					class:is-active={viewMode === "edit"}
+					aria-pressed={viewMode === "edit"}
 					onclick={() => (viewMode = "edit")}
 				>
-					{$tStore("deepResearch.report.editTab")}
+					<span class="lumina-report-mode-icon" use:icon={"pencil"} aria-hidden="true"></span>
+					<span>{$tStore("deepResearch.report.editTab")}</span>
 				</button>
 			</div>
 			<div class="lumina-report-stats">
@@ -330,7 +335,52 @@
 	}
 	.lumina-report-mode-tabs {
 		display: inline-flex;
+		align-items: center;
+		gap: 2px;
+		padding: 2px;
+		border-radius: 7px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-secondary);
+		flex-shrink: 0;
+	}
+	button.lumina-report-mode-btn {
+		display: inline-flex;
+		align-items: center;
 		gap: 4px;
+		height: auto;
+		padding: 3px 9px;
+		border: none;
+		border-radius: 5px;
+		background: transparent;
+		box-shadow: none;
+		color: var(--text-muted);
+		font-size: 0.78em;
+		font-weight: 500;
+		line-height: 1.3;
+		white-space: nowrap;
+		cursor: pointer;
+		transition: background 0.12s ease, color 0.12s ease;
+	}
+	button.lumina-report-mode-btn:hover {
+		color: var(--text-normal);
+		box-shadow: none;
+	}
+	button.lumina-report-mode-btn.is-active {
+		background: var(--background-primary);
+		color: var(--text-normal);
+		font-weight: 600;
+		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+	}
+	.lumina-report-mode-icon {
+		display: inline-flex;
+		align-items: center;
+		width: 12px;
+		height: 12px;
+		flex-shrink: 0;
+	}
+	.lumina-report-mode-icon :global(svg) {
+		width: 12px;
+		height: 12px;
 	}
 	.lumina-report-stats {
 		display: inline-flex;
