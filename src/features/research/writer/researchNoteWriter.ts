@@ -327,9 +327,8 @@ export function canUpdateResearchSavedRecord(
 	draftTitle: string,
 ): boolean {
 	if (!saved) return false;
-	const getByPath = app?.vault?.getAbstractFileByPath;
-	if (typeof getByPath !== 'function') return false;
-	const existing = getByPath.call(app.vault, saved.filePath);
+	if (typeof app?.vault?.getAbstractFileByPath !== 'function') return false;
+	const existing = app.vault.getAbstractFileByPath(saved.filePath);
 	if (!(existing instanceof TFile)) return false;
 	try {
 		const expectedLower = computeResearchNotePath(app, targetFolder, draftTitle).toLowerCase();

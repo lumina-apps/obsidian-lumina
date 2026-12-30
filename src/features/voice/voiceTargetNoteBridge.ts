@@ -188,9 +188,9 @@ export class VoiceTargetNoteBridge {
 
 		if (!targetPath) return this.targetEditor;
 
-		const getLeavesOfType = this.plugin.app.workspace.getLeavesOfType;
-		if (typeof getLeavesOfType === 'function') {
-			const leaves = getLeavesOfType.call(this.plugin.app.workspace, 'markdown') ?? [];
+		const workspace = this.plugin.app.workspace;
+		if (typeof workspace.getLeavesOfType === 'function') {
+			const leaves = workspace.getLeavesOfType('markdown') ?? [];
 			for (const leaf of leaves) {
 				const view = leaf?.view as { editor?: Editor; file?: TFile | null } | null | undefined;
 				if (view?.editor === this.targetEditor) {

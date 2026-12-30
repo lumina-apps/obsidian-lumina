@@ -60,7 +60,7 @@ const writeQueues = new Map<string, Promise<void>>();
 
 /** 자동감시 상태 캐시 파일의 볼트 내 상대 경로를 반환합니다. */
 export function getWatchStateCachePath(app: App): string {
-	const configDir = app.vault?.configDir || '.obsidian';
+	const configDir = app.vault.configDir;
 	return normalizePath(`${configDir}/${STORAGE_SUBPATH}/${WATCH_STATE_FILENAME}`);
 }
 
@@ -228,7 +228,7 @@ export function savePersistedWatchState(
 	}
 
 	const cachePath = getWatchStateCachePath(app);
-	const configDir = app.vault?.configDir || '.obsidian';
+	const configDir = app.vault.configDir;
 	const storageDirPath = normalizePath(`${configDir}/${STORAGE_SUBPATH}`);
 	const serialized = serializeWithSizeLimit(stagedItems, activityLog);
 

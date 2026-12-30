@@ -34,7 +34,7 @@ function makeFile(path: string): TFile {
 	});
 }
 
-function createMemoryVaultApp(existingFiles: string[] = []) {
+function createMemoryVaultApp(existingFiles: string[] = [], configDir = '.obsidian') {
 	const files = new Map<string, string>();
 	const dirs = new Set<string>();
 	const fileObjs = new Map<string, TFile>();
@@ -45,7 +45,7 @@ function createMemoryVaultApp(existingFiles: string[] = []) {
 
 	const app = {
 		vault: {
-			configDir: '.obsidian',
+			configDir,
 			getAbstractFileByPath: (p: string) => fileObjs.get(p) ?? null,
 			adapter: {
 				exists: async (p: string) => files.has(p) || dirs.has(p),
@@ -163,6 +163,18 @@ describe('watchStatePersistence 및 일일 사용량 영속화 테스트', () =>
 
 		const loaded = await loadPersistedWatchState(app);
 		expect(loaded!.stagedItems.map((s) => s.id)).toEqual(['newest']);
+	});
+
+	it('사용자 지정 Vault#configDir 경로를 그대로 사용해 캐시를 저장·복원한다', async () => {
+		const { app, files } = createMemoryVaultApp(['00_Inbox/a.md'], '.custom-config');
+		const cachePath = getWatchStateCachePath(app);
+		expect(cachePath).toBe('.custom-config/plugins/lumina/storage/batch_watch_state.json');
+
+		await savePersistedWatchState(app, [makeStagedItem('s-1', '00_Inbox/a.md')], []);
+		expect(files.has(cachePath)).toBe(true);
+
+		const loaded = await loadPersistedWatchState(app);
+		expect(loaded!.stagedItems.map((s) => s.id)).toEqual(['s-1']);
 	});
 
 	it('기기별 일일 사용량(readDeviceDailyUsage/writeDeviceDailyUsage)과 날짜 롤오버가 정상 동작한다', () => {

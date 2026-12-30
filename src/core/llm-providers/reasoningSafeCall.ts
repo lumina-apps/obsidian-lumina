@@ -207,21 +207,14 @@ export async function chatWithTruncationRetry(params: {
 	};
 }
 
-/** 브라우저/Node 테스트 환경 모두에서 안전하게 타이머를 예약합니다. */
-function scheduleThrottleTimer(fn: () => void, ms: number): ReturnType<typeof setTimeout> {
-	if (typeof window !== 'undefined' && typeof window.setTimeout === 'function') {
-		return window.setTimeout(fn, ms) as unknown as ReturnType<typeof setTimeout>;
-	}
-	return setTimeout(fn, ms);
+/** 팝아웃 창 호환을 위해 window.setTimeout으로 스로틀 타이머를 예약합니다. */
+function scheduleThrottleTimer(fn: () => void, ms: number): number {
+	return window.setTimeout(fn, ms);
 }
 
 /** 예약된 스로틀 타이머를 해제합니다. */
-function clearThrottleTimer(timerId: ReturnType<typeof setTimeout>): void {
-	if (typeof window !== 'undefined' && typeof window.clearTimeout === 'function') {
-		window.clearTimeout(timerId as unknown as number);
-		return;
-	}
-	clearTimeout(timerId);
+function clearThrottleTimer(timerId: number): void {
+	window.clearTimeout(timerId);
 }
 
 /**
@@ -257,7 +250,7 @@ async function runGuardedStreamAttempt(params: {
 	let detectedLoop: RepetitionLoopMatch | null = null;
 	let lastEmitAt = -Infinity;
 	let hasPendingEmit = false;
-	let throttleTimer: ReturnType<typeof setTimeout> | null = null;
+	let throttleTimer: number | null = null;
 
 	const cancelPendingTimer = (): void => {
 		if (throttleTimer !== null) {

@@ -30,7 +30,7 @@ function isLeafVisible(leaf: WorkspaceLeaf | null | undefined): boolean {
 	if (leafEl.hidden || leafEl.style?.display === 'none') {
 		return false;
 	}
-	if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent)) {
+	if (typeof process !== 'undefined' && Boolean(process.env?.VITEST)) {
 		return true;
 	}
 	return leafEl.isConnected && leafEl.offsetParent !== null;
