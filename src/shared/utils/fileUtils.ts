@@ -200,6 +200,160 @@ export function getFileExtension(fileName: string): string {
 /** Windows 예약 디바이스 이름 패턴 (대소문자 무시, 확장자 포함 가능) */
 const WINDOWS_RESERVED_NAMES = /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\..*)?$/i;
 
+/** 자동 생성 파일명 기본(stem) 최대 UTF-8 바이트 수 (한글 macOS NFD 확장·확장자·충돌 접미사 여유 확보) */
+export const DEFAULT_FILENAME_MAX_UTF8_BYTES = 160;
+
+/** 자동 생성 파일명 타임스탬프 포맷 스타일 */
+export type FilenameTimestampStyle =
+	| 'date'
+	| 'date-min'
+	| 'date-sec'
+	| 'compact-yymmdd'
+	| 'compact-sec';
+
+const utf8Encoder = new TextEncoder();
+
+/**
+ * 문자열을 UTF-8 바이트 한도 이내로 코드포인트 단위로 안전하게 절단합니다.
+ * 서로게이트 페어(이모지 등)가 깨지지 않도록 보장하고, 절단 직후 노출된 후행 점/공백/구분자를 제거합니다.
+ */
+export function truncateByUtf8Bytes(
+	input: string,
+	maxBytes: number = DEFAULT_FILENAME_MAX_UTF8_BYTES,
+): string {
+	if (!input || maxBytes <= 0) return '';
+	if (utf8Encoder.encode(input).length <= maxBytes) {
+		return input.replace(/[._\s-]+$/, '');
+	}
+
+	let result = '';
+	let usedBytes = 0;
+	for (const ch of input) {
+		const chBytes = utf8Encoder.encode(ch).length;
+		if (usedBytes + chBytes > maxBytes) break;
+		result += ch;
+		usedBytes += chBytes;
+	}
+	return result.replace(/[._\s-]+$/, '');
+}
+
+/**
+ * 새로 자동 생성되는 파일명의 기본명(확장자 제외 stem)을 크로스플랫폼 안전하고 공백 없는 문자열로 정제합니다.
+ * - 제어문자, OS 금지문자, Obsidian 링크 충돌 문자(`#`, `^`, `[`, `]`), 모든 공백을 `_`로 치환
+ * - 연속 `_` 압축 및 선행/후행 점·공백·구분자 제거 (숨김 파일·Windows 후행 점 오류 차단)
+ * - UTF-8 바이트 상한 절단 및 Windows 예약 디바이스 이름 접두사 `_` 보정
+ * - 기존 사용자 노트 탐색/읽기용 `sanitizeFilename()` / `sanitizeFilePath()` 동작에는 영향을 주지 않습니다.
+ */
+export function sanitizeGeneratedFilename(
+	rawName: string,
+	opts?: {
+		fallback?: string;
+		maxBytes?: number;
+	},
+): string {
+	const fallback = opts?.fallback ?? '';
+	const maxBytes = opts?.maxBytes ?? DEFAULT_FILENAME_MAX_UTF8_BYTES;
+
+	if (!rawName) return fallback;
+
+	let cleaned = rawName
+		.replace(/[\r\n\t\p{Cc}]/gu, '_')
+		.replace(/[\\/:*?"<>|#^[\]]/g, '_')
+		.replace(/\s+/g, '_')
+		.replace(/_+/g, '_')
+		.replace(/^[._\s-]+/, '')
+		.replace(/[._\s-]+$/, '');
+
+	cleaned = truncateByUtf8Bytes(cleaned, maxBytes).replace(/[._\s-]+$/, '');
+
+	if (!cleaned || cleaned === '.' || cleaned === '..') {
+		return fallback;
+	}
+
+	if (WINDOWS_RESERVED_NAMES.test(cleaned)) {
+		cleaned = `_${cleaned}`;
+	}
+
+	return cleaned;
+}
+
+/**
+ * 자동 생성 파일명에 사용할 일관된 타임스탬프 문자열을 반환합니다.
+ */
+export function formatFilenameTimestamp(
+	date: Date,
+	style: FilenameTimestampStyle,
+): string {
+	const yyyy = String(date.getFullYear());
+	const yy = yyyy.slice(2);
+	const mm = String(date.getMonth() + 1).padStart(2, '0');
+	const dd = String(date.getDate()).padStart(2, '0');
+	const hh = String(date.getHours()).padStart(2, '0');
+	const min = String(date.getMinutes()).padStart(2, '0');
+	const ss = String(date.getSeconds()).padStart(2, '0');
+
+	switch (style) {
+		case 'date':
+			return `${yyyy}-${mm}-${dd}`;
+		case 'date-min':
+			return `${yyyy}-${mm}-${dd}_${hh}${min}`;
+		case 'date-sec':
+			return `${yyyy}-${mm}-${dd}_${hh}${min}${ss}`;
+		case 'compact-yymmdd':
+			return `${yy}${mm}${dd}_${hh}${min}`;
+		case 'compact-sec':
+			return `${yyyy}${mm}${dd}_${hh}${min}${ss}`;
+	}
+}
+
+/**
+ * 볼트 내 경로 충돌(대소문자 무시)을 피해 `_2`, `_3` ... 접미사가 붙은 고유 경로를 반환합니다.
+ * - `excludePath`와 대소문자 무시 일치하는 경로는 충돌로 간주하지 않습니다(제자리 업데이트 지원).
+ * - 최대 시도 횟수(`maxAttempts`, 기본 999) 초과 시 타임스탬프+난수 접미사로 안전 폴백합니다.
+ */
+export function resolveUniqueVaultPath(
+	app: App,
+	desiredPath: string,
+	opts?: {
+		excludePath?: string;
+		maxAttempts?: number;
+	},
+): string {
+	const normDesired = normalizePath(desiredPath);
+	const excludedLower = opts?.excludePath ? normalizePath(opts.excludePath).toLowerCase() : null;
+	const maxAttempts = opts?.maxAttempts ?? 999;
+
+	const isAvailable = (candidate: string): boolean => {
+		const normCandidate = normalizePath(candidate);
+		if (excludedLower !== null && normCandidate.toLowerCase() === excludedLower) {
+			return true;
+		}
+		return !hasVaultPathCollision(app, normCandidate);
+	};
+
+	if (isAvailable(normDesired)) {
+		return normDesired;
+	}
+
+	const lastSlash = normDesired.lastIndexOf('/');
+	const dirPrefix = lastSlash > 0 ? `${normDesired.slice(0, lastSlash)}/` : '';
+	const fileName = lastSlash > 0 ? normDesired.slice(lastSlash + 1) : normDesired;
+	const lastDot = fileName.lastIndexOf('.');
+	const baseName = lastDot > 0 ? fileName.slice(0, lastDot) : fileName;
+	const extPart = lastDot > 0 ? fileName.slice(lastDot) : '';
+
+	for (let i = 2; i <= maxAttempts; i++) {
+		const candidate = normalizePath(`${dirPrefix}${baseName}_${i}${extPart}`);
+		if (isAvailable(candidate)) {
+			return candidate;
+		}
+	}
+
+	const stamp = formatFilenameTimestamp(new Date(), 'compact-sec');
+	const rand = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
+	return normalizePath(`${dirPrefix}${baseName}_${stamp}_${rand}${extPart}`);
+}
+
 /** 파일명 특수문자를 '_'로 치환하고 Windows 예약어, 제어문자 및 후행 점/공백을 안전하게 처리 */
 export function sanitizeFilename(name: string): string {
 	let sanitized = name

@@ -13,19 +13,25 @@ import type { RagGraphCanvasOptions } from './ragGraphCanvasExporter';
 import type { GraphData } from '../../shared/types/graph.types';
 import { t } from '../../shared/locales/helpers';
 import { debugLogger } from '../../shared/debugLogger';
-import { ensureFolderExists, sanitizeFilename } from '../../shared/utils/fileUtils';
+import {
+	ensureFolderExists,
+	formatFilenameTimestamp,
+	hasVaultPathCollision,
+	sanitizeFilename,
+	sanitizeGeneratedFilename,
+} from '../../shared/utils/fileUtils';
 import { resolveSafeLeafTarget, revealLeafOnMobile } from '../../shared/utils/workspaceNavUtils';
 
 // ─── 파일명 생성 ──────────────────────────────────────────────────────────────
 
 function getTimestamp(): string {
-	const now = new Date();
-	const pad = (n: number) => n.toString().padStart(2, '0');
-	return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
+	return formatFilenameTimestamp(new Date(), 'compact-yymmdd');
 }
 
 async function resolveOutputPath(app: App, baseName: string, outputFolder: string): Promise<string> {
-	const sanitizedBase = sanitizeFilename(baseName) || 'canvas';
+	const sanitizedBase = sanitizeGeneratedFilename(baseName, {
+		fallback: 'canvas',
+	});
 	const trimmedFolder = outputFolder.trim();
 	const cleanFolder = trimmedFolder === '/' || trimmedFolder === ''
 		? ''
@@ -41,16 +47,28 @@ async function resolveOutputPath(app: App, baseName: string, outputFolder: strin
 	// 필요한 부모 폴더가 존재하지 않으면 재귀적으로 생성
 	await ensureFolderExists(app, candidate);
 
-	if (!(await app.vault.adapter.exists(candidate))) {
+	const exists = async (targetPath: string): Promise<boolean> => {
+		if (hasVaultPathCollision(app, targetPath)) return true;
+		return typeof app.vault.adapter?.exists === 'function'
+			? await app.vault.adapter.exists(targetPath)
+			: false;
+	};
+
+	if (!(await exists(candidate))) {
 		return candidate;
 	}
 
-	// 중복 시 suffix 추가
-	let i = 1;
-	while (await app.vault.adapter.exists(normalizePath(`${candidateBase}-${i}.canvas`))) {
-		i++;
+	// 중복 시 _2, _3 ... 접미사 추가 (상한 999 초과 시 타임스탬프+난수 폴백)
+	for (let i = 2; i <= 999; i++) {
+		const nextCandidate = normalizePath(`${candidateBase}_${i}.canvas`);
+		if (!(await exists(nextCandidate))) {
+			return nextCandidate;
+		}
 	}
-	return normalizePath(`${candidateBase}-${i}.canvas`);
+
+	const stamp = formatFilenameTimestamp(new Date(), 'compact-sec');
+	const rand = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
+	return normalizePath(`${candidateBase}_${stamp}_${rand}.canvas`);
 }
 
 async function openCanvasFile(app: App, canvasFile: TFile): Promise<void> {
@@ -90,7 +108,8 @@ export async function generateCanvasForFile(
 		}
 
 		const json = JSON.stringify(canvasData, null, 2);
-		const baseName = `${file.basename}-canvas-${getTimestamp()}`;
+		const safeLabel = sanitizeGeneratedFilename(file.basename, { fallback: 'canvas', maxBytes: 140 });
+		const baseName = `${safeLabel}_${getTimestamp()}`;
 		const outputPath = await resolveOutputPath(app, baseName, outputFolder);
 
 		const canvasFile = await app.vault.create(outputPath, json);
@@ -163,7 +182,8 @@ export async function generateCanvasForFolder(
 
 		const json = JSON.stringify(canvasData, null, 2);
 		const folderLabel = folder.name || 'vault';
-		const baseName = `${folderLabel}-canvas-${getTimestamp()}`;
+		const safeFolderLabel = sanitizeGeneratedFilename(folderLabel, { fallback: 'vault', maxBytes: 140 });
+		const baseName = `${safeFolderLabel}_${getTimestamp()}`;
 		const outputPath = await resolveOutputPath(app, baseName, outputFolder);
 		const canvasFile = await app.vault.create(outputPath, json);
 
@@ -204,7 +224,7 @@ export async function generateCanvasForRagGraph(
 		const canvasData = buildRagGraphCanvasData(graphData, opts);
 
 		const json = JSON.stringify(canvasData, null, 2);
-		const baseName = `rag-graph-canvas-${getTimestamp()}`;
+		const baseName = `rag-graph_${getTimestamp()}`;
 		const outputPath = await resolveOutputPath(app, baseName, outputFolder);
 
 		const canvasFile = await app.vault.create(outputPath, json);

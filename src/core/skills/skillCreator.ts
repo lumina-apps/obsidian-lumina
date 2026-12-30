@@ -4,7 +4,7 @@
 
 import { TFile, normalizePath, type App } from 'obsidian';
 import { t } from '../../shared/locales/helpers';
-import { sanitizeFilename } from '../../shared/utils/fileUtils';
+import { sanitizeGeneratedFilename } from '../../shared/utils/fileUtils';
 import {
 	DEFAULT_SKILL_ROOT_PATH,
 	isHiddenVaultPath,
@@ -20,7 +20,7 @@ export interface CreateSkillResult {
 
 /**
  * 사용자 입력 스킬 이름을 표준 kebab-case 슬러그로 변환합니다.
- * 영문/숫자 외의 문자만 남은 경우 안전한 파일명(`sanitizeFilename`)으로 폴백합니다.
+ * 영문/숫자 외의 문자만 남은 경우 안전한 파일명(`sanitizeGeneratedFilename`)으로 폴백합니다.
  */
 export function slugifySkillName(rawName: string): string {
 	const trimmed = rawName.trim().toLowerCase();
@@ -36,10 +36,7 @@ export function slugifySkillName(rawName: string): string {
 
 	if (kebab) return kebab;
 
-	const safe = sanitizeFilename(rawName.trim())
-		.replace(/\s+/g, '-')
-		.slice(0, 64);
-	return safe;
+	return sanitizeGeneratedFilename(rawName, { maxBytes: 120 }).replace(/_/g, '-');
 }
 
 /**

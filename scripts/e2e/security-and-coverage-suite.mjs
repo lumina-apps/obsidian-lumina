@@ -988,12 +988,12 @@ export async function runSecurityAndCoverageSuite(client, input, reporter, mockS
 		const regenerateOk = regenSlashClicked && mockServer.getChatRequests().length > reqsBeforeRegen;
 
 		// /export
-		const beforeExports = await client.evaluate(`app.vault.getMarkdownFiles().filter((f) => f.path.startsWith('Lumina Exports/')).map((f) => f.path)`);
+		const beforeExports = await client.evaluate(`app.vault.getMarkdownFiles().filter((f) => f.path.startsWith('LuminaExports/')).map((f) => f.path)`);
 		const exportSlashClicked = await triggerSlash('/export');
 		const exportedFile = await waitForOrThrow(
 			() => client.evaluate(`(() => {
 				const before = new Set(${JSON.stringify(beforeExports)});
-				const created = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith('Lumina Exports/') && !before.has(f.path));
+				const created = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith('LuminaExports/') && !before.has(f.path));
 				return created[0]?.path || null;
 			})()`),
 			'/export 마크다운 파일 생성',
@@ -1045,7 +1045,7 @@ export async function runSecurityAndCoverageSuite(client, input, reporter, mockS
 				const f = app.vault.getAbstractFileByPath(ep);
 				if (f) await app.vault.delete(f, true).catch(() => {});
 			}
-			const expDir = app.vault.getAbstractFileByPath('Lumina Exports');
+			const expDir = app.vault.getAbstractFileByPath('LuminaExports');
 			if (expDir && Array.isArray(expDir.children) && expDir.children.length === 0) {
 				await app.vault.delete(expDir, true).catch(() => {});
 			}

@@ -614,7 +614,15 @@ export async function runHealthBrokenLinksExtendedCheck(client, reporter) {
 					setSelectValue(sortSel, 'no-candidates-first');
 					await new Promise((r) => setTimeout(r, 80));
 					const noCandOrder = getTargetOrder();
-					sortNoCandFirstOk = (noCandOrder[0] || '').includes('E2E_Rag_Only_Link');
+					const noCandRagIdx = noCandOrder.findIndex((t) => t.includes('E2E_Rag_Only_Link'));
+					const noCandGhostIdx = noCandOrder.findIndex((t) => t.includes('E2E_Ghost_Target'));
+					const noCandStaleIdx = noCandOrder.findIndex((t) => t.includes('E2E_Stale_Broken'));
+					sortNoCandFirstOk =
+						noCandRagIdx !== -1 &&
+						noCandGhostIdx !== -1 &&
+						noCandStaleIdx !== -1 &&
+						noCandRagIdx < noCandGhostIdx &&
+						noCandRagIdx < noCandStaleIdx;
 
 					setSelectValue(sortSel, 'score-desc');
 					await new Promise((r) => setTimeout(r, 80));

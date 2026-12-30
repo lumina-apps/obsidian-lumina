@@ -206,7 +206,7 @@ describe('VoiceStudioView', () => {
 
 		const rows = view.contentEl.querySelectorAll('.lumina-vs-path-row');
 		expect(rows).toHaveLength(2);
-		expect(rows[0].textContent).toContain('Projects/2026/WeeklyMeetings/아주 긴 주간 제품 기획 회의록 요약 노트.md');
+		expect(rows[0].textContent).toContain('Projects/2026/WeeklyMeetings/아주_긴_주간_제품_기획_회의록_요약_노트.md');
 		expect(rows[1].textContent).toContain('Attachments/Voice/Archive');
 
 		await view.onClose();
@@ -458,7 +458,7 @@ describe('VoiceStudioView', () => {
 			expect(plugin.settings.voiceNote?.noteFolder).toBe('Projects/Meetings');
 			expect(saveSettings).toHaveBeenCalledTimes(1);
 			expect(view.contentEl.querySelector('.lumina-vs-path-row')?.textContent).toContain(
-				'Projects/Meetings/테스트 메모.md',
+				'Projects/Meetings/테스트_메모.md',
 			);
 
 			// 2) Clear 버튼 클릭 -> 볼트 루트('')로 초기화 저장

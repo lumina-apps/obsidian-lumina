@@ -16,9 +16,10 @@ import type {
 } from '../../../shared/types/capture.types';
 import {
 	ensureFolderExists,
-	hasVaultPathCollision,
+	formatFilenameTimestamp,
+	resolveUniqueVaultPath,
 	sanitizeFilePath,
-	sanitizeFilename,
+	sanitizeGeneratedFilename,
 } from '../../../shared/utils/fileUtils';
 import { resolveSafeLeafTarget } from '../../../shared/utils/workspaceNavUtils';
 
@@ -197,23 +198,21 @@ export function deriveNoteFilename(
 ): string {
 	const yyyy = String(now.getFullYear());
 	const mm = String(now.getMonth() + 1).padStart(2, '0');
-	const dd = String(now.getDate()).padStart(2, '0');
-	const hh = String(now.getHours()).padStart(2, '0');
-	const min = String(now.getMinutes()).padStart(2, '0');
-	const ss = String(now.getSeconds()).padStart(2, '0');
-	const dateStr = `${yyyy}-${mm}-${dd}`;
-	const timestampStr = `${yyyy}${mm}${dd}${hh}${min}`;
+	const dateStr = formatFilenameTimestamp(now, 'date');
+	const timestampStr = `${yyyy}${mm}${String(now.getDate()).padStart(2, '0')}${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
+	const fallbackTitle = `Captured_Note_${formatFilenameTimestamp(now, 'date-min')}`;
 
-	const safeTitle = sanitizeFilename(title.trim());
-	const baseTitle =
-		safeTitle && safeTitle !== '.' && safeTitle !== '..'
-			? safeTitle
-			: `Captured Note ${dateStr}_${hh}${min}${ss}`;
+	const safeTitle = sanitizeGeneratedFilename(title, {
+		fallback: fallbackTitle,
+	});
+	const baseTitle = safeTitle;
 
 	const pattern = options?.pattern?.trim();
 	if (pattern) {
 		const sourceTypeStr = options?.sourceType ?? 'web';
-		const safeAuthor = options?.author ? sanitizeFilename(options.author.trim()) : '';
+		const safeAuthor = options?.author
+			? sanitizeGeneratedFilename(options.author, { maxBytes: 60 })
+			: '';
 		const templateStr = options?.templateId ?? '';
 		const replaced = pattern
 			.replace(/\{\{\s*date\s*\}\}/gi, () => dateStr)
@@ -224,23 +223,24 @@ export function deriveNoteFilename(
 			.replace(/\{\{\s*type\s*\}\}/gi, () => sourceTypeStr)
 			.replace(/\{\{\s*author\s*\}\}/gi, () => safeAuthor)
 			.replace(/\{\{\s*template\s*\}\}/gi, () => templateStr);
-		// 빈 변수 치환으로 생긴 연속 구분자(` -  - `)와 공백을 동반한 앞뒤 고아 구분자 정리
+		// 빈 변수 치환으로 생긴 연속 구분자(` -  - `)와 공백을 동반한 앞뒤 고아 구분자를 정리하고 ` - ` 구분자를 `_`로 깔끔하게 축약
 		const collapsed = replaced
 			.replace(/\s+-\s+-\s+/g, ' - ')
 			.replace(/^\s*-\s+|\s+-\s*$/g, '')
+			.replace(/\s+-\s+/g, '_')
 			.replace(/\s{2,}/g, ' ')
 			.trim();
-		const cleanedPattern = sanitizeFilename(collapsed);
-		if (cleanedPattern && cleanedPattern !== '.' && cleanedPattern !== '..') {
-			return cleanedPattern.slice(0, 120).trim();
+		const cleanedPattern = sanitizeGeneratedFilename(collapsed);
+		if (cleanedPattern) {
+			return cleanedPattern;
 		}
 	}
 
-	return baseTitle.slice(0, 120).trim();
+	return baseTitle;
 }
 
 /**
- * 대상 폴더와 기본 파일명을 기준으로 볼트 내 경로 충돌이 없는 고유 마크다운 경로를 결정합니다.
+ * 대상 폴더와 기본 파일명을 기준으로 볼트 내 경로 충돌(대소문자 무시)이 없는 고유 마크다운 경로를 결정합니다.
  */
 function resolveUniqueMarkdownPath(
 	app: App,
@@ -248,36 +248,8 @@ function resolveUniqueMarkdownPath(
 	baseName: string,
 	excludePath?: string,
 ): string {
-	const normalizedExclude = excludePath ? normalizePath(excludePath).toLowerCase() : null;
-	const isSameAsExcluded = (candidate: string): boolean =>
-		normalizedExclude !== null && normalizePath(candidate).toLowerCase() === normalizedExclude;
-
-	let targetPath = normalizePath(safeFolder ? `${safeFolder}/${baseName}.md` : `${baseName}.md`);
-	if (isSameAsExcluded(targetPath)) {
-		return targetPath;
-	}
-
-	let counter = 2;
-	while (hasVaultPathCollision(app, targetPath)) {
-		if (counter <= 1000) {
-			const nextCandidate = normalizePath(
-				safeFolder ? `${safeFolder}/${baseName}_${counter}.md` : `${baseName}_${counter}.md`,
-			);
-			targetPath = nextCandidate;
-			if (isSameAsExcluded(targetPath)) {
-				return targetPath;
-			}
-			counter++;
-		} else {
-			const fallbackSuffix = `${Date.now().toString().slice(-6)}${Math.floor(Math.random() * 1000)}`;
-			targetPath = normalizePath(
-				safeFolder ? `${safeFolder}/${baseName}_${fallbackSuffix}.md` : `${baseName}_${fallbackSuffix}.md`,
-			);
-			break;
-		}
-	}
-
-	return targetPath;
+	const desiredPath = normalizePath(safeFolder ? `${safeFolder}/${baseName}.md` : `${baseName}.md`);
+	return resolveUniqueVaultPath(app, desiredPath, { excludePath });
 }
 
 /**

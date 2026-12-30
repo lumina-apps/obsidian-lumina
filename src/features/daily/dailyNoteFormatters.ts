@@ -16,9 +16,9 @@ import type {
 	DailyRollupPeriod,
 } from '../../shared/types/daily.types';
 import {
-	hasVaultPathCollision,
+	resolveUniqueVaultPath,
 	sanitizeFilePath,
-	sanitizeFilename,
+	sanitizeGeneratedFilename,
 } from '../../shared/utils/fileUtils';
 import { applyHeadingEdit } from '../../shared/utils/headingUtils';
 import { resolveDailyNotePreferences } from './dailyPreferences';
@@ -308,7 +308,7 @@ export function buildBriefingNoteContent(
 }
 
 /**
- * 회고 기간 및 날짜 범위에 맞는 기본 제안 파일 제목(확장자 제외)을 생성합니다.
+ * 회고 기간 및 날짜 범위에 맞는 기본 제안 파일 제목(확장자 제외, 공백 없는 정렬 친화 형식)을 생성합니다.
  */
 export function buildSuggestedRollupTitle(
 	period: DailyRollupPeriod,
@@ -316,17 +316,17 @@ export function buildSuggestedRollupTitle(
 	endDate: string,
 ): string {
 	if (period === 'weekly') {
-		return `Weekly Review (${startDate} ~ ${endDate})`;
+		return `${startDate}_${endDate}_Weekly_Review`;
 	}
 	if (period === 'monthly') {
-		return `Monthly Review (${endDate.slice(0, 7)})`;
+		return `${endDate.slice(0, 7)}_Monthly_Review`;
 	}
-	return `Periodic Review (${startDate} ~ ${endDate})`;
+	return `${startDate}_${endDate}_Periodic_Review`;
 }
 
 /**
  * 회고 저장 폴더와 제목으로 정규화된 볼트 상대 경로를 동기 계산합니다.
- * `avoidCollision: true`와 `app`이 함께 전달되면 대소문자 비구분 충돌 시 `_2`~`_99` 접미사를 붙입니다.
+ * `avoidCollision: true`와 `app`이 함께 전달되면 대소문자 비구분 충돌 시 `_2`, `_3` 접미사를 붙입니다.
  */
 export function buildRollupNotePath(
 	folder: string,
@@ -337,19 +337,15 @@ export function buildRollupNotePath(
 	},
 ): string {
 	const safeFolder = folder ? sanitizeFilePath(folder, false) : '';
-	const baseName = sanitizeFilename(title.trim()) || 'Periodic Review';
-	let targetPath = safeFolder
+	const baseName = sanitizeGeneratedFilename(title.replace(/\.md$/i, ''), {
+		fallback: 'Periodic_Review',
+	});
+	const targetPath = safeFolder
 		? normalizePath(`${safeFolder}/${baseName}.md`)
 		: normalizePath(`${baseName}.md`);
 
 	if (opts?.avoidCollision && opts.app) {
-		let suffix = 2;
-		while (hasVaultPathCollision(opts.app, targetPath) && suffix < 100) {
-			targetPath = safeFolder
-				? normalizePath(`${safeFolder}/${baseName}_${suffix}.md`)
-				: normalizePath(`${baseName}_${suffix}.md`);
-			suffix++;
-		}
+		return resolveUniqueVaultPath(opts.app, targetPath);
 	}
 
 	return targetPath;

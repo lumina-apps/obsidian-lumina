@@ -141,10 +141,10 @@ describe('voiceNoteWriter', () => {
 			},
 		} as unknown as App;
 
-		expect(resolveVoiceNewNotePath(mockApp, 'Inbox/Voice', '회의록')).toBe('Inbox/Voice/회의록 2.md');
+		expect(resolveVoiceNewNotePath(mockApp, 'Inbox/Voice', '회의록')).toBe('Inbox/Voice/회의록_2.md');
 		expect(
 			resolveVoiceNewNotePath(mockApp, 'Inbox/Voice', '', new Date(2026, 0, 5, 9, 4, 3)),
-		).toBe('Inbox/Voice/Voice Note 2026-01-05_090403.md');
+		).toBe('Inbox/Voice/Voice_Note_2026-01-05_0904.md');
 	});
 
 	it('writeVoiceResultToNote는 openInNewTab=true일 때 새 탭으로 열고 폴더를 자동 생성한다', async () => {
@@ -152,7 +152,7 @@ describe('voiceNoteWriter', () => {
 		const getLeaf = vi.fn(() => ({ openFile }));
 		const createFolder = vi.fn().mockResolvedValue(undefined);
 		const created = new TFile();
-		created.path = 'Inbox/Voice/My Note.md';
+		created.path = 'Inbox/Voice/My_Note.md';
 		const app = {
 			vault: {
 				getAllLoadedFiles: () => [],
@@ -175,7 +175,7 @@ describe('voiceNoteWriter', () => {
 			openInNewTab: true,
 		});
 
-		expect(res.targetFilePath).toBe('Inbox/Voice/My Note.md');
+		expect(res.targetFilePath).toBe('Inbox/Voice/My_Note.md');
 		expect(res.createdNewFile).toBe(true);
 		expect(createFolder).toHaveBeenCalled();
 		expect(getLeaf).toHaveBeenCalledWith('tab');

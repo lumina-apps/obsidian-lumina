@@ -17,9 +17,11 @@ import type {
 import { isSensitiveConfigPath } from '../../../shared/utils/exclusions';
 import {
 	ensureFolderExists,
-	hasVaultPathCollision,
+	extractFileName,
+	resolveUniqueVaultPath,
 	sanitizeFilePath,
 	sanitizeFilename,
+	sanitizeGeneratedFilename,
 } from '../../../shared/utils/fileUtils';
 import { hashString } from '../../../shared/utils/hash';
 import { extractRenderedTemplateFrontmatter } from '../../../shared/utils/vaultTemplateUtils';
@@ -282,27 +284,26 @@ function validateAndNormalizeTargetFolder(app: App, rawFolder: string): string {
 }
 
 /**
- * 중복 파일명이 존재하면 ` (2)`, ` (3)` 접미사를 붙여 충돌을 회피합니다.
+ * 리서치 보고서 제목을 공백 없는 안전한 파일명 기본명(stem)으로 정제합니다.
+ */
+function sanitizeResearchFilenameStem(rawTitle: string): string {
+	return sanitizeGeneratedFilename(rawTitle.replace(/\.md$/i, ''), {
+		fallback: 'Deep_Research_Report',
+	});
+}
+
+/**
+ * 중복 파일명이 존재하면 `_2`, `_3` 접미사를 붙여 충돌을 회피합니다.
  * (macOS/Windows 대소문자 무시 파일시스템 충돌 포함)
  */
 function resolveUniqueNotePath(app: App, folder: string, baseName: string): { path: string; basename: string } {
 	const cleanFolder = normalizePath(folder.trim()).replace(/^\/+|\/+$/g, '');
-	const safeBase = sanitizeFilename(baseName.replace(/\.md$/i, '')).trim() || 'Deep Research Report';
-
-	let candidateBase = safeBase;
-	let candidatePath = cleanFolder && cleanFolder !== '.'
-		? normalizePath(`${cleanFolder}/${candidateBase}.md`)
-		: `${candidateBase}.md`;
-	let counter = 2;
-
-	while (hasVaultPathCollision(app, candidatePath)) {
-		candidateBase = `${safeBase} (${counter++})`;
-		candidatePath = cleanFolder && cleanFolder !== '.'
-			? normalizePath(`${cleanFolder}/${candidateBase}.md`)
-			: `${candidateBase}.md`;
-	}
-
-	return { path: candidatePath, basename: candidateBase };
+	const safeBase = sanitizeResearchFilenameStem(baseName);
+	const desiredPath = cleanFolder && cleanFolder !== '.'
+		? normalizePath(`${cleanFolder}/${safeBase}.md`)
+		: `${safeBase}.md`;
+	const uniquePath = resolveUniqueVaultPath(app, desiredPath);
+	return { path: uniquePath, basename: extractFileName(uniquePath) };
 }
 
 /**
@@ -311,7 +312,7 @@ function resolveUniqueNotePath(app: App, folder: string, baseName: string): { pa
 export function computeResearchNotePath(app: App, targetFolder: string, title: string): string {
 	const folder = validateAndNormalizeTargetFolder(app, targetFolder);
 	const cleanFolder = normalizePath(folder.trim()).replace(/^\/+|\/+$/g, '');
-	const safeBase = sanitizeFilename(title.replace(/\.md$/i, '')).trim() || 'Deep Research Report';
+	const safeBase = sanitizeResearchFilenameStem(title);
 	return cleanFolder && cleanFolder !== '.'
 		? normalizePath(`${cleanFolder}/${safeBase}.md`)
 		: `${safeBase}.md`;
@@ -319,7 +320,8 @@ export function computeResearchNotePath(app: App, targetFolder: string, title: s
 
 /**
  * 현재 제목·폴더가 직전 저장된 보고서를 그대로 업데이트할 수 있는 대상인지 판정합니다(SSOT).
- * 충돌 회피(`Report (2).md`)로 저장된 경우에도 저장 당시 폴더·제목 스냅샷과 일치하고 파일이 존재하면 업데이트 대상으로 판정합니다.
+ * 충돌 회피(`Report_2.md`, 레거시 `Report (2).md`)나 공백 제거 전 저장된 레거시 경로(`My Report.md`)도
+ * 저장 당시 폴더·제목 스냅샷 또는 레거시 파일명과 일치하고 파일이 존재하면 업데이트 대상으로 판정합니다.
  */
 export function canUpdateResearchSavedRecord(
 	app: App,
@@ -333,7 +335,20 @@ export function canUpdateResearchSavedRecord(
 	if (!(existing instanceof TFile)) return false;
 	try {
 		const expectedLower = computeResearchNotePath(app, targetFolder, draftTitle).toLowerCase();
-		if (expectedLower === saved.filePath.toLowerCase()) {
+		const savedPathLower = saved.filePath.toLowerCase();
+		if (expectedLower === savedPathLower) {
+			return true;
+		}
+		// 공백 제거 개편 이전 저장된 레거시 파일명(`My Report.md`)과의 하위 호환 매칭
+		const folder = validateAndNormalizeTargetFolder(app, targetFolder);
+		const cleanFolder = normalizePath(folder.trim()).replace(/^\/+|\/+$/g, '');
+		const legacyBase = sanitizeFilename(draftTitle.replace(/\.md$/i, '')).trim() || 'Deep Research Report';
+		const legacyPathLower = (
+			cleanFolder && cleanFolder !== '.'
+				? normalizePath(`${cleanFolder}/${legacyBase}.md`)
+				: `${legacyBase}.md`
+		).toLowerCase();
+		if (legacyPathLower === savedPathLower) {
 			return true;
 		}
 		if (saved.savedTitle !== undefined) {

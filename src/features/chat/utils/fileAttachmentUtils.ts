@@ -182,10 +182,10 @@ export async function processFiles(
 			try {
 				const now = new Date();
 				const pad = (n: number) => String(n).padStart(2, '0');
-				const dateStr = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+				const dateStr = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
 				const isPasted = file.name.startsWith('Pasted_Image_') || file.name === 'image.png' || !file.name.includes('.');
 				const candidateName = isPasted
-					? `Pasted image ${dateStr}.${ext}`
+					? `Pasted_Image_${dateStr}.${ext}`
 					: file.name;
 
 				const targetPath = await plugin.app.fileManager.getAvailablePathForAttachment(candidateName, '');

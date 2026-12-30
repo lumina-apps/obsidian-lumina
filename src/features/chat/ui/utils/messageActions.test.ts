@@ -416,7 +416,7 @@ describe('messageActions', () => {
 			).toBe('참고 문서_ 사과 및 직접 링크');
 			expect(suggestNoteTitle('[[폴더/원본 노트|표시 이름]] 설명')).toBe('표시 이름 설명');
 			expect(suggestNoteTitle('---\n> 참고: [링크](https://example.com)\n\n## 핵심 정리\n본문')).toBe('핵심 정리');
-			expect(suggestNoteTitle('   \n   ')).toMatch(/^Lumina Note \d{4}-\d{2}-\d{2} \d{4}$/);
+			expect(suggestNoteTitle('   \n   ')).toMatch(/^Lumina_Note_\d{4}-\d{2}-\d{2}_\d{4}$/);
 		});
 
 		it('getDefaultNewNoteFolder는 Obsidian getNewFileParent 결과를 정규화한다', () => {
@@ -436,22 +436,22 @@ describe('messageActions', () => {
 		it('resolveUniqueNotePath는 중복 파일이 존재할 경우 번호 접미사를 붙인다', () => {
 			const existing = new TFile();
 			mockVault.getAbstractFileByPath.mockImplementation((p: string) => {
-				if (p === 'Inbox/Summary.md' || p === 'Inbox/Summary (1).md') return existing;
+				if (p === 'Inbox/Summary.md' || p === 'Inbox/Summary_2.md') return existing;
 				return null;
 			});
 
-			expect(resolveUniqueNotePath(mockApp, 'Inbox', 'Summary')).toBe('Inbox/Summary (2).md');
+			expect(resolveUniqueNotePath(mockApp, 'Inbox', 'Summary')).toBe('Inbox/Summary_3.md');
 		});
 
 		it('createAndOpenNote는 폴더를 보장하고 노트를 생성한 뒤 새 탭으로 연다', async () => {
 			const createdFile = new TFile();
-			createdFile.path = 'Inbox/My Note.md';
+			createdFile.path = 'Inbox/My_Note.md';
 			mockVault.getAbstractFileByPath.mockReturnValue(null);
 			mockVault.create.mockResolvedValue(createdFile);
 
 			const result = await createAndOpenNote(mockApp, 'Inbox', 'My Note', 'Body content');
 			expect(mockVault.createFolder).toHaveBeenCalledWith('Inbox');
-			expect(mockVault.create).toHaveBeenCalledWith('Inbox/My Note.md', 'Body content');
+			expect(mockVault.create).toHaveBeenCalledWith('Inbox/My_Note.md', 'Body content');
 			expect(mockWorkspace.getLeaf).toHaveBeenCalledWith('tab');
 			expect(mockLeaf.openFile).toHaveBeenCalledWith(createdFile);
 			expect(result).toBe(createdFile);
@@ -466,7 +466,7 @@ describe('messageActions', () => {
 
 		it('SaveAsNoteModal은 제목과 저장 폴더를 수정해 저장할 수 있다', async () => {
 			const createdFile = new TFile();
-			createdFile.path = 'Projects/커스텀 제목.md';
+			createdFile.path = 'Projects/커스텀_제목.md';
 			mockVault.getAbstractFileByPath.mockReturnValue(null);
 			mockVault.create.mockResolvedValue(createdFile);
 
@@ -492,7 +492,7 @@ describe('messageActions', () => {
 			saveBtn.click();
 
 			await vi.waitFor(() => {
-				expect(mockVault.create).toHaveBeenCalledWith('Projects/커스텀 제목.md', '# 제목 테스트\n내용입니다.');
+				expect(mockVault.create).toHaveBeenCalledWith('Projects/커스텀_제목.md', '# 제목 테스트\n내용입니다.');
 			});
 			modal.close();
 		});

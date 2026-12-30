@@ -93,11 +93,11 @@ export function parseTimestamp(value: string | number | undefined, fallback: num
 }
 
 /**
- * 파일명에서 YYMMDD_HHMM - title.md 패턴을 파싱하여 timestamp를 추출한다.
+ * 파일명에서 타임스탬프를 추출한다 (신규 `YYMMDD_HHMM_...` 및 레거시 `YYMMDD_HHMM - [Arena] ...` 모두 호환).
  * 실패하면 null 반환.
  */
 export function parseTimestampFromFilename(filename: string): number | null {
-	const match = filename.match(/^(\d{2})(\d{2})(\d{2})_(\d{2})(\d{2})\s*-\s*.+\.md$/);
+	const match = filename.match(/^(\d{2})(\d{2})(\d{2})_(\d{2})(\d{2})(?:\s*-\s*|[_-]).+\.md$/);
 	if (!match) return null;
 	const [, yy, mm, dd, hh, min] = match;
 	const date = new Date(

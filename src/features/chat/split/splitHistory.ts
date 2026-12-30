@@ -4,6 +4,7 @@ import { debugLogger } from '../../../shared/debugLogger';
 import { normalizeError } from '../../../shared/utils/errorUtils';
 import { sanitizeDisplayContent } from '../../../shared/utils/llmTextSanitizer';
 import { resolveDateTemplate } from '../../../shared/utils/datePathTemplate';
+import { formatFilenameTimestamp } from '../../../shared/utils/fileUtils';
 import { revealLeafOnMobile } from '../../../shared/utils/workspaceNavUtils';
 import type {
 	SplitChatSession,
@@ -12,6 +13,7 @@ import type {
 	SplitSlotResponse,
 } from '../../../shared/types/splitChat.types';
 import {
+	DEFAULT_CHAT_EXPORT_FOLDER,
 	ensureHistoryFolder,
 	findSessionFile,
 	getAvailableHistoryPath,
@@ -119,16 +121,11 @@ function parseFrontmatterModels(raw: unknown): string[] {
 	return [];
 }
 
-/** 파일명 생성 헬퍼 */
+/** Split 파일명 생성 헬퍼 (`YYMMDD_HHMM_Arena_{safeTitle}.md`) */
 function buildSplitFilename(title: string, createdAt: number): string {
 	const dateObj = new Date(createdAt);
-	const yy = String(dateObj.getFullYear()).slice(2);
-	const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
-	const dd = String(dateObj.getDate()).padStart(2, '0');
-	const hh = String(dateObj.getHours()).padStart(2, '0');
-	const min = String(dateObj.getMinutes()).padStart(2, '0');
 	const safeTitle = sanitizeSafeTitle(title);
-	return `${yy}${mm}${dd}_${hh}${min} - [Arena] ${safeTitle}.md`;
+	return `${formatFilenameTimestamp(dateObj, 'compact-yymmdd')}_Arena_${safeTitle}.md`;
 }
 
 /** Split 세션을 볼트에 저장 (기존 파일이 있으면 갱신) */
@@ -231,11 +228,11 @@ export async function loadSplitSessionsList(
 		const createdAt =
 			fileCreated > 0
 				? fileCreated
-				: (parseTimestampFromFilename(file.name.replace(' - [Arena] ', ' - ')) ?? file.stat.ctime);
+				: (parseTimestampFromFilename(file.name) ?? file.stat.ctime);
 		const updatedAt =
 			fileUpdated > 0
 				? fileUpdated
-				: (parseTimestampFromFilename(file.name.replace(' - [Arena] ', ' - ')) ?? file.stat.mtime);
+				: (parseTimestampFromFilename(file.name) ?? file.stat.mtime);
 
 		const modeRaw = String(fm.mode ?? 'side-by-side').replace(/^["']|["']$/g, '');
 		const mode: SplitLayoutMode = modeRaw === 'blind' ? 'blind' : 'side-by-side';
@@ -326,13 +323,13 @@ export async function deleteSplitSession(
 	return false;
 }
 
-/** Split 세션을 Lumina Exports 폴더에 마크다운 리포트로 내보내고 새 탭으로 열기 */
+/** Split 세션을 LuminaExports 폴더에 마크다운 리포트로 내보내고 새 탭으로 열기 */
 export async function exportSplitSessionToMarkdown(
 	app: App,
 	session: SplitChatSession,
 ): Promise<TFile> {
 	const filename = buildSplitFilename(session.title, session.createdAt);
-	const exportFolder = normalizePath('Lumina Exports');
+	const exportFolder = normalizePath(DEFAULT_CHAT_EXPORT_FOLDER);
 	if (!(await app.vault.adapter.exists(exportFolder))) {
 		await app.vault.createFolder(exportFolder);
 	}

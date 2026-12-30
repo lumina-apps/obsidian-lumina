@@ -95,7 +95,7 @@ function applyFolderToGardenerProposal(
 ): GardenerReportProposal {
 	const cleaned = rawFolder.trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
 	const nextFolder = cleaned || DEFAULT_GARDENER_REPORT_FOLDER;
-	const fileName = proposal.targetPath.split('/').pop()?.trim() || 'Gardener Report.md';
+	const fileName = proposal.targetPath.split('/').pop()?.trim() || 'Gardener_Report.md';
 	return {
 		...proposal,
 		folder: nextFolder,

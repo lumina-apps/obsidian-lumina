@@ -230,10 +230,10 @@ describe('dailyNoteFormatters', () => {
 
 	describe('buildRollupNotePath & resolveRollupTargetPath', () => {
 		it('buildRollupNotePath는 경로를 정규화하고 avoidCollision 시 대소문자 비구분 _2 접미사를 붙인다', () => {
-			expect(buildRollupNotePath('Reviews/', 'Weekly: 2026')).toBe('Reviews/Weekly_ 2026.md');
+			expect(buildRollupNotePath('Reviews/', 'Weekly: 2026')).toBe('Reviews/Weekly_2026.md');
 
 			const existing = new TFile();
-			existing.path = 'Reviews/weekly review.md';
+			existing.path = 'Reviews/weekly_review.md';
 			existing.extension = 'md';
 			const app = {
 				vault: {
@@ -244,7 +244,7 @@ describe('dailyNoteFormatters', () => {
 
 			expect(
 				buildRollupNotePath('Reviews', 'Weekly Review', { app, avoidCollision: true }),
-			).toBe('Reviews/Weekly Review_2.md');
+			).toBe('Reviews/Weekly_Review_2.md');
 		});
 
 		it('resolveRollupOutputFolder는 folderOverride와 fallbackPeriodicPeriod를 존중한다', async () => {
@@ -291,7 +291,7 @@ describe('dailyNoteFormatters', () => {
 					title: 'Custom Review',
 					fallbackPeriodicPeriod: 'weekly',
 				}),
-			).toBe('Journal/Weekly/Custom Review.md');
+			).toBe('Journal/Weekly/Custom_Review.md');
 		});
 	});
 });

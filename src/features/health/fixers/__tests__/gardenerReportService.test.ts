@@ -146,7 +146,7 @@ describe('gardenerReportService', () => {
 		const proposal = await proposeWeeklyGardenerReport(app, plugin, { report });
 
 		expect(proposal.folder).toBe(DEFAULT_GARDENER_REPORT_FOLDER);
-		expect(proposal.targetPath).toMatch(/^Reports\/Gardener\/Gardener Report \d{4}-\d{2}-\d{2}\.md$/);
+		expect(proposal.targetPath).toMatch(/^Reports\/Gardener\/Gardener_Report_\d{4}-\d{2}-\d{2}\.md$/);
 		expect(proposal.content).toBe('# Weekly Gardener Report\n- [[Projects/Project Plan]]\n- [[Inbox/Quick Idea]]');
 		expect(proposal.diffLines.some((l) => l.type === 'added')).toBe(true);
 		expect(proposal.tokensUsed).toBe(210);
@@ -181,7 +181,7 @@ describe('gardenerReportService', () => {
 		} as unknown as App;
 
 		const proposal = {
-			targetPath: 'Reports/Gardener/Gardener Report 2026-12-05.md',
+			targetPath: 'Reports/Gardener/Gardener_Report_2026-12-05.md',
 			folder: 'Reports/Gardener',
 			content: '# Weekly Report\nDone.',
 			diffLines: [{ type: 'added' as const, text: '# Weekly Report' }],
@@ -193,7 +193,7 @@ describe('gardenerReportService', () => {
 		const saved = await saveWeeklyGardenerReport(app, proposal, {
 			actionLabel: 'Weekly Report Saved',
 		});
-		expect(saved.savedPath).toBe('Reports/Gardener/Gardener Report 2026-12-05.md');
+		expect(saved.savedPath).toBe('Reports/Gardener/Gardener_Report_2026-12-05.md');
 		expect(fileMap[saved.savedPath]).toBeDefined();
 
 		const history = getBatchState().history;
@@ -329,7 +329,7 @@ describe('gardenerReportService', () => {
 			const proposal = await proposeWeeklyGardenerReport(app, plugin, { report: null });
 
 			expect(proposal.targetPath).toBe(
-				`Reports/Gardener/Gardener Report ${expectedLocalDate}.md`,
+				`Reports/Gardener/Gardener_Report_${expectedLocalDate}.md`,
 			);
 		} finally {
 			vi.useRealTimers();

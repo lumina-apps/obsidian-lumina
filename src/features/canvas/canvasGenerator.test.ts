@@ -105,24 +105,24 @@ describe('canvasGenerator', () => {
 		expect(addFolderGroups).toHaveBeenCalledTimes(1);
 		expect(ensureFolderExists).toHaveBeenCalledTimes(1);
 		expect(createSpy).toHaveBeenCalledWith(
-			expect.stringMatching(/^Canvases\/Sub\/Test_Note-canvas-\d{8}-\d{4}\.canvas$/),
+			expect.stringMatching(/^Canvases\/Sub\/Test_Note_\d{6}_\d{4}\.canvas$/),
 			expect.any(String),
 		);
 		expect(openFileSpy).toHaveBeenCalledTimes(1);
 		expect(revealLeafOnMobile).toHaveBeenCalledTimes(1);
 	});
 
-	it('동일 경로 파일이 이미 존재하면 숫자 접미사(-1, -2)를 붙여 충돌을 회피한다', async () => {
+	it('동일 경로 파일이 이미 존재하면 숫자 접미사(_2, _3)를 붙여 충돌을 회피한다', async () => {
 		const note = Object.assign(new TFile(), { path: 'A.md', basename: 'Alpha', extension: 'md' });
 		const { app: probeApp, createSpy: probeCreate } = createMockApp();
 		await generateCanvasForFile(probeApp, note, DEFAULT_OPTS, '/');
 		const firstPath = probeCreate.mock.calls[0][0] as string;
-		const suffixed1 = firstPath.replace(/\.canvas$/, '-1.canvas');
+		const suffixed2 = firstPath.replace(/\.canvas$/, '_2.canvas');
 
-		const { app, createSpy } = createMockApp(new Set([firstPath, suffixed1]));
+		const { app, createSpy } = createMockApp(new Set([firstPath, suffixed2]));
 		await generateCanvasForFile(app, note, DEFAULT_OPTS, '/');
 
-		expect(createSpy).toHaveBeenCalledWith(firstPath.replace(/\.canvas$/, '-2.canvas'), expect.any(String));
+		expect(createSpy).toHaveBeenCalledWith(firstPath.replace(/\.canvas$/, '_3.canvas'), expect.any(String));
 	});
 
 	it('generateCanvasForFile은 truncated 시에도 오류 없이 완료되며 모바일에서는 tab 리프로 연다', async () => {
@@ -199,7 +199,7 @@ describe('canvasGenerator', () => {
 
 		expect(buildRagGraphCanvasData).toHaveBeenCalledWith(graphData, { showSimilarityLabel: true, showGroups: false });
 		expect(createSpy).toHaveBeenCalledWith(
-			expect.stringMatching(/^Graphs\/rag-graph-canvas-\d{8}-\d{4}\.canvas$/),
+			expect.stringMatching(/^Graphs\/rag-graph_\d{6}_\d{4}\.canvas$/),
 			expect.any(String),
 		);
 		expect(openFileSpy).toHaveBeenCalledTimes(1);

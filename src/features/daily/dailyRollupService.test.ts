@@ -120,7 +120,7 @@ describe('dailyRollupService', () => {
 
 	it('saveRollupNoteToVault는 기존 파일 충돌 시 접미사 _2.md로 안전 저장한다', async () => {
 		const existing = new TFile();
-		existing.path = 'Reviews/Weekly Review.md';
+		existing.path = 'Reviews/Weekly_Review.md';
 		const createSpy = vi.fn(async (p: string) => {
 			const f = new TFile();
 			f.path = p;
@@ -143,8 +143,8 @@ describe('dailyRollupService', () => {
 			title: 'Weekly Review',
 			markdown: '# Weekly',
 		});
-		expect(saved.path).toBe('Reviews/Weekly Review_2.md');
-		expect(createSpy).toHaveBeenCalledWith('Reviews/Weekly Review_2.md', '# Weekly');
+		expect(saved.path).toBe('Reviews/Weekly_Review_2.md');
+		expect(createSpy).toHaveBeenCalledWith('Reviews/Weekly_Review_2.md', '# Weekly');
 	});
 
 	it('saveRollupNoteToVault는 설정 폴더가 있어도 명시적 folderOverride(빈 문자열 루트 포함)를 우선 적용한다', async () => {
@@ -173,7 +173,7 @@ describe('dailyRollupService', () => {
 			markdown: '# Weekly',
 			folderOverride: 'Journal/Archive',
 		});
-		expect(customSaved.path).toBe('Journal/Archive/Weekly Review.md');
+		expect(customSaved.path).toBe('Journal/Archive/Weekly_Review.md');
 
 		const rootSaved = await saveRollupNoteToVault(app, plugin, {
 			period: 'weekly',
@@ -181,7 +181,7 @@ describe('dailyRollupService', () => {
 			markdown: '# Weekly',
 			folderOverride: '',
 		});
-		expect(rootSaved.path).toBe('Weekly Review.md');
+		expect(rootSaved.path).toBe('Weekly_Review.md');
 	});
 
 	it('stripLeadingRollupH1는 선행 H1만 제거하고 H2·태그·단독 H1은 보존한다', () => {
@@ -474,7 +474,7 @@ describe('dailyRollupService', () => {
 
 	it('saveRollupNoteToVault는 updateExistingPath가 일치하고 파일이 존재하면 기존 노트를 업데이트하고, 경로 변경/삭제 시 새로 생성한다', async () => {
 		const existing = new TFile();
-		existing.path = 'Reviews/Weekly Review.md';
+		existing.path = 'Reviews/Weekly_Review.md';
 		existing.extension = 'md';
 		const modifySpy = vi.fn().mockResolvedValue(undefined);
 		const createSpy = vi.fn(async (p: string) => {
@@ -499,10 +499,10 @@ describe('dailyRollupService', () => {
 			period: 'weekly',
 			title: 'Weekly Review',
 			markdown: '## Updated',
-			updateExistingPath: 'Reviews/Weekly Review.md',
+			updateExistingPath: 'Reviews/Weekly_Review.md',
 		});
 		expect(updated.updated).toBe(true);
-		expect(updated.path).toBe('Reviews/Weekly Review.md');
+		expect(updated.path).toBe('Reviews/Weekly_Review.md');
 		expect(modifySpy).toHaveBeenCalledWith(existing, '## Updated');
 		expect(createSpy).not.toHaveBeenCalled();
 
@@ -511,11 +511,11 @@ describe('dailyRollupService', () => {
 			period: 'weekly',
 			title: 'Weekly Review v2',
 			markdown: '## Renamed',
-			updateExistingPath: 'Reviews/Weekly Review.md',
+			updateExistingPath: 'Reviews/Weekly_Review.md',
 		});
 		expect(createdRenamed.updated).toBe(false);
-		expect(createdRenamed.path).toBe('Reviews/Weekly Review v2.md');
-		expect(createSpy).toHaveBeenCalledWith('Reviews/Weekly Review v2.md', '## Renamed');
+		expect(createdRenamed.path).toBe('Reviews/Weekly_Review_v2.md');
+		expect(createSpy).toHaveBeenCalledWith('Reviews/Weekly_Review_v2.md', '## Renamed');
 
 		// 기존 파일이 삭제된 경우에도 새 파일 생성
 		vi.mocked(app.vault.getAbstractFileByPath).mockReturnValue(null);
@@ -523,14 +523,14 @@ describe('dailyRollupService', () => {
 			period: 'weekly',
 			title: 'Weekly Review',
 			markdown: '## Recreated',
-			updateExistingPath: 'Reviews/Weekly Review.md',
+			updateExistingPath: 'Reviews/Weekly_Review.md',
 		});
 		expect(createdMissing.updated).toBe(false);
 		expect(createSpy).toHaveBeenCalledTimes(2);
 
 		// 충돌 회피(_2.md)로 저장된 뒤 previousDesiredPath가 현재 기본 경로와 일치하면 _3.md 대신 _2.md를 업데이트
 		const suffixed = new TFile();
-		suffixed.path = 'Reviews/Weekly Review_2.md';
+		suffixed.path = 'Reviews/Weekly_Review_2.md';
 		suffixed.extension = 'md';
 		vi.mocked(app.vault.getAbstractFileByPath).mockImplementation((p: string) =>
 			p === suffixed.path ? suffixed : p === existing.path ? existing : null,
@@ -540,11 +540,11 @@ describe('dailyRollupService', () => {
 			period: 'weekly',
 			title: 'Weekly Review',
 			markdown: '## Updated v2',
-			updateExistingPath: 'Reviews/Weekly Review_2.md',
-			previousDesiredPath: 'Reviews/Weekly Review.md',
+			updateExistingPath: 'Reviews/Weekly_Review_2.md',
+			previousDesiredPath: 'Reviews/Weekly_Review.md',
 		});
 		expect(updatedSuffixed.updated).toBe(true);
-		expect(updatedSuffixed.path).toBe('Reviews/Weekly Review_2.md');
+		expect(updatedSuffixed.path).toBe('Reviews/Weekly_Review_2.md');
 		expect(modifySpy).toHaveBeenCalledWith(suffixed, '## Updated v2');
 	});
 

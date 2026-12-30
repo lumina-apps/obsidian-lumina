@@ -19,9 +19,10 @@ import type {
 } from '../../shared/types/voice.types';
 import {
 	ensureFolderExists,
-	hasVaultPathCollision,
+	formatFilenameTimestamp,
+	resolveUniqueVaultPath,
 	sanitizeFilePath,
-	sanitizeFilename,
+	sanitizeGeneratedFilename,
 } from '../../shared/utils/fileUtils';
 import { revealLeafOnMobile } from '../../shared/utils/workspaceNavUtils';
 import { assembleVoiceNoteMarkdown } from './llm/voicePrompts';
@@ -113,18 +114,19 @@ export async function saveAudioToVault(
 	folderSetting: string,
 ): Promise<string> {
 	const safeFolder = sanitizeFilePath(folderSetting || 'Attachments/Voice', false);
-	const safeName = sanitizeFilename(filename) || `recording_${Date.now()}.webm`;
-	let targetPath = normalizePath(safeFolder ? `${safeFolder}/${safeName}` : safeName);
+	const dotIdx = filename.lastIndexOf('.');
+	const rawStem = dotIdx > 0 ? filename.slice(0, dotIdx) : filename;
+	const rawExt = dotIdx > 0 ? filename.slice(dotIdx).toLowerCase().replace(/[^a-z0-9.]/g, '') : '.webm';
+	const safeExt = rawExt.startsWith('.') && rawExt.length > 1 ? rawExt : '.webm';
+	const safeStem = sanitizeGeneratedFilename(rawStem, {
+		fallback: `recording_${formatFilenameTimestamp(new Date(), 'date-sec')}`,
+		maxBytes: 140,
+	});
+	const safeName = `${safeStem}${safeExt}`;
+	const initialPath = normalizePath(safeFolder ? `${safeFolder}/${safeName}` : safeName);
 
-	// 동일 파일명 충돌 방지 (대소문자 미구분 OS 포함)
-	if (hasVaultPathCollision(app, targetPath)) {
-		const dotIdx = safeName.lastIndexOf('.');
-		const base = dotIdx > 0 ? safeName.slice(0, dotIdx) : safeName;
-		const ext = dotIdx > 0 ? safeName.slice(dotIdx) : '';
-		targetPath = normalizePath(
-			safeFolder ? `${safeFolder}/${base}_${Date.now()}${ext}` : `${base}_${Date.now()}${ext}`,
-		);
-	}
+	// 동일 파일명 충돌 방지 (대소문자 미구분 OS 포함, _2, _3 접미사 통일)
+	const targetPath = resolveUniqueVaultPath(app, initialPath);
 
 	await ensureFolderExists(app, targetPath);
 	const buffer = await blob.arrayBuffer();
@@ -143,33 +145,14 @@ export function resolveVoiceNewNotePath(
 	now: Date = new Date(),
 ): string {
 	const safeFolder = noteFolder?.trim() ? sanitizeFilePath(noteFolder.trim(), false) : '';
-	const rawTitle = noteTitle?.trim();
-	const baseTitle = rawTitle
-		? sanitizeFilename(rawTitle).replace(/\.md$/i, '').trim()
-		: '';
-	const effectiveBase = baseTitle || `Voice Note ${formatDateStampForFile(now)}`;
+	const effectiveBase = sanitizeGeneratedFilename((noteTitle ?? '').replace(/\.md$/i, ''), {
+		fallback: `Voice_Note_${formatFilenameTimestamp(now, 'date-min')}`,
+	});
 	const initialPath = normalizePath(
 		safeFolder ? `${safeFolder}/${effectiveBase}.md` : `${effectiveBase}.md`,
 	);
 
-	if (!hasVaultPathCollision(app, initialPath)) {
-		return initialPath;
-	}
-
-	for (let i = 2; i <= 999; i++) {
-		const candidate = normalizePath(
-			safeFolder ? `${safeFolder}/${effectiveBase} ${i}.md` : `${effectiveBase} ${i}.md`,
-		);
-		if (!hasVaultPathCollision(app, candidate)) {
-			return candidate;
-		}
-	}
-
-	return normalizePath(
-		safeFolder
-			? `${safeFolder}/${effectiveBase}_${Date.now()}.md`
-			: `${effectiveBase}_${Date.now()}.md`,
-	);
+	return resolveUniqueVaultPath(app, initialPath);
 }
 
 /**

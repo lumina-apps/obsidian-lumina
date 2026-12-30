@@ -92,16 +92,22 @@ describe('historySerializer', () => {
 			expect(parseTimestamp('invalid-date', 999)).toBe(999);
 		});
 
-		it('파일명(YYMMDD_HHMM - title.md) 형식에서 timestamp를 정상 파싱한다', () => {
-			const filename = '260924_0800 - Test Chat.md';
-			const ts = parseTimestampFromFilename(filename);
-			expect(ts).not.toBeNull();
-			const d = new Date(ts!);
-			expect(d.getFullYear()).toBe(2026);
-			expect(d.getMonth()).toBe(8); // 0-indexed (9월)
-			expect(d.getDate()).toBe(24);
-			expect(d.getHours()).toBe(8);
-			expect(d.getMinutes()).toBe(0);
+		it('구 포맷(YYMMDD_HHMM - [Arena] title.md)과 신 포맷(YYMMDD_HHMM_Arena_title.md) 모두에서 timestamp를 정상 파싱한다', () => {
+			for (const filename of [
+				'260924_0800 - Test Chat.md',
+				'260924_0800 - [Arena] Test Chat.md',
+				'260924_0800_Test_Chat.md',
+				'260924_0800_Arena_Test_Chat.md',
+			]) {
+				const ts = parseTimestampFromFilename(filename);
+				expect(ts).not.toBeNull();
+				const d = new Date(ts!);
+				expect(d.getFullYear()).toBe(2026);
+				expect(d.getMonth()).toBe(8); // 0-indexed (9월)
+				expect(d.getDate()).toBe(24);
+				expect(d.getHours()).toBe(8);
+				expect(d.getMinutes()).toBe(0);
+			}
 		});
 
 		it('형식이 맞지 않는 파일명은 null을 반환한다', () => {

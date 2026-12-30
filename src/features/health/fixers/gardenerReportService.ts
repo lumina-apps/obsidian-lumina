@@ -26,7 +26,7 @@ import {
 	type HealthScanReport,
 	type StaleTaskFileItem,
 } from '../../../shared/types/health.types';
-import { ensureFolderExists, sanitizeFilename } from '../../../shared/utils/fileUtils';
+import { ensureFolderExists, sanitizeFilename, sanitizeGeneratedFilename } from '../../../shared/utils/fileUtils';
 import { computeLineDiff } from '../../../shared/utils/lineDiff';
 import { loadStaleTaskLines } from '../scanners/staleTaskScanner';
 import { assertVaultHealthPro } from '../healthProGuard';
@@ -177,7 +177,7 @@ export async function proposeWeeklyGardenerReport(
 	);
 
 	const dateStr = formatIsoDate();
-	const desiredName = sanitizeFilename(`Gardener Report ${dateStr}.md`);
+	const desiredName = `${sanitizeGeneratedFilename(`Gardener_Report_${dateStr}`, { fallback: 'Gardener_Report' })}.md`;
 	const desiredPath = normalizePath(`${normalizedFolder}/${desiredName}`);
 	const targetPath =
 		resolveConflictTargetPath(app, desiredPath, 'rename-suffix') ?? desiredPath;
@@ -266,7 +266,7 @@ export async function saveWeeklyGardenerReport(
 	const targetFolder = proposal.folder.trim() || getParentFolder(proposal.targetPath);
 	const normalizedFolder = assertValidReportFolder(app, targetFolder, excludedPaths);
 
-	const rawFileName = proposal.targetPath.split('/').pop()?.trim() || `Gardener Report ${formatIsoDate()}.md`;
+	const rawFileName = proposal.targetPath.split('/').pop()?.trim() || `Gardener_Report_${formatIsoDate()}.md`;
 	const safeFileName = sanitizeFilename(rawFileName.endsWith('.md') ? rawFileName : `${rawFileName}.md`);
 	if (!safeFileName || safeFileName.startsWith('.')) {
 		throw new Error(`Invalid gardener report filename: ${rawFileName}`);

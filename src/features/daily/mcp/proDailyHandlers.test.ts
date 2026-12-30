@@ -296,7 +296,7 @@ describe('proDailyHandlers', () => {
 
 		// saveToVault: true + weekly Periodic Notes 폴더 폴백 + _2 충돌 회피
 		const existing = new TFile();
-		existing.path = 'Journal/Weekly/Weekly Rollup.md';
+		existing.path = 'Journal/Weekly/Weekly_Rollup.md';
 		existing.extension = 'md';
 		const configs: Record<string, string> = {
 			'.obsidian/plugins/periodic-notes/data.json': JSON.stringify({
@@ -341,9 +341,9 @@ describe('proDailyHandlers', () => {
 		);
 		expect(saveRes.isError).toBeFalsy();
 		expect(safeCreateFileMock).toHaveBeenCalledWith(
-			'Journal/Weekly/Weekly Rollup_2.md',
+			'Journal/Weekly/Weekly_Rollup_2.md',
 			'## Highlights\n- Shipped',
-			'Saved periodic rollup note to Journal/Weekly/Weekly Rollup_2.md',
+			'Saved periodic rollup note to Journal/Weekly/Weekly_Rollup_2.md',
 			saveCtx,
 			pathGuard,
 		);
@@ -416,9 +416,9 @@ describe('proDailyHandlers', () => {
 			expect.objectContaining({ period: 'monthly' }),
 		);
 		expect(safeCreateFileMock).toHaveBeenCalledWith(
-			'Journal/Monthly/Monthly Review (2026-12).md',
+			'Journal/Monthly/Monthly_Review_(2026-12).md',
 			'## Monthly',
-			'Saved periodic rollup note to Journal/Monthly/Monthly Review (2026-12).md',
+			'Saved periodic rollup note to Journal/Monthly/Monthly_Review_(2026-12).md',
 			periodicCtx,
 			pathGuard,
 		);

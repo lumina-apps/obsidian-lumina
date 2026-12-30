@@ -188,11 +188,13 @@ describe('splitHistory', () => {
 		expect(await loadSplitSessionsList(ctx.mockApp, 'chatHistory')).toEqual([]);
 	});
 
-	it('exportSplitSessionToMarkdown은 Lumina Exports 폴더에 비교 리포트를 저장하고 새 탭으로 연다', async () => {
+	it('exportSplitSessionToMarkdown은 LuminaExports 폴더에 대괄호/공백 없는 비교 리포트를 저장하고 새 탭으로 연다', async () => {
 		const session = makeSession();
 		const file = await exportSplitSessionToMarkdown(ctx.mockApp, session);
-		expect(file.path).toContain('Lumina Exports/');
-		expect(file.path).toContain('[Arena]');
+		expect(file.path).toContain('LuminaExports/');
+		expect(file.path).toContain('_Arena_');
+		expect(file.path).not.toContain('[Arena]');
+		expect(file.path).not.toMatch(/\s/);
 		expect(ctx.mockLeaf.openFile).toHaveBeenCalledWith(file);
 	});
 });

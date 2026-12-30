@@ -68,6 +68,7 @@ export async function cleanupProArtifacts(client) {
 			'__lumina_e2e_voice_reading__.md',
 			'__lumina_e2e_voice_custom_tpl__.md',
 			'__lumina_e2e_voice_studio_note__.md',
+			'lumina_e2e_voice_studio_note.md',
 			'__lumina_e2e_voice_daily__',
 			'VoiceTargetLink.md',
 			'__lumina_e2e_batch_test__',
@@ -106,8 +107,11 @@ export async function cleanupProArtifacts(client) {
 		const mdFiles = app.vault.getMarkdownFiles();
 		for (const f of mdFiles) {
 			if (
+				(f.path.startsWith('LuminaExports/') && f.name.includes('_Arena_')) ||
 				(f.path.startsWith('Lumina Exports/') && f.name.includes('[Arena]')) ||
+				f.name.startsWith('Voice_Note_') ||
 				f.name.startsWith('Voice Note ') ||
+				f.name.startsWith('Gardener_Report_') ||
 				f.name.startsWith('Gardener Report ')
 			) {
 				const content = await app.vault.cachedRead(f).catch(() => '');
@@ -2899,7 +2903,7 @@ export async function runSplitChatProSuite(client, input, reporter, mockServer) 
 				// 6-B. 마크다운 내보내기 (기존 사용자 Arena Export 파일 보호를 위해 차집합 스냅샷 사용)
 				const beforeArenaExports = new Set(
 					app.vault.getMarkdownFiles()
-						.filter((f) => f.path.startsWith('Lumina Exports/') && f.name.includes('[Arena]'))
+						.filter((f) => f.path.startsWith('LuminaExports/') && f.name.includes('_Arena_'))
 						.map((f) => f.path),
 				);
 				const rightIcons = root.querySelectorAll('.lumina-split-header__right .lumina-split-header__icon-btn');
@@ -2909,7 +2913,7 @@ export async function runSplitChatProSuite(client, input, reporter, mockServer) 
 				const expDeadline = Date.now() + 4000;
 				while (Date.now() < expDeadline) {
 					const found = app.vault.getMarkdownFiles().find(
-						(f) => f.path.startsWith('Lumina Exports/') && f.name.includes('[Arena]') && !beforeArenaExports.has(f.path),
+						(f) => f.path.startsWith('LuminaExports/') && f.name.includes('_Arena_') && !beforeArenaExports.has(f.path),
 					);
 					if (found) {
 						exportedPath = found.path;
@@ -3588,7 +3592,7 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 				}
 				await new Promise((r) => setTimeout(r, 150));
 				const byTagRun = await runApplyAndRollback(async () =>
-					!!app.vault.getAbstractFileByPath('__lumina_e2e_move_work__/WorkNote (1).md') &&
+					!!app.vault.getAbstractFileByPath('__lumina_e2e_move_work__/WorkNote_2.md') &&
 					!!app.vault.getAbstractFileByPath('__lumina_e2e_move_fallback__/MiscNote.md'),
 				);
 				const byTagOk = byTagRun.ok;
@@ -4375,9 +4379,11 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 						return null;
 					};
 
-					const studioNotePath = '__lumina_e2e_voice_studio_note__.md';
+					const studioNotePath = 'lumina_e2e_voice_studio_note.md';
 					const oldStudioNote = app.vault.getAbstractFileByPath(studioNotePath);
 					if (oldStudioNote) await app.vault.delete(oldStudioNote, true);
+					const legacyStudioNote = app.vault.getAbstractFileByPath('__lumina_e2e_voice_studio_note__.md');
+					if (legacyStudioNote) await app.vault.delete(legacyStudioNote, true);
 
 					const audioFolder = app.vault.getAbstractFileByPath('__lumina_e2e_voice_audio__');
 					const audioCountBefore = Array.isArray(audioFolder?.children) ? audioFolder.children.length : 0;
@@ -4444,7 +4450,7 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 				const studioSttBeforeReprocess = mockServer.getSttRequests().length;
 				const studioFlowB = await client.evaluate(`(async () => {
 					const lumina = app.plugins.plugins['lumina'];
-					const studioNotePath = '__lumina_e2e_voice_studio_note__.md';
+					const studioNotePath = 'lumina_e2e_voice_studio_note.md';
 					const waitFor = async (fn, ms = 10000) => {
 						const d = Date.now() + ms;
 						while (Date.now() < d) {
@@ -4471,7 +4477,7 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 						const titleInput = document.querySelector('#lumina-vs-title');
 						if (titleInput) {
 							const iSet = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-							iSet.call(titleInput, '__lumina_e2e_voice_studio_note__');
+							iSet.call(titleInput, 'lumina_e2e_voice_studio_note');
 							titleInput.dispatchEvent(new Event('input', { bubbles: true }));
 						}
 						document.querySelector('.lumina-voice-studio .lumina-vs-act-btn.is-primary')?.click();
@@ -4614,7 +4620,7 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 					// 모든 마크다운 탭 닫고 transcribeVaultFile 호출 -> 새 노트 자동 생성 확인 (기존 Voice Note 보호를 위한 차집합 스냅샷)
 					const beforeVoiceNotes = new Set(
 						app.vault.getMarkdownFiles()
-							.filter((f) => f.name.startsWith('Voice Note '))
+							.filter((f) => f.name.startsWith('Voice_Note_'))
 							.map((f) => f.path),
 					);
 					app.workspace.getLeavesOfType('markdown').forEach((l) => l.detach());
@@ -4624,7 +4630,7 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 					const cDead = Date.now() + 6000;
 					while (Date.now() < cDead) {
 						const mdLeaf = app.workspace.getLeavesOfType('markdown').find(
-							(l) => l.view?.file?.name?.startsWith('Voice Note ') && !beforeVoiceNotes.has(l.view.file.path),
+							(l) => l.view?.file?.name?.startsWith('Voice_Note_') && !beforeVoiceNotes.has(l.view.file.path),
 						);
 						if (mdLeaf && document.querySelector('.lumina-voice-review-bar')) {
 							createdNotePath = mdLeaf.view.file.path;
@@ -5921,7 +5927,7 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 					// 1) 지연 캡처 실제 Stop & Save -> 볼트 오디오 + pending 마커 삽입 확인 (기존 Voice Note 스냅샷으로 오삭제 방지)
 					const beforeVoiceNotes = new Set(
 						app.vault.getMarkdownFiles()
-							.filter((f) => f.name.startsWith('Voice Note '))
+							.filter((f) => f.name.startsWith('Voice_Note_'))
 							.map((f) => f.path),
 					);
 					lumina.settings.voiceNote.mobileCaptureMode = 'defer-to-desktop';
@@ -5953,7 +5959,7 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 						await new Promise((r) => setTimeout(r, 100));
 					}
 					const createdVoiceNotes = app.vault.getMarkdownFiles().filter(
-						(f) => f.name.startsWith('Voice Note ') && !beforeVoiceNotes.has(f.path),
+						(f) => f.name.startsWith('Voice_Note_') && !beforeVoiceNotes.has(f.path),
 					);
 					defDebug = {
 						chunksBefore,

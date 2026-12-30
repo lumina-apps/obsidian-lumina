@@ -1278,7 +1278,7 @@ async function run() {
 					await new Promise(r => setTimeout(r, 600));
 
 					const chips = Array.from(document.querySelectorAll('.lumina-chat__attachment-chip'));
-					const chipMounted = chips.some(c => c.textContent.includes('Pasted image') || c.textContent.includes('Pasted_Image'));
+					const chipMounted = chips.some(c => c.textContent.includes('Pasted_image_') || c.textContent.includes('Pasted_Image') || c.textContent.includes('Pasted image'));
 
 					const vaultFiles = app.vault.getFiles();
 					createdImage = vaultFiles.find(f => !beforePaths.has(f.path) && f.extension === 'png') || null;
@@ -1335,7 +1335,7 @@ async function run() {
 				const subFolder = cleanSeg(activeProj?.historySubfolder);
 				const historyDir = subFolder ? rootHistoryDir + '/' + subFolder : rootHistoryDir;
 
-				const files = app.vault.getMarkdownFiles().filter(f => !f.path.startsWith(rootHistoryDir + '/') && !f.path.startsWith('Lumina Exports'));
+				const files = app.vault.getMarkdownFiles().filter(f => !f.path.startsWith(rootHistoryDir + '/') && !f.path.startsWith('LuminaExports') && !f.path.startsWith('Lumina Exports'));
 				if (files.length === 0) return { success: false, chipMounted: false, chipText: '', fileOpened: false, targetPath: 'No markdown files in vault' };
 				const targetNote = files.find(f => app.metadataCache.getFirstLinkpathDest(f.basename, '')?.path === f.path) || files[0];
 
@@ -1497,7 +1497,7 @@ async function run() {
 				const subFolder = cleanSeg(activeProj?.historySubfolder);
 				const historyDir = subFolder ? rootHistoryDir + '/' + subFolder : rootHistoryDir;
 
-				const files = app.vault.getMarkdownFiles().filter(f => !f.path.startsWith(rootHistoryDir + '/') && !f.path.startsWith('chatHistory') && !f.path.startsWith('Lumina Exports'));
+				const files = app.vault.getMarkdownFiles().filter(f => !f.path.startsWith(rootHistoryDir + '/') && !f.path.startsWith('chatHistory') && !f.path.startsWith('LuminaExports') && !f.path.startsWith('Lumina Exports'));
 				if (files.length === 0) return { success: false, targetPath: 'No markdown files', openedPath: '', linksFound: 0 };
 				const targetNote = files.find(f => app.metadataCache.getFirstLinkpathDest(f.basename, '')?.path === f.path) || files[0];
 

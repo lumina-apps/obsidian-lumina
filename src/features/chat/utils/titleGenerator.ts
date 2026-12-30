@@ -3,16 +3,19 @@ import type { UIChatMessage } from '../../../shared/types/chat.types';
 import type { LLMProviderConfig } from '../../../shared/types/settings.types';
 import type { LuminaSettings } from '../../../core/settings/settings.types';
 import { debugLogger } from '../../../shared/debugLogger';
+import { sanitizeGeneratedFilename } from '../../../shared/utils/fileUtils';
 import { sanitizeDisplayContent } from '../../../shared/utils/llmTextSanitizer';
 
-/** 안전한 세션 제목 정제 (Windows 금지문자, 제어문자 및 말미 마침표/공백 제거) */
+/** 안전한 세션 제목 정제 (공백 제거, Windows 금지문자/예약어, Obsidian 링크 충돌 문자, 제어문자 및 UTF-8 120B 상한 적용) */
 export function sanitizeSafeTitle(title: string): string {
-	const stripped = title
-		.replace(/[\s\p{Cc}]+/gu, ' ')
-		.replace(/[\\/:*?"<>|]/g, '_')
-		.replace(/[.\s]+$/, '')
-		.trim();
-	return stripped || t('chat.newChat');
+	const fallback = sanitizeGeneratedFilename(t('chat.newChat'), {
+		fallback: 'New_Chat',
+		maxBytes: 80,
+	}) || 'New_Chat';
+	return sanitizeGeneratedFilename(title, {
+		fallback,
+		maxBytes: 120,
+	});
 }
 
 /** 메시지 목록으로부터 대화 제목을 생성 (첫 번째 사용자 메시지 기준 최대 40자) */

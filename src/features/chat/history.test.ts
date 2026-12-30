@@ -34,13 +34,18 @@ describe('chat history persistence', () => {
 					if (virtualFiles.has(cleanPath)) {
 						return virtualFiles.get(cleanPath)!.file;
 					}
-					const folder = new TFolder();
-					folder.path = cleanPath;
+					const children: TFile[] = [];
 					for (const [filePath, fileData] of virtualFiles.entries()) {
 						if (filePath.startsWith(cleanPath + '/')) {
-							folder.children.push(fileData.file);
+							children.push(fileData.file);
 						}
 					}
+					if (children.length === 0) {
+						return null;
+					}
+					const folder = new TFolder();
+					folder.path = cleanPath;
+					folder.children = children;
 					return folder;
 				}),
 				create: vi.fn().mockImplementation(async (filePath: string, content: string) => {
@@ -232,7 +237,7 @@ title: "유니코드 세션 🚀"
 		expect(loaded?.messages[0].content).toBe('한글 질문 및 이모지 ✨');
 	});
 
-	it('should handle duplicate filenames by appending (1) without crashing', async () => {
+	it('should handle duplicate filenames by appending _2 without crashing', async () => {
 		const session1: ChatSession = {
 			id: 'session-dup-1',
 			title: 'Duplicate Title Test',
@@ -258,8 +263,8 @@ title: "유니코드 세션 🚀"
 
 		const files = Array.from(virtualFiles.keys());
 		expect(files.length).toBe(2);
-		expect(files.some(f => f.includes('Duplicate Title Test.md'))).toBe(true);
-		expect(files.some(f => f.includes('Duplicate Title Test (1).md'))).toBe(true);
+		expect(files.some(f => f.includes('Duplicate_Title_Test.md'))).toBe(true);
+		expect(files.some(f => f.includes('Duplicate_Title_Test_2.md'))).toBe(true);
 
 		// Both sessions can be loaded by id
 		const loaded1 = await loadSession(mockApp, 'session-dup-1', 'Lumina/History');
@@ -315,16 +320,18 @@ Multiline base64
 	});
 
 	it('should sanitize Windows unsafe trailing dots and spaces in safeTitle', () => {
-		expect(sanitizeSafeTitle('Test Title...')).toBe('Test Title');
-		expect(sanitizeSafeTitle('Test Title   ')).toBe('Test Title');
-		expect(sanitizeSafeTitle('Invalid /:*?"<>| chars')).toBe('Invalid ________ chars');
-		expect(sanitizeSafeTitle('   ')).toBe('New Chat');
+		expect(sanitizeSafeTitle('Test Title...')).toBe('Test_Title');
+		expect(sanitizeSafeTitle('Test Title   ')).toBe('Test_Title');
+		expect(sanitizeSafeTitle('Invalid /:*?"<>| chars')).toBe('Invalid_chars');
+		expect(sanitizeSafeTitle('   ')).toBe('New_Chat');
+		expect(sanitizeSafeTitle('...leading #tag [box]')).toBe('leading_tag_box');
+		expect(sanitizeSafeTitle('CON')).toBe('_CON');
 	});
 
 	it('should sanitize newlines, carriage returns, and control characters in safeTitle', () => {
-		expect(sanitizeSafeTitle('First line\nSecond line')).toBe('First line Second line');
-		expect(sanitizeSafeTitle('Title with\r\nCRLF and \ttabs')).toBe('Title with CRLF and tabs');
-		expect(sanitizeSafeTitle('Test\x00Control\x1fChar')).toBe('Test Control Char');
+		expect(sanitizeSafeTitle('First line\nSecond line')).toBe('First_line_Second_line');
+		expect(sanitizeSafeTitle('Title with\r\nCRLF and \ttabs')).toBe('Title_with_CRLF_and_tabs');
+		expect(sanitizeSafeTitle('Test\x00Control\x1fChar')).toBe('Test_Control_Char');
 	});
 
 	it('should normalize multiline message content into a single line in generateTitle', () => {
@@ -352,8 +359,8 @@ Multiline base64
 
 		// Check file was renamed on disk
 		const files = Array.from(virtualFiles.keys());
-		expect(files.some(f => f.includes('Updated Title.md'))).toBe(true);
-		expect(files.some(f => f.includes('Initial Title.md'))).toBe(false);
+		expect(files.some(f => f.includes('Updated_Title.md'))).toBe(true);
+		expect(files.some(f => f.includes('Initial_Title.md'))).toBe(false);
 
 		const loaded = await loadSession(mockApp, 'session-rename-test', 'Lumina/History');
 		expect(loaded?.title).toBe('Updated Title');
@@ -389,7 +396,7 @@ Multiline base64
 
 		await exportSessionToMarkdown(mockApp, sessionWithMeta);
 
-		const exportEntry = Array.from(virtualFiles.entries()).find(([k]) => k.startsWith('Lumina Exports/'));
+		const exportEntry = Array.from(virtualFiles.entries()).find(([k]) => k.startsWith('LuminaExports/'));
 		expect(exportEntry).toBeDefined();
 		const exportedContent = exportEntry![1].content;
 		expect(exportedContent).toContain('📎 **Attachments**: [[notes/doc.md|doc.md]]');
@@ -462,7 +469,7 @@ Multiline base64
 				'Lumina/History/2026/11',
 			]);
 			const savedPath = Array.from(virtualFiles.keys())[0];
-			expect(savedPath).toMatch(/^Lumina\/History\/2026\/11\/261117_1430 - Date Folder Test\.md$/);
+			expect(savedPath).toMatch(/^Lumina\/History\/2026\/11\/261117_1430_Date_Folder_Test\.md$/);
 		});
 
 		it('loads, lists, renames, and deletes sessions across nested date folders and legacy flat files', async () => {
@@ -505,7 +512,7 @@ Multiline base64
 
 			// renameSession 후에도 날짜 폴더 유지
 			await renameSession(mockApp, 'session-dated-1', 'Renamed Dated', 'Lumina/History', { folderFormat: '{{YYYY}}/{{MM}}' });
-			const renamedKey = Array.from(virtualFiles.keys()).find(k => k.includes('Renamed Dated.md'));
+			const renamedKey = Array.from(virtualFiles.keys()).find(k => k.includes('Renamed_Dated.md'));
 			expect(renamedKey).toMatch(/^Lumina\/History\/2026\/11\//);
 
 			// deleteSession으로 삭제 가능

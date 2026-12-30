@@ -1226,7 +1226,7 @@ describe('BatchStudioController', () => {
 	});
 
 	it('폴더 이동 rename-suffix 충돌 시 appliedMoveToPath에 실제 경로를 기록하고 skip 충돌 시 skipped 처리한다', async () => {
-		// 1) rename-suffix 충돌: 스테이징 후 같은 이름 파일이 생겨 (1).md로 이동된 경우
+		// 1) rename-suffix 충돌: 스테이징 후 같은 이름 파일이 생겨 _2.md로 이동된 경우
 		const existingDest = makeFile('Archive/a.md');
 		fileObjs['Archive/a.md'] = existingDest;
 		diskFiles['Archive/a.md'] = '기존 파일';
@@ -1262,7 +1262,7 @@ describe('BatchStudioController', () => {
 
 		const okSuffix = await controller.applySingleItem('a.md');
 		expect(okSuffix).toBe(true);
-		expect(getBatchState().queue[0].appliedMoveToPath).toBe('Archive/a (1).md');
+		expect(getBatchState().queue[0].appliedMoveToPath).toBe('Archive/a_2.md');
 
 		// 2) skip 충돌: 스테이징 후 대상 경로가 점유되어 이동이 생략되면 skipped 처리 및 스냅샷 미기록
 		const histCountBefore = getBatchState().history.length;

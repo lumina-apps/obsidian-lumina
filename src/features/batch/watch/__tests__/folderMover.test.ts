@@ -153,7 +153,7 @@ describe('folderMover', () => {
 			fileObjs['00_Inbox/note.md'],
 			cfgRename,
 		);
-		expect(resRename.targetPath).toBe('Archive/note (1).md');
+		expect(resRename.targetPath).toBe('Archive/note_2.md');
 
 		const cfgSkip = baseMoveConfig({ fixedTargetFolder: 'Archive', conflictPolicy: 'skip' });
 		const resSkip = await resolveMoveTargetPath(
@@ -167,7 +167,7 @@ describe('folderMover', () => {
 
 		expect(
 			resolveConflictTargetPath(mockApp, 'Archive/note.md', 'rename-suffix'),
-		).toBe('Archive/note (1).md');
+		).toBe('Archive/note_2.md');
 	});
 
 	it('대소문자만 다른 파일이 getFiles/getAllLoadedFiles에 존재해도 충돌을 감지해 접미사를 붙이거나 건너뛴다', () => {
@@ -177,7 +177,7 @@ describe('folderMover', () => {
 
 		expect(
 			resolveConflictTargetPath(mockApp, 'Archive/Note.md', 'rename-suffix'),
-		).toBe('Archive/Note (1).md');
+		).toBe('Archive/Note_2.md');
 		expect(resolveConflictTargetPath(mockApp, 'Archive/Note.md', 'skip')).toBeNull();
 	});
 

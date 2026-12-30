@@ -8,6 +8,7 @@
 	import type { DebugLogEntry, DebugLogType } from '../../../shared/types/debug.types';
 	import { copyToClipboard } from '../../../shared/utils/clipboardUtils';
 	import { normalizeError } from '../../../shared/utils/errorUtils';
+	import { formatFilenameTimestamp, resolveUniqueVaultPath } from '../../../shared/utils/fileUtils';
 	import { confirmWithModal } from '../../../shared/utils/modal';
 	import { matchesSearchQuery, safeJsonStringify, tokenizeSearchQuery } from '../utils/searchUtils';
 	import DebugHeader from './DebugHeader.svelte';
@@ -143,11 +144,11 @@
 	async function exportLogs() {
 		try {
 			const json = safeJsonStringify(entries, 2);
-			const fileName = `lumina-devlog-${Date.now()}.json`;
+			const fileName = `lumina-devlog-${formatFilenameTimestamp(new Date(), 'compact-sec')}.json`;
 
 			// 모바일 WKWebView에서는 <a download>가 동작하지 않으므로 볼트 파일 저장 후 클립보드 폴백
 			if (Platform.isMobile) {
-				const targetPath = normalizePath(fileName);
+				const targetPath = resolveUniqueVaultPath(plugin.app, normalizePath(fileName));
 				try {
 					await plugin.app.vault.create(targetPath, json);
 					new Notice($tStore('uiMessages.noteSaved', { path: targetPath }));

@@ -127,7 +127,7 @@ export function validateMoveDestination(
 /**
  * 대상 경로에 이미 파일이 있을 때 충돌 정책에 따라 최종 경로를 결정합니다.
  * - `skip`: null 반환
- * - `rename-suffix`: `이름 (1).md`, `이름 (2).md` ... 형태로 미사용 경로 탐색
+ * - `rename-suffix`: `이름_2.md`, `이름_3.md` ... 형태로 미사용 경로 탐색
  */
 export function resolveConflictTargetPath(
 	app: App,
@@ -150,8 +150,8 @@ export function resolveConflictTargetPath(
 	const baseName = lastDot > 0 ? fileName.slice(0, lastDot) : fileName;
 	const extPart = lastDot > 0 ? fileName.slice(lastDot) : '';
 
-	for (let i = 1; i <= 999; i++) {
-		const candidate = normalizePath(`${dirPrefix}${baseName} (${i})${extPart}`);
+	for (let i = 2; i <= 999; i++) {
+		const candidate = normalizePath(`${dirPrefix}${baseName}_${i}${extPart}`);
 		if (!hasVaultPathCollision(app, candidate)) {
 			return candidate;
 		}

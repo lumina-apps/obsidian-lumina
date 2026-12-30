@@ -74,7 +74,7 @@ describe('researchNoteWriter & sessionPersistence', () => {
 	});
 
 	it('avoids filename collisions and supports undo trash', async () => {
-		const existing = new Map<string, unknown>([['Research/My Report.md', new TFile()]]);
+		const existing = new Map<string, unknown>([['Research/My_Report.md', new TFile()]]);
 		const createMock = vi.fn().mockImplementation(async (p: string) => {
 			const f = new TFile();
 			f.path = p;
@@ -100,12 +100,12 @@ describe('researchNoteWriter & sessionPersistence', () => {
 			fullMarkdown: '# Test',
 			targetFolder: 'Research',
 		});
-		expect(saved.filePath).toBe('Research/My Report (2).md');
+		expect(saved.filePath).toBe('Research/My_Report_2.md');
 
 		const undone = await undoSavedResearchNote(app, saved);
 		expect(undone).toBe(true);
 		expect(trashFileMock).toHaveBeenCalledTimes(1);
-		expect(trashFileMock).toHaveBeenCalledWith(existing.get('Research/My Report (2).md'));
+		expect(trashFileMock).toHaveBeenCalledWith(existing.get('Research/My_Report_2.md'));
 	});
 
 	it('keeps at most 10 persisted sessions and caps evidence size', async () => {
@@ -305,7 +305,7 @@ describe('researchNoteWriter & sessionPersistence', () => {
 	});
 
 	it('대소문자 무시 경로 충돌을 회피하고 상위 순회(..) 및 보호된 설정 폴더(.obsidian)를 차단한다', async () => {
-		const existingFile = Object.assign(new TFile(), { path: 'Research/My Report.md', basename: 'My Report' });
+		const existingFile = Object.assign(new TFile(), { path: 'Research/My_Report.md', basename: 'My_Report' });
 		const createMock = vi.fn().mockImplementation(async (p: string) =>
 			Object.assign(new TFile(), { path: p, basename: p.split('/').pop()?.replace(/\.md$/, '') ?? '' }),
 		);
@@ -327,7 +327,7 @@ describe('researchNoteWriter & sessionPersistence', () => {
 			targetFolder: 'Research',
 			openAfterSave: false,
 		});
-		expect(saved.filePath).toBe('Research/my report (2).md');
+		expect(saved.filePath).toBe('Research/my_report_2.md');
 
 		await expect(
 			saveResearchNote(app, {
@@ -364,7 +364,7 @@ describe('researchNoteWriter & sessionPersistence', () => {
 		} as unknown as App;
 
 		expect(computeResearchNotePath(app, 'Research', 'Study')).toBe('Research/Study.md');
-		expect(computeResearchNotePath(app, '', 'Root Note')).toBe('Root Note.md');
+		expect(computeResearchNotePath(app, '', 'Root Note')).toBe('Root_Note.md');
 
 		const updated = await updateExistingResearchNote(app, {
 			filePath: 'Research/Study.md',
@@ -392,10 +392,29 @@ describe('researchNoteWriter & sessionPersistence', () => {
 		).toBeNull();
 		expect(await restoreResearchNoteContent(app, 'Research/Missing.md', 'x')).toBe(false);
 
-		// 충돌 회피 `(2)` 파일도 저장 당시 폴더·제목 스냅샷과 일치하면 업데이트 대상으로 판정
+		// 충돌 회피 `_2` 파일 및 레거시 공백 경로(`My Report.md`)도 업데이트 대상으로 판정
+		const legacySpaceFile = Object.assign(new TFile(), {
+			path: 'Research/My Report.md',
+			basename: 'My Report',
+		});
+		const legacyApp = {
+			vault: {
+				configDir: '.obsidian',
+				getAbstractFileByPath: (p: string) => (p === legacySpaceFile.path ? legacySpaceFile : null),
+			},
+		} as unknown as App;
+		expect(
+			canUpdateResearchSavedRecord(
+				legacyApp,
+				{ filePath: 'Research/My Report.md', basename: 'My Report', savedAt: Date.now() },
+				'Research',
+				'My Report',
+			),
+		).toBe(true);
+
 		const suffixed = Object.assign(new TFile(), {
-			path: 'Research/Study (2).md',
-			basename: 'Study (2)',
+			path: 'Research/Study_2.md',
+			basename: 'Study_2',
 		});
 		const collisionApp = {
 			vault: {
@@ -404,8 +423,8 @@ describe('researchNoteWriter & sessionPersistence', () => {
 			},
 		} as unknown as App;
 		const savedSuffixed = {
-			filePath: 'Research/Study (2).md',
-			basename: 'Study (2)',
+			filePath: 'Research/Study_2.md',
+			basename: 'Study_2',
 			savedAt: Date.now(),
 			savedFolder: 'Research',
 			savedTitle: 'Study',

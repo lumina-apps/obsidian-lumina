@@ -1985,7 +1985,7 @@ describe('VoiceNoteManager', () => {
 			await manager.startRecording({ sessionMode: 'studio-draft' });
 			await manager.stopAndProcess();
 			expect(vaultAny.create).toHaveBeenCalledWith(
-				expect.stringContaining('VoiceNotes/지연 스튜디오'),
+				expect.stringContaining('VoiceNotes/지연_스튜디오'),
 				expect.any(String),
 			);
 
@@ -2074,7 +2074,7 @@ describe('VoiceNoteManager', () => {
 			vaultAny.getAbstractFileByPath = vi.fn().mockReturnValue(null);
 			await manager.stopAndProcess();
 			expect(createdPaths).toHaveLength(1);
-			expect(createdPaths[0]).toMatch(/^Inbox\/Voice\/Voice Note /);
+			expect(createdPaths[0]).toMatch(/^Inbox\/Voice\/Voice_Note_/);
 		} finally {
 			(Platform as { isMobile: boolean }).isMobile = origIsMobile;
 			manager.destroy();
@@ -2215,7 +2215,7 @@ describe('VoiceNoteManager', () => {
 			expect(readBinarySpy).not.toHaveBeenCalled();
 			expect(createBinarySpy).not.toHaveBeenCalled();
 			expect(vaultAny.create).toHaveBeenCalledWith(
-				expect.stringContaining('VoiceNotes/모바일 볼트 오디오'),
+				expect.stringContaining('VoiceNotes/모바일_볼트_오디오'),
 				expect.any(String),
 			);
 			expect(createdContent).toContain('lumina-voice:pending');
@@ -2299,7 +2299,7 @@ describe('VoiceNoteManager', () => {
 			shouldFailCreate = false;
 			vi.spyOn(recoveryStore, 'loadBackupSession').mockResolvedValueOnce(fakeBackup);
 			await manager.saveUnfinishedSessionOnly({ sessionMode: 'studio-draft' });
-			expect(createdPaths[0]).toMatch(/^StudioInbox\/복구 스튜디오 노트/);
+			expect(createdPaths[0]).toMatch(/^StudioInbox\/복구_스튜디오_노트/);
 			expect(get(voiceStore).studioNoteTitle).toBe('');
 		} finally {
 			manager.destroy();

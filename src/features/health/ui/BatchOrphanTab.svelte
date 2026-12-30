@@ -117,7 +117,7 @@
 
 	let confirmBulkTrash = $state(false);
 	let mocFormOpen = $state(false);
-	let mocPathInput = $state("MOCs/Orphan Notes.md");
+	let mocPathInput = $state("MOCs/Orphan_Notes.md");
 	let mocTitleInput = $state("Orphan Notes MOC");
 	let mocGroupBy = $state<MocGroupBy>("folder");
 

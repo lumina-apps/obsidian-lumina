@@ -216,7 +216,7 @@ describe('proVoiceHandlers', () => {
 		expect(saveRes.isError).toBeUndefined();
 		const savedData = getJson(saveRes);
 		expect(savedData.dryRun).toBe(false);
-		expect(savedData.createdPath).toBe('Meetings/Weekly Sync.md');
+		expect(savedData.createdPath).toBe('Meetings/Weekly_Sync.md');
 		expect(createdFiles).toHaveLength(1);
 		expect(createdFiles[0].content).toContain('[[Roadmap]]');
 	});

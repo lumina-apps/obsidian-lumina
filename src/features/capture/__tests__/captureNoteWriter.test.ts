@@ -54,7 +54,7 @@ describe('captureNoteWriter', () => {
 
 	it('새 노트 저장 시 폴더 생성·파일명 충돌 회피·오픈을 수행하고 Undo 시 휴지통으로 이동한다', async () => {
 		const createdFile = new TFile();
-		createdFile.path = 'Resources/Test Note_123.md';
+		createdFile.path = 'Resources/Test_Note_2.md';
 
 		const openFileSpy = vi.fn().mockResolvedValue(undefined);
 		const createSpy = vi.fn().mockResolvedValue(createdFile);
@@ -62,12 +62,12 @@ describe('captureNoteWriter', () => {
 		const createFolderSpy = vi.fn().mockResolvedValue(undefined);
 
 		const existingCollision = new TFile();
-		existingCollision.path = 'Resources/Test Note.md';
+		existingCollision.path = 'Resources/Test_Note.md';
 
 		const app = {
 			vault: {
 				getAbstractFileByPath: vi.fn((p: string) => {
-					if (p === 'Resources/Test Note.md') return existingCollision;
+					if (p === 'Resources/Test_Note.md') return existingCollision;
 					if (p === createdFile.path) return createdFile;
 					return null;
 				}),
@@ -94,7 +94,7 @@ describe('captureNoteWriter', () => {
 
 		expect(createFolderSpy).toHaveBeenCalledWith('Resources');
 		expect(createSpy).toHaveBeenCalledTimes(1);
-		expect(createSpy.mock.calls[0]?.[0]).toMatch(/^Resources\/Test Note_\d+\.md$/);
+		expect(createSpy.mock.calls[0]?.[0]).toMatch(/^Resources\/Test_Note_\d+\.md$/);
 		expect(openFileSpy).toHaveBeenCalledWith(createdFile);
 		expect(record.createdNewFile).toBe(true);
 
@@ -135,12 +135,12 @@ describe('captureNoteWriter', () => {
 			pattern: '{{date}} [{{type}}] - {{title}}',
 			sourceType: 'youtube',
 		});
-		expect(name).toBe('2026-12-10 [youtube] - My_ Video_');
+		expect(name).toBe('2026-12-10_youtube_My_Video');
 
 		const dollarName = deriveNoteFilename('$100 $$ $& Deal', new Date('2026-12-10T12:00:00Z'), {
 			pattern: '{{date}} - {{title}}',
 		});
-		expect(dollarName).toBe('2026-12-10 - $100 $$ $& Deal');
+		expect(dollarName).toBe('2026-12-10_$100_$$_$&_Deal');
 	});
 
 	it('SourceCaptureView가 활성 탭이면 new-note 저장 시 덮어쓰지 않고 새 탭(tab)에서 열며, 배치 Undo는 전체 파일을 휴지통으로 되돌린다', async () => {
@@ -349,8 +349,8 @@ describe('captureNoteWriter', () => {
 			outputMode: 'new-note',
 		});
 
-		expect(renameSpy).toHaveBeenCalledWith(existingFile, 'Captures/Renamed Title.md');
-		expect(renamed?.filePath).toBe('Captures/Renamed Title.md');
+		expect(renameSpy).toHaveBeenCalledWith(existingFile, 'Captures/Renamed_Title.md');
+		expect(renamed?.filePath).toBe('Captures/Renamed_Title.md');
 
 		// 3) 대상 파일이 볼트에서 사라진 경우 null 반환 (새 파일 저장 폴백용)
 		const missing = await updateSavedCaptureNote({
@@ -408,13 +408,13 @@ describe('captureNoteWriter', () => {
 			author: 'Jane: Doe',
 			templateId: 'atomic',
 		});
-		expect(full).toBe('2026_12 202612140907 - Jane_ Doe - atomic - My Idea');
+		expect(full).toBe('2026_12_202612140907_Jane_Doe_atomic_My_Idea');
 
 		const emptyAuthor = deriveNoteFilename('My Idea', date, {
 			pattern: '{{date}} - {{author}} - {{title}}',
 			author: '',
 		});
-		expect(emptyAuthor).toBe('2026-12-14 - My Idea');
+		expect(emptyAuthor).toBe('2026-12-14_My_Idea');
 	});
 
 	it('saveCaptureNote daily-note 모드는 데일리노트 헤딩 아래 삽입·제자리 업데이트·비삭제 Undo를 지원한다', async () => {

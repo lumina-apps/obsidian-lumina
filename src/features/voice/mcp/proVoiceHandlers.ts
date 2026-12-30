@@ -6,8 +6,9 @@ import { isSensitiveConfigPath } from '../../../shared/utils/exclusions';
 import {
 	ensureFolderExists,
 	hasVaultPathCollision,
+	resolveUniqueVaultPath,
 	sanitizeFilePath,
-	sanitizeFilename,
+	sanitizeGeneratedFilename,
 } from '../../../shared/utils/fileUtils';
 import {
 	PENDING_VOICE_MARKER_PREFIX,
@@ -16,7 +17,6 @@ import {
 import { resolveSttEngine } from '../stt/sttResolver';
 import type { ISttEngine } from '../stt/sttTypes';
 import {
-	formatDateStampForFile,
 	mimeFromAudioExtension,
 } from '../voiceNoteWriter';
 import { transcribeAndFormatAudio } from '../voicePipelineService';
@@ -146,24 +146,23 @@ export const transcribeAudioToNoteHandler = async (
 
 	// 저장 대상 경로를 전사 시작 전에 먼저 검증해 불필요한 STT 비용 낭비 방지
 	let plannedCreatePath = '';
+	let initialCreateCandidate = '';
 	if (outputMode === 'formatted_note') {
-		const safeTitle = sanitizeFilename(titleOverride || audioFile.basename || 'Voice Note') || 'Voice Note';
-		const initialCandidate = normalizePath(targetFolder ? `${targetFolder}/${safeTitle}.md` : `${safeTitle}.md`);
+		const safeTitle = sanitizeGeneratedFilename(
+			(titleOverride || audioFile.basename || 'Voice_Note').replace(/\.md$/i, ''),
+			{ fallback: 'Voice_Note' },
+		);
+		initialCreateCandidate = normalizePath(targetFolder ? `${targetFolder}/${safeTitle}.md` : `${safeTitle}.md`);
 		if (
-			isProtectedWritePath(initialCandidate, ctx.plugin.app) ||
-			(!dryRun && !pathGuard.isAgentPathAllowed(initialCandidate, ctx.plugin))
+			isProtectedWritePath(initialCreateCandidate, ctx.plugin.app) ||
+			(!dryRun && !pathGuard.isAgentPathAllowed(initialCreateCandidate, ctx.plugin))
 		) {
 			return {
 				isError: true,
-				content: [{ type: 'text', text: `Target note path is protected or excluded: ${initialCandidate}` }],
+				content: [{ type: 'text', text: `Target note path is protected or excluded: ${initialCreateCandidate}` }],
 			};
 		}
-		if (hasVaultPathCollision(ctx.plugin.app, initialCandidate)) {
-			const stampedName = `${safeTitle}_${formatDateStampForFile(new Date())}.md`;
-			plannedCreatePath = normalizePath(targetFolder ? `${targetFolder}/${stampedName}` : stampedName);
-		} else {
-			plannedCreatePath = initialCandidate;
-		}
+		plannedCreatePath = resolveUniqueVaultPath(ctx.plugin.app, initialCreateCandidate);
 	}
 
 	const buffer = await ctx.plugin.app.vault.readBinary(audioFile);
@@ -279,11 +278,7 @@ export const transcribeAudioToNoteHandler = async (
 	}
 
 	const finalPath = hasVaultPathCollision(ctx.plugin.app, plannedCreatePath)
-		? normalizePath(
-				targetFolder
-					? `${targetFolder}/${sanitizeFilename(titleOverride || audioFile.basename || 'Voice Note') || 'Voice Note'}_${Date.now()}.md`
-					: `${sanitizeFilename(titleOverride || audioFile.basename || 'Voice Note') || 'Voice Note'}_${Date.now()}.md`,
-			)
+		? resolveUniqueVaultPath(ctx.plugin.app, initialCreateCandidate)
 		: plannedCreatePath;
 
 	await pathGuard.lock(finalPath, async () => {

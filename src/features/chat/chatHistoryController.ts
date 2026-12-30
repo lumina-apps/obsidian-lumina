@@ -198,7 +198,7 @@ export class ChatHistoryController {
 			if (session) {
 				const { exportSessionToMarkdown } = await import('./history');
 				await exportSessionToMarkdown(this.app, session);
-				new Notice(t('settings.chat.history.exportSuccess') || 'Exported to Lumina Exports folder successfully.');
+				new Notice(t('settings.chat.history.exportSuccess') || 'Exported to LuminaExports folder successfully.');
 				return true;
 			}
 			new Notice(t('settings.chat.history.loadFail') || 'Failed to load session.');
@@ -242,7 +242,7 @@ export class ChatHistoryController {
 		try {
 			const { exportSessionToMarkdown } = await import('./history');
 			await exportSessionToMarkdown(this.app, session);
-			new Notice(t('settings.chat.history.exportSuccess') || 'Exported to Lumina Exports folder successfully.');
+			new Notice(t('settings.chat.history.exportSuccess') || 'Exported to LuminaExports folder successfully.');
 			return true;
 		} catch (e) {
 			debugLogger.logError('history', e instanceof Error ? e : new Error(String(e)));

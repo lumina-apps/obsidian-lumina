@@ -2076,9 +2076,9 @@ describe('ResearchController', () => {
 	it('saveReport(auto)는 외부 수정 감지 시 취소·사본 저장·덮어쓰기를 분기하고, Undo 복원 후 재업데이트와 copy 저장에서는 모달을 띄우지 않는다', async () => {
 		const { plugin } = createMockPlugin();
 		const targetFile = new TFile();
-		targetFile.path = 'Research/Safe Overwrite.md';
-		targetFile.name = 'Safe Overwrite.md';
-		targetFile.basename = 'Safe Overwrite';
+		targetFile.path = 'Research/Safe_Overwrite.md';
+		targetFile.name = 'Safe_Overwrite.md';
+		targetFile.basename = 'Safe_Overwrite';
 		let fileExists = false;
 		let diskContent = '';
 

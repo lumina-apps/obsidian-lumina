@@ -5,6 +5,10 @@ import {
 	isMarkdownFile,
 	getFileExtension,
 	sanitizeFilename,
+	truncateByUtf8Bytes,
+	sanitizeGeneratedFilename,
+	formatFilenameTimestamp,
+	resolveUniqueVaultPath,
 	enforceMarkdownExt,
 	sanitizeFilePath,
 	extractFileName,
@@ -168,6 +172,120 @@ describe('fileUtils', () => {
 		it('Windows에서 금지되는 줄바꿈 및 제어문자를 언더스코어로 치환한다', () => {
 			expect(sanitizeFilename('line1\nline2\r\ntab\t')).toBe('line1_line2__tab_');
 			expect(sanitizeFilename('test\x00null')).toBe('test_null');
+		});
+	});
+
+	describe('truncateByUtf8Bytes', () => {
+		it('한글 및 이모지가 UTF-8 바이트 한도 내에서 깨지지 않게 절단된다', () => {
+			const koreanLong = '가'.repeat(150);
+			const truncated = truncateByUtf8Bytes(koreanLong, 160);
+			expect(new TextEncoder().encode(truncated).length).toBeLessThanOrEqual(160);
+			expect(truncated.length).toBe(53);
+
+			const withEmoji = 'a😀b😀c';
+			const truncatedEmoji = truncateByUtf8Bytes(withEmoji, 6);
+			expect(truncatedEmoji).toBe('a😀b');
+		});
+
+		it('절단 직후 노출된 후행 점/공백/구분자를 제거한다', () => {
+			expect(truncateByUtf8Bytes('hello...world', 8)).toBe('hello');
+			expect(truncateByUtf8Bytes('abc___def', 5)).toBe('abc');
+		});
+	});
+
+	describe('sanitizeGeneratedFilename', () => {
+		it('공백·OS 금지문자·Obsidian 링크 충돌 문자를 _로 치환하고 연속 _를 압축한다', () => {
+			expect(sanitizeGeneratedFilename('  [Arena] C# ^block *note?  ')).toBe('Arena_C_block_note');
+			expect(sanitizeGeneratedFilename('Node.js v1.2 노트')).toBe('Node.js_v1.2_노트');
+		});
+
+		it('선행 점(숨김 파일)과 후행 점/구분자를 제거한다', () => {
+			expect(sanitizeGeneratedFilename('.hidden')).toBe('hidden');
+			expect(sanitizeGeneratedFilename('...요약...')).toBe('요약');
+			expect(sanitizeGeneratedFilename('---_title_---')).toBe('title');
+		});
+
+		it('Windows 예약 디바이스 이름에 접두사 _를 붙인다', () => {
+			expect(sanitizeGeneratedFilename('CON')).toBe('_CON');
+			expect(sanitizeGeneratedFilename('nul')).toBe('_nul');
+			expect(sanitizeGeneratedFilename('COM1')).toBe('_COM1');
+		});
+
+		it('한글 150자 + 이모지 조합을 UTF-8 바이트 상한 내로 절단하고 공백을 남기지 않는다', () => {
+			const raw = `${'가나다라 '.repeat(40)}😀 #제목 [테스트]`;
+			const result = sanitizeGeneratedFilename(raw, { maxBytes: 160 });
+			expect(new TextEncoder().encode(result).length).toBeLessThanOrEqual(160);
+			expect(result).not.toMatch(/\s/);
+			expect(result).not.toMatch(/[#^[\]]/);
+		});
+
+		it('유효한 문자가 남지 않으면 fallback을 반환한다', () => {
+			expect(sanitizeGeneratedFilename('...   []', { fallback: 'Default_Note' })).toBe('Default_Note');
+			expect(sanitizeGeneratedFilename('', { fallback: 'Fallback' })).toBe('Fallback');
+		});
+	});
+
+	describe('formatFilenameTimestamp', () => {
+		it('지정된 스타일대로 로컬 시각 타임스탬프를 포맷한다', () => {
+			const d = new Date(2026, 11, 31, 8, 2, 52);
+			expect(formatFilenameTimestamp(d, 'date')).toBe('2026-12-31');
+			expect(formatFilenameTimestamp(d, 'date-min')).toBe('2026-12-31_0802');
+			expect(formatFilenameTimestamp(d, 'date-sec')).toBe('2026-12-31_080252');
+			expect(formatFilenameTimestamp(d, 'compact-yymmdd')).toBe('261231_0802');
+			expect(formatFilenameTimestamp(d, 'compact-sec')).toBe('20261231_080252');
+		});
+	});
+
+	describe('resolveUniqueVaultPath', () => {
+		it('충돌이 없으면 원래 경로를 반환한다', () => {
+			const app = {
+				vault: {
+					getAbstractFileByPath: vi.fn().mockReturnValue(null),
+					getFiles: vi.fn().mockReturnValue([]),
+				},
+			} as unknown as App;
+			expect(resolveUniqueVaultPath(app, 'Notes/Doc.md')).toBe('Notes/Doc.md');
+		});
+
+		it('대소문자 무시 충돌 시 _2, _3 접미사를 부여한다', () => {
+			const existing = new Set(['notes/doc.md', 'notes/doc_2.md']);
+			const app = {
+				vault: {
+					getAbstractFileByPath: vi.fn().mockReturnValue(null),
+					getFiles: vi.fn().mockReturnValue(
+						Array.from(existing).map((path) => ({ path })),
+					),
+				},
+			} as unknown as App;
+			expect(resolveUniqueVaultPath(app, 'Notes/Doc.md')).toBe('Notes/Doc_3.md');
+		});
+
+		it('excludePath와 대소문자 무시 일치하면 충돌로 간주하지 않는다', () => {
+			const app = {
+				vault: {
+					getAbstractFileByPath: vi.fn().mockReturnValue(null),
+					getFiles: vi.fn().mockReturnValue([{ path: 'Notes/Doc.md' }]),
+				},
+			} as unknown as App;
+			expect(
+				resolveUniqueVaultPath(app, 'notes/doc.md', { excludePath: 'Notes/Doc.md' }),
+			).toBe('notes/doc.md');
+		});
+
+		it('maxAttempts를 초과하면 타임스탬프+난수 폴백 경로를 반환한다', () => {
+			const app = {
+				vault: {
+					getAbstractFileByPath: vi.fn().mockReturnValue({ path: 'exists' }),
+				},
+			} as unknown as App;
+			const resolved = resolveUniqueVaultPath(app, 'Notes/Doc.md', { maxAttempts: 3 });
+			expect(resolved).toMatch(/^Notes\/Doc_\d{8}_\d{6}_\d{3}\.md$/);
+		});
+	});
+
+	describe('기존 sanitizeFilePath 하위 호환 회귀', () => {
+		it('기존 노트의 공백, #, [대괄호] 경로 접근을 그대로 유지한다', () => {
+			expect(sanitizeFilePath('My Notes/C# [Draft].md')).toBe('My Notes/C# [Draft].md');
 		});
 	});
 

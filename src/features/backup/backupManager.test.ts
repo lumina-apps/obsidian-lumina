@@ -3,6 +3,13 @@ import { TFile, TFolder, type App } from 'obsidian';
 import { createBackup, createBackupFromContent, listBackupsForFile, restoreBackup, formatBackupTimestamp } from './backupManager';
 
 describe('backupManager - createBackup & Retention Policy', () => {
+	const makeFile = (path: string): TFile => {
+		const f = new TFile();
+		f.path = path;
+		f.name = path.split('/').pop() ?? path;
+		return f;
+	};
+
 	let mockApp: App;
 	let mockVault: {
 		getAbstractFileByPath: ReturnType<typeof vi.fn>;
@@ -184,8 +191,114 @@ describe('backupManager - createBackup & Retention Policy', () => {
 		expect(mockVault.modify).toHaveBeenCalledWith(targetFile, '# Restored Content');
 	});
 
-	it('formatBackupTimestamp는 파일명의 타임스탬프를 읽기 쉬운 형식으로 변환한다', () => {
+	it('formatBackupTimestamp는 파일명의 타임스탬프(레거시 밀리초 포함)를 읽기 쉬운 형식으로 변환한다', () => {
 		expect(formatBackupTimestamp('20261117_163045_Note.md.bak')).toBe('2026-11-17 16:30:45');
+		expect(formatBackupTimestamp('20261117_163045123_Note.md.bak')).toBe('2026-11-17 16:30:45');
+	});
+
+	it('255바이트를 초과하는 깊은 한글 경로도 해시 축약 백업명으로 안전하게 저장·조회한다', async () => {
+		const deepPath = `${'매우긴한글폴더'.repeat(8)}/${'아주긴한글노트제목'.repeat(10)}.md`;
+		expect(new TextEncoder().encode(deepPath).length).toBeGreaterThan(255);
+
+		mockVault.getAbstractFileByPath.mockImplementation((path: string) => {
+			if (path === 'backups') return backupFolder;
+			return null;
+		});
+
+		await createBackupFromContent(mockApp, deepPath, '# Deep Content');
+
+		expect(mockVault.create).toHaveBeenCalledTimes(1);
+		const createdPath = mockVault.create.mock.calls[0][0] as string;
+		const createdFileName = createdPath.replace(/^backups\//, '');
+		expect(new TextEncoder().encode(createdFileName).length).toBeLessThanOrEqual(200);
+		expect(createdFileName).toMatch(/^\d{8}_\d{6}_[0-9a-f]{8}_.+\.bak$/);
+		expect(createdFileName).not.toMatch(/\s/);
+
+		const newBackup = makeFile(createdPath);
+		backupFolder.children = [newBackup];
+		expect(listBackupsForFile(mockApp, deepPath)).toEqual([newBackup]);
+	});
+
+	it('listBackupsForFile은 레거시 공백 백업(.md/.bak)과 신규 정제/_2 충돌 백업을 모두 인식한다', () => {
+		const targetPath = 'My Folder/My Note.md';
+		const legacyMd = makeFile('backups/20260101_000000_My Folder_My Note.md.md');
+		const legacyBak = makeFile('backups/20260102_000000_My Folder_My Note.md.bak');
+		const newBak = makeFile('backups/20260103_000000_My_Folder_My_Note.md.bak');
+		const newCollision = makeFile('backups/20260103_000000_My_Folder_My_Note.md_2.bak');
+		const unrelated = makeFile('backups/20260104_000000_Other_Note.md.bak');
+
+		backupFolder.children = [legacyMd, legacyBak, newBak, newCollision, unrelated];
+		mockVault.getAbstractFileByPath.mockImplementation((path: string) =>
+			path === 'backups' ? backupFolder : null,
+		);
+
+		const list = listBackupsForFile(mockApp, targetPath);
+		expect(list.map((f) => f.name)).toEqual([
+			newBak.name,
+			newCollision.name,
+			legacyBak.name,
+			legacyMd.name,
+		]);
+	});
+
+	it('같은 초에 백업이 충돌하면 타임스탬프 뒤에 밀리초를 섞지 않고 _2.bak을 생성한다', async () => {
+		const existing = makeFile('backups/20261231_080252_Note.md.bak');
+		backupFolder.children = [existing];
+		mockVault.getAbstractFileByPath.mockImplementation((path: string) => {
+			if (path === 'backups') return backupFolder;
+			if (path === existing.path) return existing;
+			return null;
+		});
+
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(2026, 11, 31, 8, 2, 52, 456));
+		try {
+			await createBackupFromContent(mockApp, 'Note.md', '# Second snapshot');
+			expect(mockVault.create).toHaveBeenCalledWith(
+				'backups/20261231_080252_Note.md_2.bak',
+				'# Second snapshot',
+			);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('타임스탬프 앵커링으로 루트 Note.md 백업이 My_Note.md·folder_Note.md 백업을 오매칭/오삭제하지 않는다', () => {
+		const rootNoteBak = makeFile('backups/20260101_100000_Note.md.bak');
+		const prefixNoteBak = makeFile('backups/20260102_100000_My_Note.md.bak');
+		const nestedNoteBak = makeFile('backups/20260103_100000_folder_Note.md.bak');
+		const legacyPrefixBak = makeFile('backups/20260104_100000_folder_Note.md');
+
+		backupFolder.children = [rootNoteBak, prefixNoteBak, nestedNoteBak, legacyPrefixBak];
+		mockVault.getAbstractFileByPath.mockImplementation((path: string) =>
+			path === 'backups' ? backupFolder : null,
+		);
+
+		expect(listBackupsForFile(mockApp, 'Note.md').map((f) => f.name)).toEqual([rootNoteBak.name]);
+		expect(listBackupsForFile(mockApp, 'My Note.md').map((f) => f.name)).toEqual([prefixNoteBak.name]);
+		expect(listBackupsForFile(mockApp, 'folder/Note.md').map((f) => f.name)).toEqual([
+			legacyPrefixBak.name,
+			nestedNoteBak.name,
+		]);
+	});
+
+	it('공백이 포함된 .bak 파일 자체를 백업할 때 중복 확장자 없이 생성·조회된다', async () => {
+		mockVault.getAbstractFileByPath.mockImplementation((path: string) => {
+			if (path === 'backups') return backupFolder;
+			return null;
+		});
+
+		await createBackupFromContent(mockApp, 'My File.bak', 'raw bak content');
+		const createdPath = mockVault.create.mock.calls[0][0] as string;
+		expect(createdPath).toMatch(/^backups\/\d{8}_\d{6}_My_File\.bak$/);
+
+		const bakEntry = makeFile(createdPath);
+		const bakCollision = makeFile(createdPath.replace(/\.bak$/, '_2.bak'));
+		backupFolder.children = [bakEntry, bakCollision];
+		expect(listBackupsForFile(mockApp, 'My File.bak').map((f) => f.name)).toEqual([
+			bakEntry.name,
+			bakCollision.name,
+		]);
 	});
 
 	it('createBackupFromContent는 디스크를 다시 읽지 않고 전달된 원본 문자열로 .bak 백업을 저장한다', async () => {

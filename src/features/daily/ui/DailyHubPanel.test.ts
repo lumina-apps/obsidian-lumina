@@ -318,7 +318,7 @@ describe('DailyHubPanel 탭 UX', () => {
 		expect(titleInput?.value).toBe('Weekly Review (2026-12-19 ~ 2026-12-25)');
 
 		const savePathEl = container.querySelector('.lumina-daily-save-path');
-		expect(savePathEl?.textContent).toContain('Reviews/Weekly Review (2026-12-19 ~ 2026-12-25).md');
+		expect(savePathEl?.textContent).toContain('Reviews/Weekly_Review_(2026-12-19_~_2026-12-25).md');
 
 		// 기본 모드는 미리보기 (MarkdownRenderer 호출, textarea 미표시)
 		expect(renderSpy).toHaveBeenCalled();
@@ -587,7 +587,7 @@ describe('DailyHubPanel 탭 UX', () => {
 		expect(folderInput).not.toBeNull();
 		expect(folderInput?.value).toBe('ConfiguredReviews');
 		expect(container.querySelector('.lumina-daily-save-path')?.textContent).toContain(
-			'ConfiguredReviews/My Review.md',
+			'ConfiguredReviews/My_Review.md',
 		);
 
 		// 폴더 변경 시 예상 경로가 실시간으로 갱신된다
@@ -597,7 +597,7 @@ describe('DailyHubPanel 탭 UX', () => {
 		}
 		await flushAsync();
 		expect(container.querySelector('.lumina-daily-save-path')?.textContent).toContain(
-			'Archive/My Review.md',
+			'Archive/My_Review.md',
 		);
 
 		// 저장 클릭 시 오버라이드 폴더가 saveRollupNoteToVault로 전달된다
@@ -1467,7 +1467,7 @@ describe('DailyHubPanel 탭 UX', () => {
 		) as HTMLButtonElement | null;
 		expect(genBtn?.disabled).toBe(true);
 		expect(container.querySelector('.lumina-daily-save-path')?.textContent).toContain(
-			'InitialReviews/My Review.md',
+			'InitialReviews/My_Review.md',
 		);
 
 		// 볼트 파일 create 이벤트 발생 → 노트 수 자동 갱신 & 생성 버튼 활성화
@@ -1485,7 +1485,7 @@ describe('DailyHubPanel 탭 UX', () => {
 		syncSettingsStore(plugin.settings);
 		await flushAsync();
 		expect(container.querySelector('.lumina-daily-save-path')?.textContent).toContain(
-			'UpdatedReviews/My Review.md',
+			'UpdatedReviews/My_Review.md',
 		);
 
 		// isSavingRollup === true일 때 저장 버튼 비활성화
@@ -1513,7 +1513,7 @@ describe('DailyHubPanel 탭 UX', () => {
 			status: 'active',
 			enabledFeatures: new Set(ALL_PRO_FEATURES),
 		});
-		const existingFile = makeDailyEntry('My Review', 'Reviews').file;
+		const existingFile = makeDailyEntry('My_Review', 'Reviews').file;
 		const { plugin, getLeafSpy, openFileSpy } = createMockPlugin('Reviews');
 		vi.mocked(plugin.app.vault.getAbstractFileByPath).mockImplementation((p: string) =>
 			p === existingFile.path ? existingFile : null,
@@ -1571,7 +1571,7 @@ describe('DailyHubPanel 탭 UX', () => {
 
 		// 3) previewSavePath 충돌 회피 (_2.md) 반영
 		expect(container.querySelector('.lumina-daily-save-path')?.textContent).toContain(
-			'Reviews/My Review_2.md',
+			'Reviews/My_Review_2.md',
 		);
 
 		// 4) 회고 저장 전에도 AI Memory 후보 및 스코프 배지(Global/Project)가 즉시 표시됨
@@ -1598,7 +1598,7 @@ describe('DailyHubPanel 탭 UX', () => {
 			enabledFeatures: new Set(ALL_PRO_FEATURES),
 		});
 		const { plugin } = createMockPlugin('Reviews');
-		const savedFile = makeDailyEntry('Weekly Review', 'Reviews').file;
+		const savedFile = makeDailyEntry('Weekly_Review', 'Reviews').file;
 		let existsInVault = true;
 		const vaultHandlers = new Map<string, Array<(...args: unknown[]) => void>>();
 		const vaultAny = plugin.app.vault as unknown as {
@@ -1878,7 +1878,7 @@ describe('DailyHubPanel 탭 UX', () => {
 
 	it('롤업 재저장 시 동일 경로 파일이 존재하면 업데이트 버튼·비활성 상태를 제어하고, 노트 칩 클릭으로 노트를 연다', async () => {
 		const dailyEntry = makeDailyEntry('2026-12-25', 'Daily');
-		const savedFile = makeDailyEntry('Weekly Review', 'Reviews').file;
+		const savedFile = makeDailyEntry('Weekly_Review', 'Reviews').file;
 		const { plugin, getLeafSpy, openFileSpy } = createMockPlugin('Reviews');
 		vi.mocked(plugin.app.vault.getAbstractFileByPath).mockImplementation((p: string) => {
 			if (p === savedFile.path) return savedFile;
@@ -1910,7 +1910,7 @@ describe('DailyHubPanel 탭 UX', () => {
 		expect(saveBtn.textContent?.trim()).toBe(t('dailyNote.rollup.updateBtn'));
 		expect(saveBtn.disabled).toBe(true);
 		expect(container.querySelector('.lumina-daily-save-path')?.textContent).toContain(
-			'Reviews/Weekly Review.md',
+			'Reviews/Weekly_Review.md',
 		);
 
 		// 1-2) 슬래시가 포함된 동등 폴더 오버라이드('Reviews/') -> 정규화 비교로 계속 비활성 유지
@@ -1942,7 +1942,7 @@ describe('DailyHubPanel 탭 UX', () => {
 		expect(openFileSpy).toHaveBeenCalledWith(dailyEntry.file);
 
 		// 5) 충돌 회피(_2.md)로 저장된 직후에도 미수정이면 업데이트 버튼 + 비활성 유지, 본문 수정 시 활성화
-		const suffixedFile = makeDailyEntry('Weekly Review_2', 'Reviews').file;
+		const suffixedFile = makeDailyEntry('Weekly_Review_2', 'Reviews').file;
 		vi.mocked(plugin.app.vault.getAbstractFileByPath).mockImplementation((p: string) =>
 			p === suffixedFile.path ? suffixedFile : null,
 		);

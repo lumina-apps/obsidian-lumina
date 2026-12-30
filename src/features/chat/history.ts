@@ -5,6 +5,10 @@ import { debugLogger } from '../../shared/debugLogger';
 import { normalizeError } from '../../shared/utils/errorUtils';
 import { sanitizeDisplayContent } from '../../shared/utils/llmTextSanitizer';
 import { resolveDateTemplate } from '../../shared/utils/datePathTemplate';
+import {
+	formatFilenameTimestamp,
+	resolveUniqueVaultPath,
+} from '../../shared/utils/fileUtils';
 import { revealLeafOnMobile } from '../../shared/utils/workspaceNavUtils';
 import type { HistoryLocationOptions } from './utils/historyLocation';
 
@@ -25,8 +29,11 @@ import { sanitizeSafeTitle } from './utils/titleGenerator';
 
 // ─── 파일 경로 및 탐색 유틸 ───────────────────────────────────────────────────
 
+/** 기본 채팅/Split 내보내기 폴더명 */
+export const DEFAULT_CHAT_EXPORT_FOLDER = 'LuminaExports';
+
 /**
- * 대상 폴더 내에서 파일명이 중복되지 않도록 (1), (2) 접미사를 붙여 고유 경로 반환.
+ * 대상 폴더 내에서 파일명이 중복되지 않도록(대소문자 무시) `_2`, `_3` 접미사를 붙여 고유 경로 반환.
  * 대상 파일이 이미 존재하더라도 existingFile과 동일한 파일인 경우는 그대로 반환.
  */
 export async function getAvailableHistoryPath(
@@ -35,25 +42,9 @@ export async function getAvailableHistoryPath(
 	baseFilename: string,
 	existingFile: TFile | null,
 ): Promise<string> {
-	let candidateName = baseFilename;
-	let counter = 1;
-	const dotIdx = baseFilename.lastIndexOf('.');
-	const nameWithoutExt = dotIdx !== -1 ? baseFilename.slice(0, dotIdx) : baseFilename;
-	const ext = dotIdx !== -1 ? baseFilename.slice(dotIdx) : '';
-
-	for (let i = 0; i < 100; i++) {
-		const candidatePath = normalizePath(`${folderPath}/${candidateName}`);
-		const abstractFile = app.vault.getAbstractFileByPath(candidatePath);
-		if (!abstractFile || (existingFile && abstractFile.path === existingFile.path)) {
-			return candidatePath;
-		}
-		if (!(abstractFile instanceof TFile)) {
-			return candidatePath;
-		}
-		candidateName = `${nameWithoutExt} (${counter})${ext}`;
-		counter++;
-	}
-	return normalizePath(`${folderPath}/${baseFilename}`);
+	return resolveUniqueVaultPath(app, normalizePath(`${folderPath}/${baseFilename}`), {
+		excludePath: existingFile?.path,
+	});
 }
 
 const MAX_HISTORY_SCAN_DEPTH = 8;
@@ -183,15 +174,10 @@ export async function saveSession(
 	const folderFormat = options?.folderFormat?.trim() ?? '';
 	const excludeFolders = options?.excludeFolders ?? [];
 
-	// 파일명: YYMMDD_HHMM - [title]
+	// 파일명: YYMMDD_HHMM_{safeTitle}.md
 	const dateObj = new Date(session.createdAt);
-	const yy = String(dateObj.getFullYear()).slice(2);
-	const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
-	const dd = String(dateObj.getDate()).padStart(2, '0');
-	const hh = String(dateObj.getHours()).padStart(2, '0');
-	const min = String(dateObj.getMinutes()).padStart(2, '0');
 	const safeTitle = sanitizeSafeTitle(session.title);
-	const filename = `${yy}${mm}${dd}_${hh}${min} - ${safeTitle}.md`;
+	const filename = `${formatFilenameTimestamp(dateObj, 'compact-yymmdd')}_${safeTitle}.md`;
 
 	const subFolder = folderFormat ? resolveDateTemplate(folderFormat, dateObj) : '';
 	const targetFolder = subFolder ? normalizePath(`${normalBase}/${subFolder}`) : normalBase;
@@ -380,15 +366,10 @@ export async function deleteSession(
 
 export async function exportSessionToMarkdown(app: App, session: ChatSession): Promise<void> {
 	const dateObj = new Date(session.createdAt);
-	const yy = String(dateObj.getFullYear()).slice(2);
-	const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
-	const dd = String(dateObj.getDate()).padStart(2, '0');
-	const hh = String(dateObj.getHours()).padStart(2, '0');
-	const min = String(dateObj.getMinutes()).padStart(2, '0');
 	const safeTitle = sanitizeSafeTitle(session.title);
-	const filename = `${yy}${mm}${dd}_${hh}${min} - ${safeTitle}.md`;
+	const filename = `${formatFilenameTimestamp(dateObj, 'compact-yymmdd')}_${safeTitle}.md`;
 
-	const exportFolder = normalizePath('Lumina Exports');
+	const exportFolder = normalizePath(DEFAULT_CHAT_EXPORT_FOLDER);
 	if (!(await app.vault.adapter.exists(exportFolder))) {
 		await app.vault.createFolder(exportFolder);
 	}

@@ -3,7 +3,16 @@ import { t } from "../../../../shared/locales/helpers";
 import type { ContextAttachment } from "../../../../shared/types/chat.types";
 import { debugLogger } from "../../../../shared/debugLogger";
 import { normalizeError } from "../../../../shared/utils/errorUtils";
-import { ensureFolderExists, extractFileName, isMarkdownFile, sanitizeFilePath, sanitizeFilename } from "../../../../shared/utils/fileUtils";
+import {
+	ensureFolderExists,
+	extractFileName,
+	formatFilenameTimestamp,
+	isMarkdownFile,
+	resolveUniqueVaultPath,
+	sanitizeFilePath,
+	sanitizeFilename,
+	sanitizeGeneratedFilename,
+} from "../../../../shared/utils/fileUtils";
 import { resolveSafeLeafTarget, revealLeafOnMobile } from "../../../../shared/utils/workspaceNavUtils";
 
 /**
@@ -217,12 +226,7 @@ export async function appendToActiveNote(app: App, content: string): Promise<boo
  * 현재 시각 기준의 기본 노트 제목을 생성한다.
  */
 function buildFallbackNoteTitle(date: Date = new Date()): string {
-	const yyyy = date.getFullYear();
-	const mm = String(date.getMonth() + 1).padStart(2, "0");
-	const dd = String(date.getDate()).padStart(2, "0");
-	const hh = String(date.getHours()).padStart(2, "0");
-	const min = String(date.getMinutes()).padStart(2, "0");
-	return `Lumina Note ${yyyy}-${mm}-${dd} ${hh}${min}`;
+	return `Lumina_Note_${formatFilenameTimestamp(date, "date-min")}`;
 }
 
 /**
@@ -333,21 +337,15 @@ export function normalizeFolderInput(rawFolder: string): string {
 }
 
 /**
- * 폴더 경로와 제목을 조합하고, 동일 파일이 존재할 경우 번호 접미사를 붙여 고유 경로를 반환한다.
+ * 폴더 경로와 제목을 조합하고, 동일 파일이 존재할 경우(대소문자 무시) `_2`, `_3` 접미사를 붙여 고유 경로를 반환한다.
  */
 export function resolveUniqueNotePath(app: App, folderPath: string, rawTitle: string): string {
-	const cleanInput = sanitizeFilename(rawTitle.trim()).replace(/\.md$/i, "").replace(/[. ]+$/, "");
-	const baseName = cleanInput || buildFallbackNoteTitle();
+	const baseName = sanitizeGeneratedFilename(rawTitle.replace(/\.md$/i, ""), {
+		fallback: buildFallbackNoteTitle(),
+	});
 	const normalizedFolder = normalizeFolderInput(folderPath);
 	const prefix = normalizedFolder ? `${normalizedFolder}/` : "";
-
-	let candidate = normalizePath(`${prefix}${baseName}.md`);
-	let suffix = 1;
-	while (app.vault.getAbstractFileByPath(candidate)) {
-		candidate = normalizePath(`${prefix}${baseName} (${suffix}).md`);
-		suffix += 1;
-	}
-	return candidate;
+	return resolveUniqueVaultPath(app, normalizePath(`${prefix}${baseName}.md`));
 }
 
 /**

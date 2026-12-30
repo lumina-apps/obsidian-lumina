@@ -4,16 +4,16 @@ import type { UIChatMessage } from '../../../shared/types/chat.types';
 
 describe('titleGenerator', () => {
 	describe('sanitizeSafeTitle', () => {
-		it('금지 문자(/\\:*?"<>|) 및 제어문자를 언더스코어로 대체한다', () => {
+		it('금지 문자(/\\:*?"<>|), 공백 및 제어문자를 언더스코어로 정제한다', () => {
 			const dirty = 'My/Test:Title*With?"Bad<Chars>|And.Spaces. ';
 			const cleaned = sanitizeSafeTitle(dirty);
-			expect(cleaned).toBe('My_Test_Title_With__Bad_Chars__And.Spaces');
-			expect(cleaned).not.toMatch(/[\\/:*?"<>|]/);
+			expect(cleaned).toBe('My_Test_Title_With_Bad_Chars_And.Spaces');
+			expect(cleaned).not.toMatch(/[\\/:*?"<>|\s#^[\]]/);
 		});
 
 		it('빈 문자열이나 공백만 있는 경우 기본 제목을 반환한다', () => {
-			expect(sanitizeSafeTitle('')).toBe('New Chat');
-			expect(sanitizeSafeTitle('   ')).toBe('New Chat');
+			expect(sanitizeSafeTitle('')).toBe('New_Chat');
+			expect(sanitizeSafeTitle('   ')).toBe('New_Chat');
 		});
 	});
 
