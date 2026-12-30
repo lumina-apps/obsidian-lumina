@@ -4,7 +4,7 @@
 
 > **✨ Funciones principales de IA — 100% gratis** — Chat, RAG, Smart Discovery, IA en línea, Modo Agente, MCP y agentes CLI son completamente gratuitos usando tus propias claves API o modelos locales.
 >
-> **⚡ Lumina Pro opcional** — Comparador de Modelos, Estudio por Lotes, Voice-to-Note IA, Source-to-Note, Salud de la bóveda, Investigación Profunda y Nota Diaria IA también se pueden usar gratis en su modo básico; una licencia Pro de pago único desbloquea escala de bóveda completa, investigación multirronda, resúmenes periódicos, automatización avanzada y herramientas Pro de Agente/MCP.
+> **⚡ Lumina Pro opcional** — Comparador de Modelos, Estudio por Lotes, Voz a Nota IA, Fuente a Nota, Salud de la bóveda, Investigación Profunda y Nota Diaria IA también se pueden usar gratis en su modo básico; una licencia Pro de pago único desbloquea escala de bóveda completa, investigación multirronda, resúmenes periódicos, automatización avanzada y herramientas Pro de Agente/MCP.
 
 <p align="center">
   <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/README.md">English</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_KO.md">한국어</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_JA.md">日本語</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH.md">简体中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH_TW.md">繁體中文</a> | <b>Español</b> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_DE.md">Deutsch</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_FR.md">Français</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_PT.md">Português</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_RU.md">Русский</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_IT.md">Italiano</a>
@@ -33,13 +33,13 @@
 | **Grafo Semántico y Canvas** | Explora grupos temáticos en un grafo semántico y exporta notas o subgrafos directamente a Obsidian Canvas. | Gratis | 💻 Escritorio · 📱 Móvil |
 | **Comparador de Modelos (Split Chat)** | Compara respuestas de varios modelos de IA lado a lado y evalúalos con votación Blind Arena. | Gratis · Pro | 💻 Escritorio · 📱 Móvil |
 | **Estudio por Lotes (Batch Studio)** | Aplica tareas de IA en masa — etiquetado, resúmenes, limpieza de frontmatter y vigilancia automática de carpetas. | Gratis · Pro | 💻 Escritorio · 📱 Móvil |
-| **Voice-to-Note IA** | Graba voz o transcribe archivos de audio en notas limpias, actas de reunión o plantillas personalizadas. | Gratis · Pro | 💻 Escritorio · 📱 Móvil* |
-| **Source-to-Note** | Convierte videos de YouTube, artículos web, PDF y documentos en notas estructuradas y enlazadas en Obsidian. | Gratis · Pro | 💻 Escritorio · 📱 Móvil |
+| **Voz a Nota IA (Voice-to-Note)** | Graba voz o transcribe audio en el Estudio de Voz con subtítulos en vivo, revisión de borrador y plantillas. | Gratis · Pro | 💻 Escritorio · 📱 Móvil* |
+| **Fuente a Nota (Source-to-Note)** | Convierte videos de YouTube, artículos web, PDF y documentos en notas estructuradas y enlazadas en Obsidian. | Gratis · Pro | 💻 Escritorio · 📱 Móvil |
 | **Salud de la bóveda (Vault Health)** | Audita tu bóveda en busca de duplicados semánticos, notas huérfanas, enlaces rotos, etiquetas fragmentadas y tareas pendientes antiguas — y repáralos con fusión IA en un clic. | Gratis · Pro | 💻 Escritorio · 📱 Móvil* |
 | **Investigación Profunda (Deep Research)** | Ejecuta investigaciones estructuradas en varios pasos en tu bóveda y en la web con planes editables, citas en línea verificadas y generación de informes Markdown. | Gratis · Pro | 💻 Escritorio · 📱 Móvil* |
 | **Nota Diaria IA (Daily Note AI)** | Genera resúmenes matutinos, cierres nocturnos y retrospectivas periódicas con citas `[[wikilink]]`, seguimiento de tareas y sincronización con Memoria IA. | Gratis · Pro | 💻 Escritorio · 📱 Móvil |
 
-<sub>\* <b>Notas de plataforma:</b> Los LLM locales (Ollama, LM Studio), agentes CLI de terminal, servidores MCP externos y servidor HTTP MCP local, ejecución de comandos de shell, embeddings locales sin conexión y Whisper STT local requieren escritorio. En móvil se utilizan LLM en la nube, embeddings en la nube (para RAG, Smart Discovery, Salud de la bóveda e Investigación Profunda) y STT en la nube — o captura diferida sincronizada con escritorio — para Voice-to-Note. El autocompletado fantasma funciona en escritorio y tablet.</sub>
+<sub>\* <b>Notas de plataforma:</b> Los LLM locales (Ollama, LM Studio), agentes CLI de terminal, servidores MCP externos y servidor HTTP MCP local, ejecución de comandos de shell, embeddings locales sin conexión y Whisper STT local requieren escritorio. En móvil se utilizan LLM en la nube, embeddings en la nube (para RAG, Smart Discovery, Salud de la bóveda e Investigación Profunda) y STT en la nube — o captura diferida sincronizada con escritorio — para Voz a Nota IA. El autocompletado fantasma funciona en escritorio y tablet.</sub>
 
 **Proveedores compatibles:**
 - **Nube (BYOK):** Google Gemini, OpenAI, Anthropic, Groq, OpenRouter y cualquier API compatible con OpenAI
@@ -69,7 +69,7 @@
 > - **Almacenamiento cifrado de claves:** Todas las claves API y licencias de Lumina Pro nunca se guardan en texto plano; se almacenan de forma segura y local mediante `SecretStorage` integrado en Obsidian.
 > - **Sin conexión y prioridad local:** Una vez activada, tu licencia de Lumina Pro funciona sin conexión hasta 30 días (con reverificación periódica en línea). Al usar embeddings locales y LLM locales, tus notas nunca salen de tu dispositivo.
 > - **Protección de la bóveda (HITL):** Las ediciones de archivos requieren **revisión Diff en línea** con copias de seguridad automáticas, y las acciones sensibles (crear, eliminar, mover, comandos de shell) exigen confirmación en **tarjetas de aprobación en línea**.
-> - **Uso de red externa y sin telemetría:** Lumina **no recopila análisis ni telemetría**. Las solicitudes externas solo se realizan cuando configuras proveedores de IA en la nube, búsqueda web o MCP externos, al obtener URLs que introduces explícitamente en Source-to-Note (páginas web / subtítulos y listas de reproducción de YouTube) o páginas web durante Investigación Profunda (cuando el alcance Web está activado), al descargar por primera vez modelos locales opcionales (embeddings locales / Whisper local) en escritorio, o al activar y verificar periódicamente una licencia de **Lumina Pro** a través de Polar (`api.polar.sh`, solo para usuarios Pro — los usuarios gratuitos nunca contactan con Polar y el contenido de tus notas nunca se envía).
+> - **Uso de red externa y sin telemetría:** Lumina **no recopila análisis ni telemetría**. Las solicitudes externas solo se realizan cuando configuras proveedores de IA en la nube, búsqueda web o MCP externos, al obtener URLs que introduces explícitamente en Fuente a Nota (páginas web / subtítulos y listas de reproducción de YouTube) o páginas web durante Investigación Profunda (cuando el alcance Web está activado), al descargar por primera vez modelos locales opcionales (embeddings locales / Whisper local) en escritorio, o al activar y verificar periódicamente una licencia de **Lumina Pro** a través de Polar (`api.polar.sh`, solo para usuarios Pro — los usuarios gratuitos nunca contactan con Polar y el contenido de tus notas nunca se envía).
 
 ---
 
@@ -135,14 +135,14 @@
 </details>
 
 <details>
-<summary><b>Voice-to-Note IA — Gratis · Pro</b></summary>
+<summary><b>Voz a Nota IA (Voice-to-Note) — Gratis · Pro</b></summary>
 
-- **Gratis (Básico):** Graba voz o transcribe archivos de audio (**hasta 5 minutos**) con las plantillas **Dictado literal** o **Nota limpia con IA** usando Whisper local *(escritorio, con aceleración WebGPU opcional)* o STT en la nube *(escritorio y móvil; con sincronización diferida a escritorio en móvil)*.
-- **Lumina Pro:** **Grabación y transcripción de larga duración**, plantillas de **Reunión / Clase** y **plantillas `.md` personalizadas de la bóveda**, **`[[wikilinks]]` automáticos** a notas existentes y **vocabulario personalizado** para términos técnicos y nombres propios.
+- **Gratis (Básico):** Graba, sube o arrastra audio en la pestaña **Estudio de Voz** *(continúa en una píldora flotante al cerrarla)* con **hasta 5 min de transcripción gratuita** *(las grabaciones más largas guardan el audio completo de forma segura; los archivos >5 min requieren Pro)* y 3 plantillas básicas *(Dictado literal, Nota limpia, Diario)*. Incluye **subtítulos y notas en vivo**, **revisión de borrador** *(reproductor con marcas de tiempo, vista previa/edición, reformateo instantáneo)*, **3 destinos de guardado** *(nota nueva, Nota Diaria o nota existente)* y Whisper local *(escritorio)* o STT en la nube *(cola diferida en móvil)*.
+- **Lumina Pro:** Desbloquea **transcripción ilimitada y archivos de audio largos**, plantillas **Reunión / Clase** y **`.md` personalizadas de la bóveda**, **`[[wikilinks]]` automáticos** y **vocabulario personalizado**.
 </details>
 
 <details>
-<summary><b>Source-to-Note — Gratis · Pro</b></summary>
+<summary><b>Fuente a Nota (Source-to-Note) — Gratis · Pro</b></summary>
 
 - **Gratis (Básico):** Captura **videos de YouTube** *(hasta 15 min)*, **páginas web** y **PDF** *(hasta 10 páginas, con selección de rango)* — sintetiza **hasta 2 fuentes** por ejecución con 4 plantillas integradas *(Recorte sin procesar, Resumen con IA, Apuntes de clase, Plan de acción)*, `[[wikilinks]]` deterministas, refinamiento rápido del borrador y captura con bookmarklet de navegador o URI `obsidian://lumina-capture`.
 - **Lumina Pro:** Combina **hasta 10 fuentes** *(nota sintetizada o creación por lotes)*, procesa videos y PDF sin límite mediante **Map-Reduce**, importa **DOCX / EPUB / PPTX** y **listas de reproducción de YouTube**, desbloquea plantillas Pro *(Revisión de artículo, Comparación multifuente, Nota atómica)* y **plantillas `.md` personalizadas de la bóveda**, y conecta notas con **sugerencias RAG semánticas y backlinks a MOC**.
@@ -179,8 +179,8 @@ Todas las funciones principales de Lumina son gratuitas para siempre, y las siet
 | :--- | :--- | :--- |
 | **Comparador de Modelos (Split Chat)** | Comparación lado a lado de 2 modelos | Hasta **4 modelos**, votación Blind Arena, continuar desde la respuesta ganadora y exportación a Markdown |
 | **Estudio por Lotes** | Procesamiento en lote de hasta 5 notas por vez | **Procesamiento de toda la bóveda**, aplicación en un clic, prompts personalizados y vigilancia automática de carpetas |
-| **Voice-to-Note IA** | Grabación y transcripción hasta 5 min (Dictado literal y Nota limpia IA) | **Grabación y transcripción de larga duración**, plantillas Reunión / Clase y `.md` personalizadas, `[[wikilinks]]` automáticos y vocabulario personalizado |
-| **Source-to-Note** | Hasta 2 fuentes (YouTube ≤15 min, web, PDF ≤10 p.) y 4 plantillas básicas | Hasta **10 fuentes** (síntesis o lote), **Map-Reduce** ilimitado, **DOCX/EPUB/PPTX** y listas de YouTube, plantillas Pro y `.md` personalizadas, RAG semántico y enlaces MOC |
+| **Voz a Nota IA** | Hasta 5 min de transcripción gratuita *(las grabaciones >5 min guardan el audio completo)*, 3 plantillas básicas *(Literal, Nota limpia, Diario)* y revisión de borrador | **Transcripción ilimitada y archivos largos**, plantillas Reunión / Clase y `.md` personalizadas, `[[wikilinks]]` automáticos y vocabulario personalizado |
+| **Fuente a Nota** | Hasta 2 fuentes (YouTube ≤15 min, web, PDF ≤10 p.) y 4 plantillas básicas | Hasta **10 fuentes** (síntesis o lote), **Map-Reduce** ilimitado, **DOCX/EPUB/PPTX** y listas de YouTube, plantillas Pro y `.md` personalizadas, RAG semántico y enlaces MOC |
 | **Salud de la bóveda** | Puntuación de salud y escaneo completo en 5 categorías (duplicados, huérfanas, enlaces rotos, etiquetas/meta, tareas antiguas) | **Fusión inteligente IA** (con migración de backlinks), reparación masiva de enlaces y etiquetas, rescate de huérfanas, Informes de limpieza IA y reversión en un clic |
 | **Investigación Profunda** | Investigación Quick de 1 ronda (≤3 subpreguntas, ≤8 notas + 5 fragmentos web), 2 plantillas básicas y verificación de citas | Análisis de brechas multirronda **Standard y Deep** (≤8 subpreguntas), hasta **40 notas + 20 webs completas**, plantillas Pro y `.md` personalizadas, callouts de conflictos/brechas y backlinks MOC |
 | **Nota Diaria IA** | Resumen matutino, cierre nocturno, retrospectiva semanal (≤7 días), sincronización Memoria IA y deshacer | Retrospectivas **mensuales y personalizadas (≤90 días)** con **Map-Reduce**, más **plantillas `.md` personalizadas** para resúmenes, cierres y retrospectivas |

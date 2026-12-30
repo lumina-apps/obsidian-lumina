@@ -1353,7 +1353,7 @@
       "desc": "YouTube URL, 웹 페이지, 볼트 문서(PDF/DOCX/EPUB/PPTX)를 추출·합성하고 템플릿과 자동 [[위키링크]]를 적용해 볼트 노트로 저장합니다(dryRun 미리보기 지원)."
     },
     "transcribe_audio_to_note": {
-      "desc": "볼트 내 오디오 파일(.m4a, .mp3, .wav 등)을 Whisper/클라우드 STT와 고유명사 사전으로 전사해 원본 텍스트를 반환하거나 자동 위키링크가 적용된 노트를 생성합니다."
+      "desc": "볼트 내 오디오 파일(.m4a, .mp3, .wav 등)을 Whisper/클라우드 STT와 고유명사 사전으로 텍스트 변환해 원본 텍스트를 반환하거나 자동 위키링크가 적용된 노트를 생성합니다."
     },
     "list_pending_voice_notes": {
       "desc": "모바일에서 녹음 후 지연 변환 대기 중인 음성 마커(lumina-voice:pending)와 오디오 파일 준비 여부를 볼트에서 스캔합니다."
@@ -2060,7 +2060,7 @@
       },
       "includeRawTranscript": {
         "name": "원본 스크립트 접기 콜아웃 포함",
-        "desc": "정리된 노트 하단에 타임스탬프가 포함된 원본 전사 내용을 접이식 콜아웃으로 남깁니다."
+        "desc": "정리된 노트 하단에 타임스탬프가 포함된 원본 받아쓰기 내용을 접이식 콜아웃으로 남깁니다."
       },
       "customVocabulary": {
         "name": "고유명사 / 전문용어 사전",
@@ -2069,7 +2069,7 @@
       },
       "localWhisperWebgpu": {
         "name": "로컬 Whisper WebGPU 가속",
-        "desc": "로컬 음성 전사 실행 백엔드를 선택합니다. '자동'은 검증된 GPU에서 WebGPU를 활성화하며(최초 사용 시 약 250 MB whisper-small 모델 다운로드), 크래시 발생 시 자동으로 CPU로 전환해 보호합니다.",
+        "desc": "로컬 음성 텍스트 변환 실행 백엔드를 선택합니다. '자동'은 검증된 GPU에서 WebGPU를 활성화하며(최초 사용 시 약 250 MB whisper-small 모델 다운로드), 크래시 발생 시 자동으로 CPU로 전환해 보호합니다.",
         "fallbackNotice": "이 기기에서 로컬 Whisper용 WebGPU를 사용할 수 없어 CPU(WASM)로 자동 전환되었습니다."
       },
       "customTemplatePath": {
@@ -2116,7 +2116,7 @@
       "stepLinking": "볼트 문맥 및 용어 연결 중 (2/3)...",
       "stepFormatting": "노트 구조화 및 요약 중 (3/3)...",
       "loadingLocalModel": "로컬 Whisper 모델 로드 중 ({{pct}}%)...",
-      "chunkProgress": "오디오 분할 전사 중 ({{current}}/{{total}})..."
+      "chunkProgress": "오디오 분할 변환 중 ({{current}}/{{total}})..."
     },
     "review": {
       "applyBtn": "적용",
@@ -2145,7 +2145,7 @@
       "micPermissionDenied": "마이크 권한이 거부되었거나 사용할 수 없습니다.",
       "noAudioRecorded": "녹음된 음성이 감지되지 않았습니다.",
       "noSttAvailable": "사용 가능한 STT 엔진이 없습니다. OpenAI, Groq, Gemini를 연결하거나 데스크톱 로컬 Whisper를 사용하세요.",
-      "noLlmAvailable": "노트를 정리할 인증된 LLM 모델이 없어 원본 전사 텍스트만 삽입했습니다.",
+      "noLlmAvailable": "노트를 정리할 인증된 LLM 모델이 없어 원본 받아쓰기 텍스트만 삽입했습니다.",
       "localWhisperMobileUnsupported": "로컬 Whisper는 데스크톱에서만 지원됩니다. 모바일에서는 OpenAI, Groq 또는 Gemini를 연결해 주세요.",
       "fileTooLargeDecodeError": "분할 처리를 위해 오디오 파일을 디코딩하는 데 실패했습니다.",
       "transcribeFailed": "음성 노트 처리 실패: {{error}}",
@@ -2173,7 +2173,7 @@
     },
     "proMaxDurationReachedNotice": "무료 녹음 제한(5분)에 도달하여 현재까지 녹음된 받아쓰기를 저장합니다.",
     "proFileTooLongNotice": "5분을 초과하는 오디오 파일 변환은 Lumina Pro 기능입니다.",
-    "proTemplateNotice": "회의록 / 강의 템플릿은 Lumina Pro 기능입니다. 무료 버전에서는 받아쓰기와 깔끔 정리가 제공됩니다.",
+    "proTemplateNotice": "회의록 / 강의 및 커스텀(.md) 템플릿은 Lumina Pro 기능입니다. 무료 버전에서는 받아쓰기, 깔끔 정리, 데일리 저널이 제공됩니다.",
     "proSettingNotice": "자동 위키링크와 고유명사 사전은 Lumina Pro 기능입니다.",
     "proLimitReviewHint": "앞 5분만 변환되었으며 전체 원본 오디오는 안전하게 저장되었습니다. Pro에서 전체 길이 무제한 변환을 사용할 수 있습니다.",
     "proLimitReviewCta": "자세히 보기",
@@ -2186,7 +2186,7 @@
     "cmdOpenStudio": "보이스 스튜디오 열기",
     "studio": {
       "subtitle": "녹음·파일 업로드·볼트 오디오로 초안을 만들고 검토 후 노트로 저장합니다.",
-      "noLlmBanner": "검증된 LLM이 연결되지 않아 AI 정리 없이 전사 원문으로 저장됩니다.",
+      "noLlmBanner": "검증된 LLM이 연결되지 않아 AI 정리 없이 받아쓰기 원문으로 저장됩니다.",
       "openStudioTooltip": "보이스 스튜디오 열기",
       "inputCardTitle": "오디오 입력",
       "deferredBadge": "데스크톱 변환 대기",
@@ -2301,7 +2301,7 @@
     "batchTitle": "배치 스튜디오 Pro",
     "batchDesc": "5개 제한 없이 전체 볼트 노트를 한 번에 처리하고, 커스텀 프롬프트와 백그라운드 폴더 자동감시를 사용할 수 있습니다.",
     "voiceTitle": "AI 음성 노트 Pro",
-    "voiceDesc": "5분 제한 없는 녹음·오디오 변환, 회의록·강의 구조화 템플릿, 자동 [[위키링크]] 연결, 고유명사 사전을 지원합니다.",
+    "voiceDesc": "시간 제한 없는 장시간 음성·오디오 텍스트 변환, 회의록·강의 및 커스텀(.md) 템플릿, 자동 [[위키링크]] 연결, 고유명사 사전을 지원합니다.",
     "buyBtn": "Lumina Pro 구매하기 →",
     "buyBtnWithPrice": "Lumina Pro 구매하기 ({{price}} · 일회성) →",
     "buyBtnWithEarlyBirdPrice": "Lumina Pro 구매하기 ({{price}} 얼리버드 · 추후 {{regularPrice}}) →",

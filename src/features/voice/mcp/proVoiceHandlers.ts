@@ -42,6 +42,7 @@ const SUPPORTED_AUDIO_EXTENSIONS = new Set([
 
 const VALID_VOICE_TEMPLATES: ReadonlySet<VoiceTemplateId> = new Set([
 	'clean',
+	'daily-journal',
 	'meeting',
 	'verbatim',
 	'custom',
@@ -132,7 +133,7 @@ export const transcribeAudioToNoteHandler = async (
 	if (!VALID_VOICE_TEMPLATES.has(rawTemplateId as VoiceTemplateId)) {
 		return {
 			isError: true,
-			content: [{ type: 'text', text: 'Invalid "templateId". Expected one of: clean, meeting, verbatim, custom.' }],
+			content: [{ type: 'text', text: 'Invalid "templateId". Expected one of: clean, daily-journal, meeting, verbatim, custom.' }],
 		};
 	}
 	const templateId = rawTemplateId as VoiceTemplateId;

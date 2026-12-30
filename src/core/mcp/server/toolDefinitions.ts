@@ -732,7 +732,7 @@ export function getToolDefinitions(settings: LuminaSettings): ToolDefinition[] {
 					},
 					templateId: {
 						type: 'string',
-						enum: ['clean', 'meeting', 'verbatim', 'custom'],
+						enum: ['clean', 'daily-journal', 'meeting', 'verbatim', 'custom'],
 						description: 'Voice note formatting template (default: user preference or "clean").',
 					},
 					targetFolder: { type: 'string', description: 'Optional vault folder path for the created note (when outputMode is "formatted_note").' },

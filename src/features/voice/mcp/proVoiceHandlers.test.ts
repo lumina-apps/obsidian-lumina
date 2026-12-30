@@ -221,6 +221,34 @@ describe('proVoiceHandlers', () => {
 		expect(createdFiles[0].content).toContain('[[Roadmap]]');
 	});
 
+	it('transcribeAudioToNoteHandler supports daily-journal template and rejects unknown templateId', async () => {
+		mockTranscribeAndFormatAudio.mockResolvedValueOnce({
+			rawTranscript: 'Finished drafting the spec, need to review PR tomorrow.',
+			segments: [{ startSec: 0, endSec: 5, text: 'Finished drafting the spec, need to review PR tomorrow.' }],
+			finalMarkdown: '### Daily Journal\n- [ ] Review PR tomorrow',
+			effectiveTemplateId: 'daily-journal',
+			audioVaultPath: 'Audio/meeting.m4a',
+		});
+
+		const res = await transcribeAudioToNoteHandler(
+			{ audioPath: 'Audio/meeting.m4a', templateId: 'daily-journal', dryRun: true },
+			ctx,
+			pathGuard,
+		);
+		expect(res.isError).toBeUndefined();
+		expect(getJson(res).templateId).toBe('daily-journal');
+		expect(mockTranscribeAndFormatAudio.mock.calls[0][0]).toMatchObject({
+			templateId: 'daily-journal',
+		});
+
+		const invalidRes = await transcribeAudioToNoteHandler(
+			{ audioPath: 'Audio/meeting.m4a', templateId: 'unknown-tpl' },
+			ctx,
+			pathGuard,
+		);
+		expect(invalidRes.isError).toBe(true);
+	});
+
 	it('transcribeAudioToNoteHandler blocks excluded/protected/unsupported files', async () => {
 		expect((await transcribeAudioToNoteHandler({ audioPath: 'Private/secret.m4a' }, ctx, pathGuard)).isError).toBe(true);
 		expect((await transcribeAudioToNoteHandler({ audioPath: '.obsidian/test.m4a' }, ctx, pathGuard)).isError).toBe(true);

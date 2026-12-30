@@ -33,7 +33,7 @@
 | **Semantic Graph & Canvas** | Explore meaning-based note clusters in a semantic graph view and export notes or subgraphs directly to Obsidian Canvas. | Free | 💻 Desktop · 📱 Mobile |
 | **Model Compare (Split Chat)** | Compare responses from multiple AI models side by side and evaluate them with Blind Arena voting. | Free · Pro | 💻 Desktop · 📱 Mobile |
 | **Batch Studio** | Run bulk AI workflows across notes — tagging, summarizing, frontmatter cleanup, and background folder auto-watch. | Free · Pro | 💻 Desktop · 📱 Mobile |
-| **AI Voice-to-Note** | Record voice or transcribe audio files into clean notes, meeting minutes, or custom templates. | Free · Pro | 💻 Desktop · 📱 Mobile* |
+| **AI Voice-to-Note** | Record voice or transcribe audio in Voice Studio with live captions, draft review, and templates. | Free · Pro | 💻 Desktop · 📱 Mobile* |
 | **Source-to-Note** | Turn YouTube videos, web articles, PDFs, and documents into structured, linked Obsidian notes. | Free · Pro | 💻 Desktop · 📱 Mobile |
 | **Vault Health** | Audit your vault for semantic duplicates, orphan notes, broken links, fragmented tags, and stale tasks — then heal them with AI merge and one-click fixes. | Free · Pro | 💻 Desktop · 📱 Mobile* |
 | **Deep Research** | Run structured multi-step research across your vault and the web with editable plans, verified inline citations, and Markdown report generation. | Free · Pro | 💻 Desktop · 📱 Mobile* |
@@ -137,8 +137,8 @@
 <details>
 <summary><b>AI Voice-to-Note — Free · Pro</b></summary>
 
-- **Free (Core):** Record voice or transcribe audio files (**up to 5 minutes**) with **Verbatim Dictation** or **AI Clean Note** formatting using local Whisper *(Desktop, optional WebGPU)* or cloud STT *(Desktop & Mobile; with deferred desktop sync on Mobile)*.
-- **Lumina Pro:** Support **long-form recording & transcription**, **Meeting / Lecture** and **Custom vault `.md` templates**, automatic **`[[wikilink]]` linking** to existing vault notes, and a **custom vocabulary dictionary** for domain terms and proper nouns.
+- **Free (Core):** Record, upload, or drop audio in the dedicated **Voice Studio** tab *(continues in a floating pill when closed)* with **up to 5-min free transcription** *(longer recordings still save full audio safely; >5m audio files require Pro)* and 3 core templates *(Verbatim, AI Clean Note, Daily Journal)*. Includes **Live Captions** & live notes, **Draft Review** *(timestamp playback, preview/edit, template re-format)*, **3 save targets** *(new, Daily, or existing note)*, and local Whisper *(Desktop)* or cloud STT *(Mobile deferred sync)*.
+- **Lumina Pro:** Unlock **unlimited transcription & long audio files**, **Meeting / Lecture** & **Custom vault `.md` templates**, automatic **`[[wikilink]]` linking**, and a **custom vocabulary dictionary** for domain terms and proper nouns.
 </details>
 
 <details>
@@ -179,7 +179,7 @@ All core features in Lumina remain free forever, and the seven workflows below a
 | :--- | :--- | :--- |
 | **Model Compare (Split Chat)** | Side-by-side comparison of 2 models | Up to **4 models**, Blind Arena voting, winner continuation & Markdown report export |
 | **Batch Studio** | Batch processing up to 5 notes per run | **Full-vault bulk processing**, one-click bulk apply, custom prompts & background folder auto-watch |
-| **AI Voice-to-Note** | Up to 5-min recording & transcription (Verbatim & AI Clean Note) | **Long-form recording & transcription**, Meeting / Lecture & Custom `.md` templates, auto `[[wikilinks]]` & custom vocabulary |
+| **AI Voice-to-Note** | Up to 5-min free transcription *(>5m recordings still save full audio safely)*, 3 core templates *(Verbatim, Clean Note, Daily Journal)* & Voice Studio draft review | **Unlimited transcription & long audio files**, Meeting / Lecture & Custom `.md` templates, auto `[[wikilinks]]` & custom vocabulary |
 | **Source-to-Note** | Up to 2 sources (YouTube ≤15m, Web, PDF ≤10p) & 4 core templates | Up to **10 sources** (synthesize or batch), unlimited **Map-Reduce**, **DOCX/EPUB/PPTX** & YouTube playlists, Pro & custom `.md` templates, semantic RAG & MOC linking |
 | **Vault Health** | Health score & full 5-category vault scan (duplicates, orphans, broken links, tags/meta, stale tasks) | **AI Smart Merge** (with backlink migration), bulk broken-link & tag fixes, Orphan Note Rescue, AI Cleanup Reports & one-click rollback |
 | **Deep Research** | Quick single-round research (≤3 sub-questions, ≤8 vault + 5 web snippets), 2 core templates & citation verification | **Standard & Deep** multi-round gap analysis (≤8 sub-questions), up to **40 vault + 20 full-text web** sources, Pro & custom `.md` templates, conflict/gap callouts & MOC backlinks |

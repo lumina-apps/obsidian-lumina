@@ -4,7 +4,7 @@
 
 > **✨ Funzioni IA principali — 100% gratuite** — Chat, RAG, Smart Discovery, IA inline, Modalità Agente, MCP e agenti CLI sono completamente gratuiti con le tue chiavi API o LLM locali.
 >
-> **⚡ Lumina Pro opzionale** — Confronto Modelli, Batch Studio, AI Voice-to-Note, Source-to-Note, Salute del vault, Ricerca Approfondita e Nota Giornaliera IA sono utilizzabili gratuitamente anche in modalità base; una licenza Pro a pagamento unico sblocca elaborazione su tutto il vault, ricerca multi-round e riepiloghi periodici, automazione avanzata e strumenti Pro per Agente/MCP.
+> **⚡ Lumina Pro opzionale** — Confronto Modelli, Batch Studio, Voce in Nota IA, Fonte in Nota, Salute del vault, Ricerca Approfondita e Nota Giornaliera IA sono utilizzabili gratuitamente anche in modalità base; una licenza Pro a pagamento unico sblocca elaborazione su tutto il vault, ricerca multi-round e riepiloghi periodici, automazione avanzata e strumenti Pro per Agente/MCP.
 
 <p align="center">
   <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/README.md">English</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_KO.md">한국어</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_JA.md">日本語</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH.md">简体中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH_TW.md">繁體中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ES.md">Español</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_DE.md">Deutsch</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_FR.md">Français</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_PT.md">Português</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_RU.md">Русский</a> | <b>Italiano</b>
@@ -33,13 +33,13 @@
 | **Grafo Semantico e Canvas** | Esplora cluster tematici nella vista Grafo Semantico ed esporta note o sottografi direttamente in Obsidian Canvas. | Gratis | 💻 Desktop · 📱 Mobile |
 | **Confronto Modelli (Split Chat)** | Confronta fianco a fianco le risposte di più modelli IA e valutale tramite votazione Blind Arena. | Gratis · Pro | 💻 Desktop · 📱 Mobile |
 | **Batch Studio** | Esegui operazioni IA in blocco — tag, riassunti, pulizia frontmatter e monitoraggio automatico cartelle. | Gratis · Pro | 💻 Desktop · 📱 Mobile |
-| **AI Voice-to-Note** | Registra la voce o trascrivi file audio in note pulite, verbali di riunione o modelli personalizzati. | Gratis · Pro | 💻 Desktop · 📱 Mobile* |
-| **Source-to-Note** | Trasforma video YouTube, articoli web, PDF e documenti in note Obsidian strutturate e collegate. | Gratis · Pro | 💻 Desktop · 📱 Mobile |
+| **Voce in Nota IA (Voice-to-Note)** | Registra o trascrivi audio nello Studio Vocale con sottotitoli live, revisione bozza e modelli. | Gratis · Pro | 💻 Desktop · 📱 Mobile* |
+| **Fonte in Nota (Source-to-Note)** | Trasforma video YouTube, articoli web, PDF e documenti in note Obsidian strutturate e collegate. | Gratis · Pro | 💻 Desktop · 📱 Mobile |
 | **Salute del vault (Vault Health)** | Analizza il vault per duplicati semantici, note orfane, link interrotti, tag frammentati e attività sospese — poi riparali con unione IA e interventi in un clic. | Gratis · Pro | 💻 Desktop · 📱 Mobile* |
 | **Ricerca Approfondita (Deep Research)** | Esegui ricerche strutturate multi-step nel tuo vault e sul web con piani modificabili, citazioni inline verificate e generazione di report Markdown. | Gratis · Pro | 💻 Desktop · 📱 Mobile* |
 | **Nota Giornaliera IA (Daily Note AI)** | Genera briefing mattutini, riepiloghi serali e retrospettive periodiche con citazioni `[[wikilink]]`, tracciamento attività e sincronizzazione Memoria IA. | Gratis · Pro | 💻 Desktop · 📱 Mobile |
 
-<sub>\* <b>Note sulle piattaforme:</b> LLM locali (Ollama, LM Studio), agenti CLI da terminale, server MCP esterni e server HTTP MCP locale, esecuzione shell, embedding locali offline e Whisper STT locale richiedono Desktop. Su Mobile usa LLM cloud, embedding cloud (per RAG, Smart Discovery, Salute del vault e Ricerca Approfondita) e STT cloud — o acquisizione differita sincronizzata su Desktop — per Voice-to-Note. L'autocompletamento ghost è supportato su Desktop e Tablet.</sub>
+<sub>\* <b>Note sulle piattaforme:</b> LLM locali (Ollama, LM Studio), agenti CLI da terminale, server MCP esterni e server HTTP MCP locale, esecuzione shell, embedding locali offline e Whisper STT locale richiedono Desktop. Su Mobile usa LLM cloud, embedding cloud (per RAG, Smart Discovery, Salute del vault e Ricerca Approfondita) e STT cloud — o acquisizione differita sincronizzata su Desktop — per Voce in Nota IA. L'autocompletamento ghost è supportato su Desktop e Tablet.</sub>
 
 **Provider supportati:**
 - **Cloud (BYOK):** Google Gemini, OpenAI, Anthropic, Groq, OpenRouter e qualsiasi API compatibile con OpenAI
@@ -69,7 +69,7 @@
 > - **Archiviazione crittografata delle chiavi:** Tutte le chiavi API e le licenze Lumina Pro non vengono mai salvate in testo semplice, ma conservate localmente in modo sicuro tramite il `SecretStorage` integrato di Obsidian.
 > - **Offline e Local-First:** Una volta attivata, la licenza Lumina Pro funziona offline fino a 30 giorni (con riverifica periodica online). Con embedding locali e LLM locali, il contenuto delle tue note non lascia mai il dispositivo.
 > - **Sicurezza del vault (HITL):** Le modifiche ai file richiedono una **revisione Diff inline** con backup automatici, mentre le azioni sensibili (creazione, eliminazione, spostamento, comandi shell) richiedono conferma tramite **schede di approvazione inline**.
-> - **Rete esterna e zero telemetria:** Lumina **non raccoglie analisi né telemetria**. Le richieste esterne avvengono solo quando configuri provider AI cloud, ricerca web o server MCP esterni, quando recuperi URL inseriti esplicitamente in Source-to-Note (pagine web / sottotitoli e playlist YouTube) o pagine web durante Ricerca Approfondita (quando l'ambito Web è abilitato), al primo download di modelli locali opzionali (embedding locali / Whisper locale) su desktop, oppure durante l'attivazione e la verifica periodica di una licenza **Lumina Pro** tramite Polar (`api.polar.sh`, solo per utenti Pro — gli utenti gratuiti non contattano mai Polar e il contenuto delle note non viene mai inviato).
+> - **Rete esterna e zero telemetria:** Lumina **non raccoglie analisi né telemetria**. Le richieste esterne avvengono solo quando configuri provider AI cloud, ricerca web o server MCP esterni, quando recuperi URL inseriti esplicitamente in Fonte in Nota (pagine web / sottotitoli e playlist YouTube) o pagine web durante Ricerca Approfondita (quando l'ambito Web è abilitato), al primo download di modelli locali opzionali (embedding locali / Whisper locale) su desktop, oppure durante l'attivazione e la verifica periodica di una licenza **Lumina Pro** tramite Polar (`api.polar.sh`, solo per utenti Pro — gli utenti gratuiti non contattano mai Polar e il contenuto delle note non viene mai inviato).
 
 ---
 
@@ -135,14 +135,14 @@
 </details>
 
 <details>
-<summary><b>AI Voice-to-Note — Gratis · Pro</b></summary>
+<summary><b>Voce in Nota IA (Voice-to-Note) — Gratis · Pro</b></summary>
 
-- **Gratis (Base):** Registra voce o trascrivi file audio (**fino a 5 minuti**) con i modelli **Dettatura letterale** o **Nota ordinata IA** usando Whisper locale *(Desktop, con accelerazione WebGPU opzionale)* o STT cloud *(Desktop e Mobile; con sincronizzazione differita su Desktop da Mobile)*.
-- **Lumina Pro:** **Registrazione e trascrizione di lunga durata**, modelli **Riunione / Lezione** e **modelli `.md` personalizzati del vault**, **`[[wikilink]]` automatici** verso note esistenti e **vocabolario personalizzato**.
+- **Gratis (Base):** Registra, carica o trascina audio nella scheda **Studio Vocale** *(continua in una pillola flottante se chiusa)* con **fino a 5 min di trascrizione gratuita** *(le registrazioni più lunghe salvano comunque l'intero audio; i file >5 min richiedono Pro)* e 3 modelli base *(Dettatura letterale, Nota ordinata, Diario giornaliero)*. Include **sottotitoli e note live**, **revisione bozza** *(player con timestamp cliccabili, anteprima/modifica, riformattazione istantanea)*, **3 destinazioni** *(nuova nota, Nota Giornaliera o nota esistente)* e Whisper locale *(Desktop)* o STT cloud *(coda differita su Mobile)*.
+- **Lumina Pro:** Sblocca **trascrizione illimitata e file audio lunghi**, modelli **Riunione / Lezione** e **`.md` personalizzati del vault**, **`[[wikilink]]` automatici** e **vocabolario personalizzato**.
 </details>
 
 <details>
-<summary><b>Source-to-Note — Gratis · Pro</b></summary>
+<summary><b>Fonte in Nota (Source-to-Note) — Gratis · Pro</b></summary>
 
 - **Gratis (Base):** Acquisisci **video YouTube** *(fino a 15 min)*, **pagine web** e **PDF** *(fino a 10 pagine, con selezione dell'intervallo)* — sintetizza **fino a 2 fonti** per esecuzione con 4 modelli integrati *(Ritaglio grezzo, Riassunto IA, Appunti di lezione, Piano d'azione)*, `[[wikilink]]` deterministici, rifinitura rapida della bozza e acquisizione via bookmarklet del browser o URI `obsidian://lumina-capture`.
 - **Lumina Pro:** Combina **fino a 10 fonti** *(nota sintetizzata o creazione in blocco)*, elabora video e PDF senza limiti con **Map-Reduce**, importa **DOCX / EPUB / PPTX** e **playlist YouTube**, sblocca modelli Pro *(Recensione paper, Confronto multi-fonte, Nota atomica)* e **modelli `.md` personalizzati del vault**, e collega le note con **suggerimenti RAG semantici e backlink MOC**.
@@ -179,8 +179,8 @@ Tutte le funzionalità principali di Lumina restano gratuite per sempre e anche 
 | :--- | :--- | :--- |
 | **Confronto Modelli (Split Chat)** | Confronto fianco a fianco di 2 modelli | Fino a **4 modelli**, votazione Blind Arena, prosecuzione dalla risposta scelta ed export Markdown |
 | **Batch Studio** | Elaborazione in blocco fino a 5 note per volta | **Elaborazione dell'intero vault**, applicazione in un clic, prompt personalizzati e monitoraggio automatico cartelle |
-| **AI Voice-to-Note** | Registrazione e trascrizione fino a 5 min (Dettatura letterale e Nota ordinata IA) | **Registrazione e trascrizione lunga**, modelli Riunione / Lezione e `.md` personalizzati, `[[wikilink]]` automatici e vocabolario personalizzato |
-| **Source-to-Note** | Fino a 2 fonti (YouTube ≤15 min, web, PDF ≤10 p.) e 4 modelli base | Fino a **10 fonti** (sintesi o blocco), **Map-Reduce** illimitato, **DOCX/EPUB/PPTX** e playlist YouTube, modelli Pro e `.md` personalizzati, RAG semantico e link MOC |
+| **Voce in Nota IA** | Fino a 5 min di trascrizione gratuita *(oltre i 5 min salva comunque l'audio intero)*, 3 modelli base *(Letterale, Ordinata, Diario)* e revisione bozza | **Trascrizione illimitata e file lunghi**, modelli Riunione / Lezione e `.md` personalizzati, `[[wikilink]]` automatici e vocabolario personalizzato |
+| **Fonte in Nota** | Fino a 2 fonti (YouTube ≤15 min, web, PDF ≤10 p.) e 4 modelli base | Fino a **10 fonti** (sintesi o blocco), **Map-Reduce** illimitato, **DOCX/EPUB/PPTX** e playlist YouTube, modelli Pro e `.md` personalizzati, RAG semantico e link MOC |
 | **Salute del vault** | Punteggio di salute e scansione completa in 5 categorie (duplicati, orfane, link interrotti, tag/meta, attività sospese) | **Unione intelligente IA** (con migrazione backlink), correzione massiva link e tag, recupero orfane, Report di pulizia IA e ripristino in un clic |
 | **Ricerca Approfondita** | Ricerca Quick 1 round (≤3 sotto-domande, ≤8 note + 5 snippet web), 2 modelli base e verifica citazioni | Analisi lacune multi-round **Standard e Deep** (≤8 sotto-domande), fino a **40 note + 20 pagine web complete**, modelli Pro e `.md` personalizzati, callout conflitti/lacune e backlink MOC |
 | **Nota Giornaliera IA** | Briefing mattutino, riepilogo serale, retrospettiva settimanale (≤7 giorni), sync Memoria IA e annullamento | Retrospettive **mensili e personalizzate (≤90 giorni)** con **Map-Reduce**, più **modelli `.md` personalizzati** per briefing e retrospettive |
