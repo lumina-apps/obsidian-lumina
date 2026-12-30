@@ -203,10 +203,13 @@ export function resolveTargetFiles(
 		config.orphanFilter === 'isolated' || config.orphanFilter === 'no-backlinks'
 			? config.orphanFilter
 			: null;
-	const applyHealthIgnore = Boolean(orphanMode || config.applyHealthIgnoreRules);
+	const applyHealthIgnore =
+		config.applyHealthIgnoreRules !== undefined
+			? config.applyHealthIgnoreRules
+			: Boolean(orphanMode);
 	const linkCounts = orphanMode ? buildVaultLinkCounts(app) : null;
 	const ignoredOrphanPaths =
-		orphanMode && orphanPreferences?.ignoredPaths
+		applyHealthIgnore && orphanMode && orphanPreferences?.ignoredPaths
 			? new Set(orphanPreferences.ignoredPaths.map((p) => normalizePath(p)))
 			: null;
 	const ignoredOrphanFolders = applyHealthIgnore
@@ -221,9 +224,10 @@ export function resolveTargetFiles(
 			continue;
 		}
 
-		// 볼트 건강검진 제외 규칙 및 고아노트 필터 적용
+		const normPath = applyHealthIgnore || orphanMode ? normalizePath(file.path) : '';
+
+		// 볼트 건강검진 제외 규칙 적용 (무시 폴더·무시 태그·고아 개별 무시 경로)
 		if (applyHealthIgnore) {
-			const normPath = normalizePath(file.path);
 			if (
 				ignoredOrphanPaths?.has(normPath) ||
 				matchesAnyFolderPrefix(normPath, ignoredOrphanFolders) ||
@@ -232,13 +236,15 @@ export function resolveTargetFiles(
 				skippedCount++;
 				continue;
 			}
-			if (orphanMode && linkCounts) {
-				const inCount = linkCounts.inlinks.get(normPath) ?? 0;
-				const outCount = linkCounts.outlinks.get(normPath) ?? 0;
-				if (!isOrphanByCounts(inCount, outCount, orphanMode)) {
-					skippedCount++;
-					continue;
-				}
+		}
+
+		// 고아노트 연결 상태 필터 (완전 고립 / 백링크 없음)
+		if (orphanMode && linkCounts) {
+			const inCount = linkCounts.inlinks.get(normPath) ?? 0;
+			const outCount = linkCounts.outlinks.get(normPath) ?? 0;
+			if (!isOrphanByCounts(inCount, outCount, orphanMode)) {
+				skippedCount++;
+				continue;
 			}
 		}
 

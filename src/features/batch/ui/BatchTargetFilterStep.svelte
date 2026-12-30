@@ -7,6 +7,7 @@
 	import { icon } from "../../../shared/utils/iconAction";
 
 	const LIST_PAGE_SIZE = 50;
+	const MAX_INLINE_IGNORED_ENTRIES = 5;
 
 	let {
 		scopeConfig,
@@ -15,6 +16,7 @@
 		isLocalOnlyRecipe,
 		isSummaryFiltering = false,
 		vaultFolders,
+		healthIgnoredEntries = [],
 		showSkipExistingCheckbox,
 		matchedFiles = [],
 		matchedCount,
@@ -29,6 +31,7 @@
 		isLocalOnlyRecipe: boolean;
 		isSummaryFiltering?: boolean;
 		vaultFolders: string[];
+		healthIgnoredEntries?: string[];
 		showSkipExistingCheckbox: boolean;
 		matchedFiles?: TFile[];
 		matchedCount: number;
@@ -41,12 +44,20 @@
 	let isListExpanded = $state(false);
 	let visibleListCount = $state(LIST_PAGE_SIZE);
 
-	const isOrphanFilterActive = $derived(
-		scopeConfig.orphanFilter === "isolated" || scopeConfig.orphanFilter === "no-backlinks",
-	);
-	const effectiveHealthIgnoreChecked = $derived(
-		isOrphanFilterActive || Boolean(scopeConfig.applyHealthIgnoreRules),
-	);
+	const isHealthIgnoreChecked = $derived(Boolean(scopeConfig.applyHealthIgnoreRules));
+	const healthIgnoreSummaryText = $derived.by(() => {
+		if (healthIgnoredEntries.length === 0) return "";
+		const shown = healthIgnoredEntries.slice(0, MAX_INLINE_IGNORED_ENTRIES).join(", ");
+		const remaining = healthIgnoredEntries.length - MAX_INLINE_IGNORED_ENTRIES;
+		return remaining > 0
+			? $tStore("batchStudio.target.healthIgnoreSummaryMore", {
+					items: shown,
+					more: remaining,
+				})
+			: $tStore("batchStudio.target.healthIgnoreSummary", {
+					items: shown,
+				});
+	});
 	const visibleMatchedFiles = $derived(matchedFiles.slice(0, visibleListCount));
 
 	$effect(() => {
@@ -179,21 +190,31 @@
 		</label>
 	{/if}
 
-	<label
-		class="lumina-batch-checkbox-row lumina-batch-health-ignore-row"
-		class:is-disabled={isRunningOrPaused || isOrphanFilterActive}
-	>
-		<input
-			type="checkbox"
-			disabled={isRunningOrPaused || isOrphanFilterActive}
-			checked={effectiveHealthIgnoreChecked}
-			onchange={(e) =>
-				setBatchScopeConfig({
-					applyHealthIgnoreRules: (e.currentTarget as HTMLInputElement).checked,
-				})}
-		/>
-		<span>{$tStore("batchStudio.target.applyHealthIgnoreRules")}</span>
-	</label>
+	<div class="lumina-batch-health-ignore-block" class:is-disabled={isRunningOrPaused}>
+		<label
+			class="lumina-batch-checkbox-row lumina-batch-health-ignore-row"
+			class:is-disabled={isRunningOrPaused}
+		>
+			<input
+				type="checkbox"
+				disabled={isRunningOrPaused}
+				checked={isHealthIgnoreChecked}
+				onchange={(e) =>
+					setBatchScopeConfig({
+						applyHealthIgnoreRules: (e.currentTarget as HTMLInputElement).checked,
+					})}
+			/>
+			<span>{$tStore("batchStudio.target.applyHealthIgnoreRules")}</span>
+		</label>
+		{#if isHealthIgnoreChecked && healthIgnoreSummaryText}
+			<div
+				class="lumina-batch-health-ignore-summary"
+				title={healthIgnoredEntries.join(", ")}
+			>
+				{healthIgnoreSummaryText}
+			</div>
+		{/if}
+	</div>
 
 	<div class="lumina-batch-field-row">
 		<span class="lumina-batch-row-label">
@@ -222,7 +243,11 @@
 				class:is-active={scopeConfig.orphanFilter === "isolated"}
 				disabled={isRunningOrPaused}
 				title={$tStore("batchStudio.orphans.modeIsolatedTooltip")}
-				onclick={() => setBatchScopeConfig({ orphanFilter: "isolated" })}
+				onclick={() =>
+					setBatchScopeConfig({
+						orphanFilter: "isolated",
+						applyHealthIgnoreRules: true,
+					})}
 			>
 				{$tStore("batchStudio.target.orphanFilterIsolated")}
 			</button>
@@ -233,7 +258,11 @@
 				class:is-active={scopeConfig.orphanFilter === "no-backlinks"}
 				disabled={isRunningOrPaused}
 				title={$tStore("batchStudio.orphans.modeNoBacklinksTooltip")}
-				onclick={() => setBatchScopeConfig({ orphanFilter: "no-backlinks" })}
+				onclick={() =>
+					setBatchScopeConfig({
+						orphanFilter: "no-backlinks",
+						applyHealthIgnoreRules: true,
+					})}
 			>
 				{$tStore("batchStudio.target.orphanFilterNoBacklinks")}
 			</button>
@@ -296,18 +325,22 @@
 			<div class="lumina-batch-target-list">
 				{#each visibleMatchedFiles as file (file.path)}
 					{@const folder = getFolderLabel(file.path)}
-					<button
-						type="button"
-						class="lumina-batch-target-list__item"
-						title={`${$tStore("common.openNote")}: ${file.path}`}
-						onclick={() => onOpenNote?.(file.path)}
-					>
-						<span class="lumina-batch-target-list__icon" use:icon={"file-text"}></span>
-						<span class="lumina-batch-target-list__name">{file.basename}</span>
+					<div class="lumina-batch-target-list__item">
+						<button
+							type="button"
+							class="lumina-batch-target-list__link"
+							title={`${$tStore("common.openNote")}: ${file.path}`}
+							onclick={() => onOpenNote?.(file.path)}
+						>
+							<span class="lumina-batch-target-list__icon" use:icon={"file-text"}></span>
+							<span class="lumina-batch-target-list__name">{file.basename}</span>
+						</button>
 						{#if folder}
-							<span class="lumina-batch-target-list__folder">{folder}</span>
+							<span class="lumina-batch-target-list__folder" title={folder}>
+								{folder}
+							</span>
 						{/if}
-					</button>
+					</div>
 				{/each}
 				{#if matchedFiles.length > visibleMatchedFiles.length}
 					<button
@@ -455,6 +488,28 @@
 		cursor: not-allowed;
 	}
 
+	.lumina-batch-health-ignore-block {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	.lumina-batch-health-ignore-block.is-disabled {
+		opacity: 0.55;
+	}
+
+	.lumina-batch-health-ignore-block.is-disabled .lumina-batch-checkbox-row {
+		opacity: 1;
+	}
+
+	.lumina-batch-health-ignore-summary {
+		padding-left: 20px;
+		font-size: 11px;
+		color: var(--text-muted);
+		line-height: 1.35;
+		word-break: break-word;
+	}
+
 	.lumina-batch-target-summary {
 		padding: 8px 10px;
 		border-radius: 6px;
@@ -518,7 +573,7 @@
 		margin-top: 8px;
 		padding-top: 8px;
 		border-top: 1px solid var(--background-modifier-border);
-		max-height: 200px;
+		max-height: 220px;
 		overflow-y: auto;
 		display: flex;
 		flex-direction: column;
@@ -528,11 +583,29 @@
 	.lumina-batch-target-list__item {
 		display: flex;
 		align-items: center;
-		gap: 6px;
+		justify-content: space-between;
+		gap: 10px;
 		width: 100%;
-		padding: 4px 6px;
-		border: none;
+		padding: 3px 6px;
 		border-radius: 4px;
+		min-height: 26px;
+	}
+
+	.lumina-batch-target-list__item:hover {
+		background: var(--background-modifier-hover);
+	}
+
+	.lumina-batch-target-list__link {
+		display: inline-flex;
+		align-items: center;
+		justify-content: flex-start;
+		gap: 5px;
+		flex: 0 1 auto;
+		min-width: 0;
+		max-width: 100%;
+		padding: 1px 2px;
+		border: none;
+		border-radius: 3px;
 		background: transparent;
 		box-shadow: none;
 		color: var(--text-normal);
@@ -541,11 +614,11 @@
 		height: auto;
 	}
 
-	.lumina-batch-target-list__item:hover {
-		background: var(--background-modifier-hover);
+	.lumina-batch-target-list__link:hover {
+		color: var(--interactive-accent);
 	}
 
-	.lumina-batch-target-list__item:hover .lumina-batch-target-list__name {
+	.lumina-batch-target-list__link:hover .lumina-batch-target-list__name {
 		color: var(--interactive-accent);
 		text-decoration: underline;
 	}
@@ -557,6 +630,10 @@
 		color: var(--text-muted);
 	}
 
+	.lumina-batch-target-list__link:hover .lumina-batch-target-list__icon {
+		color: var(--interactive-accent);
+	}
+
 	.lumina-batch-target-list__icon :global(svg) {
 		width: 13px;
 		height: 13px;
@@ -565,18 +642,22 @@
 	.lumina-batch-target-list__name {
 		font-size: 12px;
 		font-weight: 500;
+		line-height: 1.3;
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
 
 	.lumina-batch-target-list__folder {
+		flex: 0 1 auto;
+		max-width: 45%;
 		font-size: 11px;
+		line-height: 1.25;
 		color: var(--text-muted);
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
-		min-width: 0;
+		text-align: right;
 	}
 
 	.lumina-batch-target-list__more {

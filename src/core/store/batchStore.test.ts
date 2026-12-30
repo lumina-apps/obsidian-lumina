@@ -152,10 +152,12 @@ describe('batchStore', () => {
 		expect(getBatchState().activeMainTab).toBe('workspace');
 		expect(getBatchState().isConfigCollapsed).toBe(false);
 		expect(getBatchState().scopeConfig.orphanFilter).toBe('no-backlinks');
+		expect(getBatchState().scopeConfig.applyHealthIgnoreRules).toBe(true);
 
 		patchBatchState({ runState: 'running' });
 		expect(sendOrphansToWorkspace('isolated')).toBe(false);
 		expect(getBatchState().scopeConfig.orphanFilter).toBe('no-backlinks');
+		expect(getBatchState().scopeConfig.applyHealthIgnoreRules).toBe(true);
 	});
 
 	it('sendFrontmatterMissingToWorkspace는 대기 상태에서 frontmatter 레시피로 전환하고 실행 중엔 거부한다', () => {

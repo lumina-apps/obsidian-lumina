@@ -31,12 +31,18 @@
 	const isProHealth = hasProFeature("vault-health");
 	const PAGE_SIZE = 50;
 
+	let subTab = $state<"tasks" | "inbox">("tasks");
 	let expandedTasks = $state<Record<string, LoadedStaleTaskLine[]>>({});
 	let visibleCount = $state(PAGE_SIZE);
-	const visibleItems = $derived(items.slice(0, visibleCount));
+
+	const taskItems = $derived(items.filter((item) => item.pendingTaskCount > 0));
+	const inboxItems = $derived(items.filter((item) => item.isInboxNote));
+	const activeItems = $derived(subTab === "tasks" ? taskItems : inboxItems);
+	const visibleItems = $derived(activeItems.slice(0, visibleCount));
 
 	$effect(() => {
 		void items;
+		void subTab;
 		visibleCount = PAGE_SIZE;
 	});
 
@@ -45,7 +51,6 @@
 	let selectedInboxPaths = $state<Set<string>>(new Set());
 	let inboxTargetFolder = $state(DEFAULT_INBOX_ARCHIVE_FOLDER);
 
-	const inboxItems = $derived(items.filter((item) => item.isInboxNote));
 	const vaultFolders = $derived.by(() => {
 		void items;
 		return listVaultFolders(plugin.app);
@@ -115,9 +120,30 @@
 </script>
 
 <div class="lumina-health-pane">
+	<div class="lumina-health-subtabs">
+		<button
+			type="button"
+			class="lumina-health-subtab"
+			class:is-active={subTab === "tasks"}
+			data-subtab="tasks"
+			onclick={() => (subTab = "tasks")}
+		>
+			{$tStore("vaultHealth.staleSubTabTasks")} ({taskItems.length})
+		</button>
+		<button
+			type="button"
+			class="lumina-health-subtab"
+			class:is-active={subTab === "inbox"}
+			data-subtab="inbox"
+			onclick={() => (subTab = "inbox")}
+		>
+			{$tStore("vaultHealth.staleSubTabInbox")} ({inboxItems.length})
+		</button>
+	</div>
+
 	<div class="lumina-health-toolbar">
 		<span class="lumina-health-toolbar__count">
-			{$tStore("vaultHealth.issuesCount", { count: items.length })}
+			{$tStore("vaultHealth.issuesCount", { count: activeItems.length })}
 		</span>
 		<div class="lumina-health-toolbar__actions">
 			<button
@@ -133,16 +159,21 @@
 	</div>
 
 	{#if showSettings}
-		<HealthStaleSettingsSection {plugin} {vaultFolders} {onRescan} />
+		<HealthStaleSettingsSection
+			{plugin}
+			{vaultFolders}
+			showInboxFolders={subTab === "inbox"}
+			{onRescan}
+		/>
 	{/if}
 
-	{#if items.length === 0}
+	{#if activeItems.length === 0}
 		<div class="lumina-health-empty">
 			<span class="lumina-health-empty__icon" use:icon={"check-circle"}></span>
 			<p>{$tStore("vaultHealth.emptyCategory")}</p>
 		</div>
 	{:else}
-		{#if inboxItems.length > 0}
+		{#if subTab === "inbox" && inboxItems.length > 0}
 			<HealthInboxMoveSection
 				{plugin}
 				isProHealth={$isProHealth}
@@ -162,7 +193,7 @@
 				<article class="lumina-health-item">
 					<div class="lumina-health-item__top">
 						<div class="lumina-health-item__title-wrap">
-							{#if item.isInboxNote}
+							{#if subTab === "inbox"}
 								<input
 									type="checkbox"
 									class="lumina-health-checkbox"
@@ -181,7 +212,7 @@
 						</div>
 
 						<div class="lumina-health-badges">
-							{#if item.isInboxNote}
+							{#if subTab === "tasks" && item.isInboxNote}
 								<span class="lumina-health-pill is-inbox">
 									{$tStore("vaultHealth.inboxBadge")}
 								</span>
@@ -225,7 +256,7 @@
 					{/if}
 				</article>
 			{/each}
-			{#if items.length > visibleItems.length}
+			{#if activeItems.length > visibleItems.length}
 				<div class="lumina-health-more-row">
 					<button
 						type="button"
@@ -233,7 +264,7 @@
 						onclick={() => (visibleCount += PAGE_SIZE)}
 					>
 						{$tStore("vaultHealth.showMoreBtn", {
-							count: items.length - visibleItems.length,
+							count: activeItems.length - visibleItems.length,
 						})}
 					</button>
 				</div>
@@ -250,6 +281,31 @@
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
+	}
+
+	.lumina-health-subtabs {
+		display: flex;
+		gap: 6px;
+		max-width: 960px;
+		width: 100%;
+		margin: 0 auto;
+	}
+
+	.lumina-health-subtab {
+		padding: 5px 12px;
+		border-radius: 6px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-secondary);
+		color: var(--text-muted);
+		font-size: 12px;
+		cursor: pointer;
+	}
+
+	.lumina-health-subtab.is-active {
+		border-color: var(--interactive-accent);
+		background: color-mix(in srgb, var(--interactive-accent) 16%, transparent);
+		color: var(--text-normal);
+		font-weight: 600;
 	}
 
 	.lumina-health-toolbar {

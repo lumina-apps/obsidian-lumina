@@ -1633,9 +1633,11 @@
       "folderRequiredHint": "請選擇目標資料夾。",
       "filteringSummary": "正在檢查是否已有摘要標註...",
       "minCharsTooltip": "預覽依檔案大小（位元組）快速估算；執行時依不含 frontmatter 的內文字數判斷。設為 0 可關閉最小長度限制。",
-      "applyHealthIgnoreRules": "套用知識庫健檢的忽略資料夾與標籤",
+      "applyHealthIgnoreRules": "排除知識庫健檢忽略的資料夾與標籤筆記",
       "showMatchedListBtn": "檢視目標清單 ({{count}})",
-      "hideMatchedListBtn": "收合清單"
+      "hideMatchedListBtn": "收合清單",
+      "healthIgnoreSummary": "已排除: {{items}}",
+      "healthIgnoreSummaryMore": "已排除: {{items}} 等另 {{more}} 項"
     },
     "options": {
       "sectionTitle": "2. 任務選項與單篇預覽",
@@ -2368,7 +2370,7 @@
     "duplicatesTab": "重複筆記",
     "brokenLinksTab": "失效連結",
     "tagsTab": "標籤與中繼資料",
-    "staleTasksTab": "滯留任務",
+    "staleTasksTab": "任務與收件匣",
     "scoreLabel": "庫健康評分",
     "issuesCount": "發現 {{count}} 項問題",
     "allClean": "您的知識庫狀態極佳！",
@@ -2391,6 +2393,8 @@
     "tagNoChangesNotice": "此標籤組無需修改。",
     "tagSubTabFragmented": "碎片化標籤",
     "tagSubTabFrontmatter": "缺少 Frontmatter",
+    "staleSubTabTasks": "滯留任務",
+    "staleSubTabInbox": "滯留收件匣",
     "missingKeysLabel": "缺少：{{keys}}",
     "staleDaysLabel": "已滯留 {{days}} 天",
     "inboxBadge": "收件匣",

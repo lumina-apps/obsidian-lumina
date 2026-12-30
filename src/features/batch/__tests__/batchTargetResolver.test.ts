@@ -464,5 +464,21 @@ describe('batchTargetResolver', () => {
 			orphanPrefs,
 		);
 		expect(withoutIgnore.matched).toHaveLength(3);
+
+		// orphanFilter가 켜져 있어도 applyHealthIgnoreRules=false면 제외 폴더·태그 노트도 포함된다
+		const orphanWithoutIgnore = resolveTargetFiles(
+			app,
+			{
+				...DEFAULT_SCOPE,
+				orphanFilter: 'isolated',
+				skipIfAlreadyHasTarget: false,
+				applyHealthIgnoreRules: false,
+			},
+			'frontmatter',
+			DEFAULT_OPTIONS,
+			[],
+			orphanPrefs,
+		);
+		expect(orphanWithoutIgnore.matched).toHaveLength(3);
 	});
 });

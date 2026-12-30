@@ -48,6 +48,7 @@
 		autoModelOptionLabel,
 		onOpenConnectionsSettings,
 		vaultFolders,
+		healthIgnoredEntries = [],
 		moveConfig,
 		resolvedMatchedFiles,
 		resolvedSkippedCount,
@@ -70,6 +71,7 @@
 		autoModelOptionLabel?: string;
 		onOpenConnectionsSettings?: () => void;
 		vaultFolders: string[];
+		healthIgnoredEntries?: string[];
 		moveConfig: FolderMoveConfig;
 		resolvedMatchedFiles: TFile[];
 		resolvedSkippedCount: number;
@@ -300,6 +302,7 @@
 				{isLocalOnlyRecipe}
 				{isSummaryFiltering}
 				{vaultFolders}
+				{healthIgnoredEntries}
 				{showSkipExistingCheckbox}
 				matchedFiles={resolvedMatchedFiles}
 				matchedCount={resolvedMatchedFiles.length}

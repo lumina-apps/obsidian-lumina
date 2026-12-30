@@ -23,6 +23,7 @@
 	} from "../../../shared/ui/StudioTabHeader.svelte";
 	import { toProviderModelValue } from "../../../shared/utils/modelUtils";
 	import { openSettingsTab } from "../../../shared/utils/openSettingsTab";
+	import { resolveEffectiveHealthIgnoredFolders } from "../../../shared/utils/orphanUtils";
 	import { useContainerWidth } from "../../../shared/utils/useContainerWidth.svelte.ts";
 	import { subscribeVaultEvents } from "../../../shared/utils/vaultWatchHelper";
 	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
@@ -161,10 +162,21 @@
 		return listVaultFolders(plugin.app);
 	});
 
+	const orphanPreferences = $derived($settingsStore?.orphanNotes ?? plugin.settings?.orphanNotes);
+
+	// 볼트 건강검진 제외 규칙 활성화 시 실제로 제외되는 폴더·태그 목록
+	const healthIgnoredEntries = $derived.by(() => {
+		const folders = resolveEffectiveHealthIgnoredFolders(orphanPreferences);
+		const tags = (orphanPreferences?.ignoredTags ?? [])
+			.map((tag) => tag.trim().replace(/^#+/, ""))
+			.filter((tag) => tag.length > 0)
+			.map((tag) => `#${tag}`);
+		return [...folders, ...tags];
+	});
+
 	// 필터링된 대상 노트 및 리소스 추산
 	const resolution = $derived.by(() => {
 		void vaultTick;
-		const orphanPreferences = $settingsStore?.orphanNotes ?? plugin.settings?.orphanNotes;
 		return resolveTargetFiles(
 			plugin.app,
 			state.scopeConfig,
@@ -455,6 +467,7 @@
 			{autoModelOptionLabel}
 			onOpenConnectionsSettings={openConnectionsSettings}
 			{vaultFolders}
+			{healthIgnoredEntries}
 			{moveConfig}
 			{resolvedMatchedFiles}
 			{resolvedSkippedCount}

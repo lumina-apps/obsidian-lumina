@@ -912,6 +912,9 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 		flushSync();
 		expect(contentEl.textContent).toContain('오래된 미완료 태스크');
 
+		(contentEl.querySelector('.lumina-health-subtab[data-subtab="inbox"]') as HTMLButtonElement).click();
+		flushSync();
+
 		const inboxMoveBtn = Array.from(contentEl.querySelectorAll('button')).find((b) =>
 			b.textContent?.includes(t('vaultHealth.inboxMoveBtn', { count: 0 })),
 		) as HTMLButtonElement;
@@ -1052,6 +1055,8 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 		).toBe(true);
 
 		(contentEl.querySelector('[data-tab="stale-tasks"]') as HTMLButtonElement).click();
+		flushSync();
+		(contentEl.querySelector('.lumina-health-subtab[data-subtab="inbox"]') as HTMLButtonElement).click();
 		flushSync();
 
 		// 2) 인박스 미선택 시 이동 버튼 비활성 -> 체크박스 선택 시 활성화
@@ -1369,6 +1374,8 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 		flushSync();
 
 		(contentEl.querySelector('[data-tab="stale-tasks"]') as HTMLButtonElement).click();
+		flushSync();
+		(contentEl.querySelector('.lumina-health-subtab[data-subtab="inbox"]') as HTMLButtonElement).click();
 		flushSync();
 
 		const checkboxA = contentEl.querySelector('.lumina-health-checkbox') as HTMLInputElement;

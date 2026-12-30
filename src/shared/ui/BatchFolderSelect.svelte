@@ -438,6 +438,7 @@
 	.lumina-folder-select__option {
 		display: flex;
 		align-items: center;
+		justify-content: flex-start;
 		gap: 6px;
 		width: 100%;
 		padding: 5px 8px;

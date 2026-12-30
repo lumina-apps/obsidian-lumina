@@ -1633,9 +1633,11 @@
       "folderRequiredHint": "Bitte wähle einen Zielordner aus.",
       "filteringSummary": "Vorhandene Zusammenfassungs-Callouts werden geprüft...",
       "minCharsTooltip": "Die Vorschau filtert schnell nach Dateigröße (Bytes); die Ausführung prüft die Textlänge ohne Frontmatter. 0 deaktiviert die Mindestlänge.",
-      "applyHealthIgnoreRules": "Ignorierte Ordner & Tags aus Vault-Check anwenden",
+      "applyHealthIgnoreRules": "Ignorierte Ordner & Tags aus Vault-Check ausschließen",
       "showMatchedListBtn": "Notizen anzeigen ({{count}})",
-      "hideMatchedListBtn": "Liste ausblenden"
+      "hideMatchedListBtn": "Liste ausblenden",
+      "healthIgnoreSummary": "Ausgeschlossen: {{items}}",
+      "healthIgnoreSummaryMore": "Ausgeschlossen: {{items}} +{{more}} weitere"
     },
     "options": {
       "sectionTitle": "2. Rezeptoptionen & Beispielvorschau",
@@ -2368,7 +2370,7 @@
     "duplicatesTab": "Duplikate",
     "brokenLinksTab": "Defekte Links",
     "tagsTab": "Tags & Meta",
-    "staleTasksTab": "Alte Aufgaben",
+    "staleTasksTab": "Aufgaben & Posteingang",
     "scoreLabel": "Vault-Gesundheitswert",
     "issuesCount": "{{count}} Probleme gefunden",
     "allClean": "Ihr Vault ist in hervorragendem Zustand!",
@@ -2391,6 +2393,8 @@
     "tagNoChangesNotice": "Keine Änderungen für diese Tag-Gruppe nötig.",
     "tagSubTabFragmented": "Fragmentierte Tags",
     "tagSubTabFrontmatter": "Fehlendes Frontmatter",
+    "staleSubTabTasks": "Alte Aufgaben",
+    "staleSubTabInbox": "Alter Posteingang",
     "missingKeysLabel": "Fehlt: {{keys}}",
     "staleDaysLabel": "{{days}} Tage alt",
     "inboxBadge": "POSTEINGANG",

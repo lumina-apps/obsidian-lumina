@@ -1624,6 +1624,8 @@ export interface TranslationBatchStudioTarget {
   orphanFilterIsolated: string;
   orphanFilterNoBacklinks: string;
   applyHealthIgnoreRules: string;
+  healthIgnoreSummary: string;
+  healthIgnoreSummaryMore: string;
   showMatchedListBtn: string;
   hideMatchedListBtn: string;
 }
@@ -2402,6 +2404,8 @@ export interface TranslationVaultHealth {
   tagNoChangesNotice: string;
   tagSubTabFragmented: string;
   tagSubTabFrontmatter: string;
+  staleSubTabTasks: string;
+  staleSubTabInbox: string;
   missingKeysLabel: string;
   staleDaysLabel: string;
   staleDaysTooltip: string;

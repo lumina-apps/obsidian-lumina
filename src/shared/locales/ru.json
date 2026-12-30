@@ -1633,9 +1633,11 @@
       "folderRequiredHint": "Выберите целевую папку.",
       "filteringSummary": "Проверка существующих callout-сводок...",
       "minCharsTooltip": "Предпросмотр быстро фильтрует по размеру файла (байты); выполнение проверяет длину текста без frontmatter. Значение 0 отключает минимум.",
-      "applyHealthIgnoreRules": "Применять игнорируемые папки и теги проверки хранилища",
+      "applyHealthIgnoreRules": "Исключить заметки из игнорируемых папок и тегов проверки хранилища",
       "showMatchedListBtn": "Показать заметки ({{count}})",
-      "hideMatchedListBtn": "Скрыть список"
+      "hideMatchedListBtn": "Скрыть список",
+      "healthIgnoreSummary": "Исключено: {{items}}",
+      "healthIgnoreSummaryMore": "Исключено: {{items}} и ещё {{more}}"
     },
     "options": {
       "sectionTitle": "2. Параметры и тест на 1 заметке",
@@ -2368,7 +2370,7 @@
     "duplicatesTab": "Дубликаты",
     "brokenLinksTab": "Битые ссылки",
     "tagsTab": "Теги и мета",
-    "staleTasksTab": "Старые задачи",
+    "staleTasksTab": "Задачи и Входящие",
     "scoreLabel": "Оценка здоровья",
     "issuesCount": "Найдено проблем: {{count}}",
     "allClean": "Ваше хранилище в отличном состоянии!",
@@ -2391,6 +2393,8 @@
     "tagNoChangesNotice": "Для этой группы изменений не требуется.",
     "tagSubTabFragmented": "Разрозненные теги",
     "tagSubTabFrontmatter": "Без Frontmatter",
+    "staleSubTabTasks": "Старые задачи",
+    "staleSubTabInbox": "Старые входящие",
     "missingKeysLabel": "Нет: {{keys}}",
     "staleDaysLabel": "{{days}} дн.",
     "inboxBadge": "ВХОДЯЩИЕ",

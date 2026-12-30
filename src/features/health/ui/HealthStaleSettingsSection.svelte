@@ -18,10 +18,12 @@
 	let {
 		plugin,
 		vaultFolders,
+		showInboxFolders = true,
 		onRescan,
 	}: {
 		plugin: LuminaPlugin;
 		vaultFolders: string[];
+		showInboxFolders?: boolean;
 		onRescan?: (opts?: { waitForMetadata?: boolean }) => void;
 	} = $props();
 
@@ -100,48 +102,52 @@
 			</div>
 		</label>
 
-		<div class="lumina-health-field">
-			<span>{$tStore("vaultHealth.inboxFoldersSettingLabel")}</span>
-			<div class="lumina-health-inline-add">
-				<BatchFolderSelect
-					folders={availableInboxFolders}
-					value={inboxFolderInput}
-					placeholder="Inbox"
-					onChange={(val) => (inboxFolderInput = val)}
-					onSelect={(selected) => handleAddInboxFolder(selected)}
-					onEnter={() => handleAddInboxFolder()}
-				/>
-				{#if inboxFolderInput.trim()}
-					<button
-						type="button"
-						class="lumina-health-btn"
-						onclick={() => handleAddInboxFolder()}
-					>
-						{$tStore("common.add")}
-					</button>
-				{/if}
+		{#if showInboxFolders}
+			<div class="lumina-health-field">
+				<span>{$tStore("vaultHealth.inboxFoldersSettingLabel")}</span>
+				<div class="lumina-health-inline-add">
+					<BatchFolderSelect
+						folders={availableInboxFolders}
+						value={inboxFolderInput}
+						placeholder="Inbox"
+						onChange={(val) => (inboxFolderInput = val)}
+						onSelect={(selected) => handleAddInboxFolder(selected)}
+						onEnter={() => handleAddInboxFolder()}
+					/>
+					{#if inboxFolderInput.trim()}
+						<button
+							type="button"
+							class="lumina-health-btn"
+							onclick={() => handleAddInboxFolder()}
+						>
+							{$tStore("common.add")}
+						</button>
+					{/if}
+				</div>
 			</div>
-		</div>
+		{/if}
 	</div>
 
-	{#if healthPrefs.inboxFolders.length > 0}
-		<div class="lumina-health-chip-list">
-			{#each healthPrefs.inboxFolders as folder (folder)}
-				<span class="lumina-health-chip">
-					<span>{folder}</span>
-					<button
-						type="button"
-						class="lumina-health-chip__remove"
-						onclick={() => handleRemoveInboxFolder(folder)}
-						aria-label="Remove folder"
-					>
-						×
-					</button>
-				</span>
-			{/each}
-		</div>
+	{#if showInboxFolders}
+		{#if healthPrefs.inboxFolders.length > 0}
+			<div class="lumina-health-chip-list">
+				{#each healthPrefs.inboxFolders as folder (folder)}
+					<span class="lumina-health-chip">
+						<span>{folder}</span>
+						<button
+							type="button"
+							class="lumina-health-chip__remove"
+							onclick={() => handleRemoveInboxFolder(folder)}
+							aria-label="Remove folder"
+						>
+							×
+						</button>
+					</span>
+				{/each}
+			</div>
+		{/if}
+		<div class="lumina-health-muted">{$tStore("vaultHealth.inboxFoldersAutoHint")}</div>
 	{/if}
-	<div class="lumina-health-muted">{$tStore("vaultHealth.inboxFoldersAutoHint")}</div>
 </section>
 
 <style>

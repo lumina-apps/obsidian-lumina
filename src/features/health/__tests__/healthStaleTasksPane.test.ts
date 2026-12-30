@@ -13,18 +13,32 @@ import type { StaleTaskFileItem } from '../../../shared/types/health.types';
 import { DEFAULT_PROJECT_ID, type ProjectConfig } from '../../../shared/types/project.types';
 import HealthStaleTasksPane from '../ui/HealthStaleTasksPane.svelte';
 
-function makeStaleItem(path: string, isInboxNote = true): StaleTaskFileItem {
+function makeStaleItem(
+	path: string,
+	isInboxNote = true,
+	pendingTaskCount = 1,
+): StaleTaskFileItem {
 	const basename = (path.split('/').pop() ?? path).replace(/\.md$/i, '');
+	const folder = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
 	return {
 		path,
 		basename,
-		folder: 'Inbox',
+		folder,
 		ageDays: 45,
 		mtime: Date.now() - 45 * 86_400_000,
-		pendingTaskCount: 1,
-		taskLines: [1],
+		pendingTaskCount,
+		taskLines: pendingTaskCount > 0 ? [1] : [],
 		isInboxNote,
 	};
+}
+
+function switchToSubTab(container: HTMLElement, subTab: 'tasks' | 'inbox'): void {
+	const btn = container.querySelector(
+		`.lumina-health-subtab[data-subtab="${subTab}"]`,
+	) as HTMLButtonElement;
+	expect(btn).not.toBeNull();
+	btn.click();
+	flushSync();
 }
 
 function makeProject(id: string, name: string): ProjectConfig {
@@ -95,6 +109,57 @@ describe('HealthStaleTasksPane 섹션 분리 및 수명주기', () => {
 		} as unknown as LuminaPlugin;
 	}
 
+	it('미완료 태스크와 방치된 인박스 서브탭이 항목·액션·설정을 분리해 표시한다', async () => {
+		const plugin = createPlugin();
+		const items = [
+			makeStaleItem('Projects/todo.md', false, 2),
+			makeStaleItem('Inbox/memo.md', true, 0),
+			makeStaleItem('Inbox/both.md', true, 1),
+		];
+		const component = mount(HealthStaleTasksPane, {
+			target: container,
+			props: { plugin, items },
+		});
+		flushSync();
+
+		// 기본 서브탭(미완료 태스크): pendingTaskCount > 0인 2건만 표시, 인박스 이관 UI/체크박스 비노출
+		const tasksTabBtn = container.querySelector(
+			'.lumina-health-subtab[data-subtab="tasks"]',
+		) as HTMLButtonElement;
+		const inboxTabBtn = container.querySelector(
+			'.lumina-health-subtab[data-subtab="inbox"]',
+		) as HTMLButtonElement;
+		expect(tasksTabBtn.textContent).toContain('(2)');
+		expect(inboxTabBtn.textContent).toContain('(2)');
+		expect(container.querySelectorAll('.lumina-health-item')).toHaveLength(2);
+		expect(container.textContent).toContain('Projects/todo.md');
+		expect(container.textContent).toContain('Inbox/both.md');
+		expect(container.textContent).not.toContain('Inbox/memo.md');
+		expect(container.querySelector('.lumina-health-checkbox')).toBeNull();
+		expect(container.querySelector('.lumina-health-select-all')).toBeNull();
+
+		// 태스크 서브탭의 스캔 설정에는 방치 기준만 보이고 추가 인박스 폴더는 숨김
+		const settingsBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+			b.textContent?.includes(t('vaultHealth.settingsToggleBtn')),
+		) as HTMLButtonElement;
+		settingsBtn.click();
+		flushSync();
+		expect(container.querySelector('input.lumina-health-number-input')).not.toBeNull();
+		expect(container.querySelector('.lumina-health-inline-add')).toBeNull();
+
+		// 인박스 서브탭 전환: isInboxNote인 2건만 표시, 체크박스·이관 UI·추가 인박스 폴더 설정 노출
+		switchToSubTab(container, 'inbox');
+		expect(container.querySelectorAll('.lumina-health-item')).toHaveLength(2);
+		expect(container.textContent).toContain('Inbox/memo.md');
+		expect(container.textContent).toContain('Inbox/both.md');
+		expect(container.textContent).not.toContain('Projects/todo.md');
+		expect(container.querySelectorAll('.lumina-health-item .lumina-health-checkbox')).toHaveLength(2);
+		expect(container.querySelector('.lumina-health-select-all')).not.toBeNull();
+		expect(container.querySelector('.lumina-health-inline-add')).not.toBeNull();
+
+		await unmount(component);
+	});
+
 	it('방치 할 일 탭에는 중복된 AI 정리 리포트 버튼이 노출되지 않는다', async () => {
 		const plugin = createPlugin();
 		const component = mount(HealthStaleTasksPane, {
@@ -119,6 +184,7 @@ describe('HealthStaleTasksPane 섹션 분리 및 수명주기', () => {
 			props: { plugin, items },
 		});
 		flushSync();
+		switchToSubTab(container, 'inbox');
 
 		const cb = container.querySelector('.lumina-health-checkbox') as HTMLInputElement;
 		cb.checked = true;
@@ -145,6 +211,7 @@ describe('HealthStaleTasksPane 섹션 분리 및 수명주기', () => {
 			props: { plugin, items: [makeStaleItem('Inbox/stale.md')], onRescan },
 		});
 		flushSync();
+		switchToSubTab(container, 'inbox');
 
 		const settingsBtn = Array.from(container.querySelectorAll('button')).find((b) =>
 			b.textContent?.includes(t('vaultHealth.settingsToggleBtn')),
@@ -201,6 +268,7 @@ describe('HealthStaleTasksPane 섹션 분리 및 수명주기', () => {
 			props: { plugin, items: [makeStaleItem('Inbox/stale.md')] },
 		});
 		flushSync();
+		switchToSubTab(container, 'inbox');
 
 		const watchBtn = Array.from(container.querySelectorAll('button')).find((b) =>
 			b.textContent?.includes(t('vaultHealth.inboxWatchRuleBtn')),
@@ -224,6 +292,7 @@ describe('HealthStaleTasksPane 섹션 분리 및 수명주기', () => {
 			props: { plugin, items },
 		});
 		flushSync();
+		switchToSubTab(container, 'inbox');
 
 		const selectAllCb = container.querySelector(
 			'.lumina-health-select-all input[type="checkbox"]',

@@ -394,6 +394,7 @@ export function sendOrphansToWorkspace(mode: 'isolated' | 'no-backlinks'): boole
 			scopeConfig: {
 				...state.scopeConfig,
 				orphanFilter: mode,
+				applyHealthIgnoreRules: true,
 			},
 		};
 	});

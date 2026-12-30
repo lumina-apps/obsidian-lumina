@@ -924,6 +924,7 @@ describe('BatchStudioPanel Phase 2 UI 테스트 (TGT-09, APP-07, APP-12, APP-13)
 				ignoredTags: [],
 			}),
 			ignoredFolders: ['Drafts'],
+			ignoredTags: ['moc'],
 		};
 
 		patchBatchState({
@@ -953,18 +954,29 @@ describe('BatchStudioPanel Phase 2 UI 테스트 (TGT-09, APP-07, APP-12, APP-13)
 		expect(toggleBtn.textContent).toContain('(1)');
 		expect(container.querySelector('.lumina-batch-target-list')).toBeNull();
 
-		// 목록 펼치기 후 노트 클릭 시 openLinkText 호출
+		// 목록 펼치기 후 행 자체 클릭은 무시되고, 파일명 링크 버튼 클릭 시에만 openLinkText 호출
 		toggleBtn.click();
 		flushSync();
-		const listItems = container.querySelectorAll<HTMLButtonElement>('.lumina-batch-target-list__item');
+		const listItems = container.querySelectorAll<HTMLElement>('.lumina-batch-target-list__item');
 		expect(listItems).toHaveLength(1);
 		expect(listItems[0].textContent).toContain('Alpha');
 		listItems[0].click();
+		expect(openLinkText).not.toHaveBeenCalled();
+
+		const fileLinkBtn = listItems[0].querySelector<HTMLButtonElement>('.lumina-batch-target-list__link')!;
+		expect(fileLinkBtn).not.toBeNull();
+		fileLinkBtn.click();
 		await vi.waitFor(() => {
 			expect(openLinkText).toHaveBeenCalledWith('Notes/Alpha.md', '', false);
 		});
 
-		// 건강검진 제외 규칙 체크박스 해제 시 2개로 실시간 갱신됨
+		// 건강검진 제외 규칙이 켜져 있으면 실제 제외 폴더·태그 요약이 표시됨
+		const ignoreSummary = container.querySelector('.lumina-batch-health-ignore-summary');
+		expect(ignoreSummary).not.toBeNull();
+		expect(ignoreSummary?.textContent).toContain('Drafts');
+		expect(ignoreSummary?.textContent).toContain('#moc');
+
+		// 건강검진 제외 규칙 체크박스 해제 시 2개로 실시간 갱신되고 제외 요약은 숨겨짐
 		const checkboxes = Array.from(
 			container.querySelectorAll<HTMLInputElement>('.lumina-batch-checkbox-row input[type="checkbox"]'),
 		);
@@ -974,6 +986,22 @@ describe('BatchStudioPanel Phase 2 UI 테스트 (TGT-09, APP-07, APP-12, APP-13)
 		expect(healthIgnoreCheckbox.checked).toBe(true);
 		healthIgnoreCheckbox.click();
 		flushSync();
+		expect(container.querySelectorAll('.lumina-batch-target-list__item')).toHaveLength(2);
+		expect(container.querySelector('.lumina-batch-health-ignore-summary')).toBeNull();
+
+		// 완전 고립만 클릭 시 체크박스가 잠기지 않고 자동 체크되며, 사용자가 다시 해제할 수 있음
+		const isolatedBtn = Array.from(container.querySelectorAll<HTMLButtonElement>('button[role="radio"]')).find(
+			(b) => b.textContent?.includes(t('batchStudio.target.orphanFilterIsolated')),
+		)!;
+		isolatedBtn.click();
+		flushSync();
+		expect(healthIgnoreCheckbox.checked).toBe(true);
+		expect(healthIgnoreCheckbox.disabled).toBe(false);
+		expect(container.querySelectorAll('.lumina-batch-target-list__item')).toHaveLength(1);
+
+		healthIgnoreCheckbox.click();
+		flushSync();
+		expect(healthIgnoreCheckbox.checked).toBe(false);
 		expect(container.querySelectorAll('.lumina-batch-target-list__item')).toHaveLength(2);
 
 		await unmount(component);
