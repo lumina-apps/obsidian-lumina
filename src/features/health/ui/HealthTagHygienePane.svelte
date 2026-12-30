@@ -44,6 +44,7 @@
 	} = $props();
 
 	const isProHealth = hasProFeature("vault-health");
+	const isProBatch = hasProFeature("batch-studio");
 	const PAGE_SIZE = 50;
 
 	let subTab = $state<"fragments" | "frontmatter">("fragments");
@@ -117,10 +118,12 @@
 	let newRequiredKeyInput = $state("");
 
 	const requiredBuiltinKeys = $derived(
-		healthPrefs.requiredFrontmatterKeys.filter((k) => {
-			const lower = k.trim().toLowerCase();
-			return lower === "tags" || lower === "tag" || lower === "description";
-		}),
+		healthPrefs.requiredFrontmatterKeys
+			.map((k) => k.trim())
+			.filter((k) => {
+				const lower = k.toLowerCase();
+				return lower === "tags" || lower === "tag" || lower === "description";
+			}),
 	);
 	const requiredCustomKeys = $derived(
 		healthPrefs.requiredFrontmatterKeys
@@ -134,6 +137,20 @@
 		(requiredBuiltinKeys.length > 0 && requiredCustomKeys.length > 0) ||
 			requiredCustomKeys.length > 1,
 	);
+	const isMainBatchFillCustomOnly = $derived(
+		requiredBuiltinKeys.length === 0 && requiredCustomKeys.length > 0,
+	);
+	/** 커스텀 키가 함께 있거나 커스텀 키 단독일 때는 메인 버튼도 실제 대상 키를 명시해 혼동을 방지합니다. */
+	const mainBatchFillLabel = $derived.by(() => {
+		if (requiredCustomKeys.length === 0) {
+			return $tStore("vaultHealth.proFrontmatterFillBtn");
+		}
+		const targetKeys =
+			requiredBuiltinKeys.length > 0 ? requiredBuiltinKeys : requiredCustomKeys;
+		return $tStore("vaultHealth.proFrontmatterFillCustomKeyBtn", {
+			key: targetKeys.join(", "),
+		});
+	});
 
 	/** 필수 프론트매터 키 변경분만 최신 설정에 병합 저장하고 즉시 재스캔합니다. */
 	async function persistRequiredKeys(nextKeys: string[]): Promise<void> {
@@ -284,8 +301,27 @@
 		}
 	}
 
+	/** 지정한 키 목록이 Batch Studio의 커스텀 프롬프트(Pro) 레시피를 필요로 하는지 판별합니다. */
+	function requiresCustomPromptRecipe(keys: readonly string[]): boolean {
+		const cleaned = keys.map((k) => k.trim().toLowerCase()).filter((k) => k.length > 0);
+		const hasBuiltin = cleaned.some(
+			(k) => k === "tags" || k === "tag" || k === "description",
+		);
+		const hasCustom = cleaned.some(
+			(k) => k !== "tags" && k !== "tag" && k !== "description",
+		);
+		return hasCustom && !hasBuiltin;
+	}
+
 	/** 지정한 프론트매터 키 목록으로 Batch Studio 작업 공간을 엽니다. */
 	function openBatchFrontmatterForKeys(keys: readonly string[]): void {
+		if (!$isProBatch && requiresCustomPromptRecipe(keys)) {
+			requestProUpgrade(plugin.app, {
+				focusFeature: "batch-studio",
+				reasonMessage: $tStore("batchStudio.proCustomPromptNotice"),
+			});
+			return;
+		}
 		const ok = sendFrontmatterMissingToWorkspace(keys);
 		if (!ok) {
 			new Notice($tStore("batchStudio.execution.alreadyRunningNotice"));
@@ -536,10 +572,16 @@
 						<button
 							type="button"
 							class="mod-cta lumina-health-btn"
+							title={isMainBatchFillCustomOnly && !$isProBatch
+								? $tStore("batchStudio.proCustomPromptNotice")
+								: undefined}
 							onclick={handleOpenBatchFrontmatter}
 						>
 							<span class="lumina-health-btn-icon" use:icon={"lumina-batch-studio"}></span>
-							<span>{$tStore("vaultHealth.proFrontmatterFillBtn")}</span>
+							<span>{mainBatchFillLabel}</span>
+							{#if isMainBatchFillCustomOnly && !$isProBatch}
+								<span aria-hidden="true">🔒</span>
+							{/if}
 						</button>
 					{/if}
 					{#if showPerCustomKeyActions}
@@ -547,6 +589,9 @@
 							<button
 								type="button"
 								class="lumina-health-btn lumina-health-custom-key-batch-btn"
+								title={!$isProBatch
+									? $tStore("batchStudio.proCustomPromptNotice")
+									: undefined}
 								onclick={() => openBatchFrontmatterForKeys([customKey])}
 							>
 								<span class="lumina-health-btn-icon" use:icon={"lumina-batch-studio"}></span>
@@ -555,6 +600,9 @@
 										key: customKey,
 									})}
 								</span>
+								{#if !$isProBatch}
+									<span aria-hidden="true">🔒</span>
+								{/if}
 							</button>
 						{/each}
 					{/if}

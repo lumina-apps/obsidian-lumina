@@ -1058,4 +1058,84 @@ describe('BatchOrphanTab HITL 확인 다이얼로그 (ORP-10)', () => {
 			await unmount(component);
 		}
 	});
+
+	it('목록 항목은 긴 파일명과 경로에서도 2줄 세로 스택과 1줄 메타 말줄임 구조를 유지한다', async () => {
+		const longBasename = '매우_긴_고아_노트_파일명_테스트_레이아웃_깨짐_방지_확인용_문서_제목';
+		const longFolder = 'Projects/2026/Obsidian/VaultHealth/OrphanNotes/DeepNestedFolder';
+		const longOrphan = makeFile(`${longFolder}/${longBasename}.md`, 2048);
+		const fileMap: Record<string, TFile> = {
+			[longOrphan.path]: longOrphan,
+		};
+
+		const mockApp = {
+			vault: {
+				configDir: '.obsidian',
+				getMarkdownFiles: () => Object.values(fileMap),
+				getAllLoadedFiles: () => Object.values(fileMap),
+				getAbstractFileByPath: (p: string) => fileMap[p] ?? null,
+				read: vi.fn(async () => '본문 내용'),
+				cachedRead: vi.fn(async () => '본문 내용'),
+				on: vi.fn(() => ({})),
+				offref: vi.fn(),
+			},
+			metadataCache: {
+				resolvedLinks: {},
+				getFileCache: () => null,
+				on: vi.fn(() => ({})),
+				offref: vi.fn(),
+			},
+			workspace: { openLinkText: vi.fn() },
+		} as unknown as App;
+
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
+		settings.orphanNotes = { ...DEFAULT_ORPHAN_PREFERENCES, gracePeriodDays: 0 };
+
+		const mockPlugin = {
+			app: mockApp,
+			settings,
+			saveSettings: vi.fn(async () => undefined),
+		} as unknown as LuminaPlugin;
+
+		const component = mount(BatchOrphanTab, {
+			target: container,
+			props: { plugin: mockPlugin },
+		});
+
+		try {
+			await vi.waitFor(() => {
+				flushSync();
+				expect(container.querySelector('.lumina-orphan-item')).not.toBeNull();
+			});
+
+			const titleEl = container.querySelector('.lumina-orphan-item__title');
+			const folderEl = container.querySelector('.lumina-orphan-item__folder');
+			const statEls = container.querySelectorAll('.lumina-orphan-item__meta-stat');
+
+			expect(titleEl?.textContent?.trim()).toBe(longBasename);
+			expect(titleEl?.getAttribute('title')).toBe(longBasename);
+			expect(folderEl?.textContent?.trim()).toBe(longFolder);
+			expect(folderEl?.getAttribute('title')).toBe(longFolder);
+			expect(statEls).toHaveLength(2);
+
+			// 옵시디언 기본 button(inline-flex 가로 배치·중앙정렬)을 덮어쓰는 핵심 레이아웃 CSS 검증
+			const listPaneSource = fs.readFileSync(
+				path.resolve(__dirname, '../../ui/BatchOrphanListPane.svelte'),
+				'utf8',
+			);
+			expect(listPaneSource).toMatch(
+				/\.lumina-orphan-item\s+\.lumina-orphan-item__body\s*\{[^}]*flex-direction:\s*column;[^}]*align-items:\s*stretch;[^}]*height:\s*auto;[^}]*box-shadow:\s*none;/,
+			);
+			expect(listPaneSource).toMatch(
+				/\.lumina-orphan-item__meta\s*\{[^}]*flex-wrap:\s*nowrap;/,
+			);
+			expect(listPaneSource).toMatch(
+				/\.lumina-orphan-item__folder\s*\{[^}]*text-overflow:\s*ellipsis;[^}]*white-space:\s*nowrap;/,
+			);
+			expect(listPaneSource).toMatch(
+				/\.lumina-orphan-item__meta-stat\s*\{[^}]*flex-shrink:\s*0;[^}]*white-space:\s*nowrap;/,
+			);
+		} finally {
+			await unmount(component);
+		}
+	});
 });

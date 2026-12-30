@@ -16,6 +16,7 @@ import type {
 } from '../../../shared/types/health.types';
 import { DEFAULT_PROJECT_ID } from '../../../shared/types/project.types';
 import BatchHistoryPane from '../../../shared/ui/BatchHistoryPane.svelte';
+import * as proUpgradeModal from '../../../shared/utils/proUpgradeModal';
 import * as brokenLinkFixer from '../fixers/brokenLinkFixer';
 import * as duplicateMergeFixer from '../fixers/duplicateMergeFixer';
 import * as tagNormalizerFixer from '../fixers/tagNormalizerFixer';
@@ -161,8 +162,9 @@ describe('Vault Health 안전장치 UI 회귀 테스트', () => {
 		const openBtn = container.querySelector<HTMLButtonElement>('.lumina-health-review-btn')!;
 		expect(openBtn.disabled).toBe(true);
 
-		// 일치율 85%+ 선택 버튼 클릭 시 고신뢰도(0.9)만 체크되고 저신뢰도(0.6)는 미선택 유지
+		// 일치율 85%+ 선택 버튼 클릭 시 고신뢰도(0.9)만 체크되고 저신뢰도(0.6)는 미선택 유지 (Pro에서는 자물쇠 숨김)
 		const quickSelectBtn = container.querySelector<HTMLButtonElement>('.lumina-health-quick-select-btn')!;
+		expect(quickSelectBtn.textContent).not.toContain('🔒');
 		quickSelectBtn.click();
 		flushSync();
 		expect(openBtn.disabled).toBe(false);
@@ -216,6 +218,57 @@ describe('Vault Health 안전장치 UI 회귀 테스트', () => {
 		flushSync();
 		expect(container.querySelector('.lumina-health-fix-panel')).toBeNull();
 		expect(container.querySelector('.lumina-health-list')).not.toBeNull();
+
+		await unmount(comp);
+	});
+
+	it('HealthBrokenLinksPane: Free 상태에서는 일치율 85%+ 선택 버튼에 자물쇠가 표시되고 클릭 시 Pro 업그레이드를 요청한다', async () => {
+		setEntitlementState({
+			tier: 'free',
+			status: 'inactive',
+			enabledFeatures: new Set(),
+		});
+		const upgradeSpy = vi.spyOn(proUpgradeModal, 'requestProUpgrade').mockImplementation(() => {});
+		const targetHigh = makeFile('Notes/Exact.md');
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+		const plugin = {
+			app: {
+				vault: {
+					getMarkdownFiles: () => [targetHigh],
+					getAbstractFileByPath: (p: string) => (p === targetHigh.path ? targetHigh : null),
+				},
+				workspace: {},
+			} as unknown as App,
+			settings,
+		} as unknown as LuminaPlugin;
+
+		const issues: BrokenLinkIssue[] = [
+			{
+				targetLink: 'HighMatch',
+				sourcePaths: ['Notes/a.md'],
+				count: 1,
+				candidates: [
+					{ path: targetHigh.path, basename: 'Exact', score: 0.9, reason: 'fuzzy-name' },
+				],
+			},
+		];
+
+		const comp = mount(HealthBrokenLinksPane, {
+			target: container,
+			props: { plugin, issues },
+		});
+		flushSync();
+
+		const quickSelectBtn = container.querySelector<HTMLButtonElement>('.lumina-health-quick-select-btn')!;
+		expect(quickSelectBtn).not.toBeNull();
+		expect(quickSelectBtn.textContent).toContain('🔒');
+		expect(quickSelectBtn.title).toBe(t('vaultHealth.proLockedReason'));
+
+		quickSelectBtn.click();
+		flushSync();
+		expect(upgradeSpy).toHaveBeenCalledTimes(1);
+		const checkbox = container.querySelector<HTMLInputElement>('.lumina-health-item-checkbox')!;
+		expect(checkbox.checked).toBe(false);
 
 		await unmount(comp);
 	});
@@ -890,6 +943,11 @@ describe('Vault Health 안전장치 UI 회귀 테스트', () => {
 
 	it('HealthTagHygienePane: 누락 프론트매터에 내장 키와 커스텀 키가 함께 있으면 커스텀 키별 배치 이동 버튼으로 각 키를 연결한다', async () => {
 		resetBatchStore();
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['vault-health', 'batch-studio']),
+		});
 		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
 		settings.vaultHealth = {
 			staleTaskDays: 14,
@@ -936,13 +994,15 @@ describe('Vault Health 안전장치 UI 회귀 테스트', () => {
 		subtabs[1].click();
 		flushSync();
 
-		// 커스텀 키별 버튼(asd, qwe) 2개가 노출되어야 함
+		// 커스텀 키별 버튼(asd, qwe) 2개가 노출되며 Pro에서는 잠금 표시가 없어야 함
 		const customBtns = Array.from(
 			container.querySelectorAll<HTMLButtonElement>('.lumina-health-custom-key-batch-btn'),
 		);
 		expect(customBtns).toHaveLength(2);
 		expect(customBtns[0].textContent).toContain('asd');
 		expect(customBtns[1].textContent).toContain('qwe');
+		expect(customBtns[0].textContent).not.toContain('🔒');
+		expect(customBtns[1].textContent).not.toContain('🔒');
 
 		// qwe 버튼 클릭 시 custom-prompt + customFrontmatterKey='qwe' + minContentLength=0 + applyHealthIgnoreRules=true 세팅
 		customBtns[1].click();
@@ -956,5 +1016,147 @@ describe('Vault Health 안전장치 UI 회귀 테스트', () => {
 
 		resetBatchStore();
 		await unmount(comp);
+	});
+
+	it('HealthTagHygienePane: 무료 티어에서 커스텀 키 채우기 버튼은 잠금 표시와 함께 Pro 업그레이드 안내를 띄우고 내장 키 채우기는 정상 연결한다', async () => {
+		resetBatchStore();
+		resetEntitlementState();
+		const upgradeSpy = vi.spyOn(proUpgradeModal, 'requestProUpgrade').mockImplementation(() => {});
+		const revealLeaf = vi.fn();
+
+		const makePlugin = (requiredFrontmatterKeys: string[]) => {
+			const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+			settings.vaultHealth = {
+				staleTaskDays: 14,
+				inboxFolders: ['Inbox'],
+				...settings.vaultHealth,
+				requiredFrontmatterKeys,
+			};
+			return {
+				app: {
+					vault: {},
+					workspace: {
+						getLeavesOfType: () => [],
+						getLeaf: () => ({
+							setViewState: vi.fn().mockResolvedValue(undefined),
+						}),
+						revealLeaf,
+					},
+				} as unknown as App,
+				settings,
+			} as unknown as LuminaPlugin;
+		};
+
+		// 1) 내장 키(tags) + 커스텀 키(asd) 혼재: 메인 버튼은 무료 허용, 커스텀 키 버튼은 잠금
+		const mixedPlugin = makePlugin(['tags', 'asd']);
+		const mixedComp = mount(HealthTagHygienePane, {
+			target: container,
+			props: {
+				plugin: mixedPlugin,
+				tagFragments: [],
+				tagFragmentSuggestions: [],
+				missingFrontmatter: [
+					{
+						path: 'Notes/Missing.md',
+						basename: 'Missing',
+						folder: 'Notes',
+						missingKeys: ['tags', 'asd'],
+						mtime: 100,
+					},
+				],
+				onRescan: vi.fn(),
+			},
+		});
+		flushSync();
+
+		container.querySelectorAll<HTMLButtonElement>('.lumina-health-subtab')[1].click();
+		flushSync();
+
+		const mainFillBtn = container.querySelector<HTMLButtonElement>(
+			'.lumina-health-toolbar__actions button.mod-cta',
+		)!;
+		const customFillBtn = container.querySelector<HTMLButtonElement>(
+			'.lumina-health-custom-key-batch-btn',
+		)!;
+		expect(mainFillBtn.textContent).toContain(
+			t('vaultHealth.proFrontmatterFillCustomKeyBtn', { key: 'tags' }),
+		);
+		expect(mainFillBtn.textContent).not.toContain('🔒');
+		expect(customFillBtn.textContent).toContain(
+			t('vaultHealth.proFrontmatterFillCustomKeyBtn', { key: 'asd' }),
+		);
+		expect(customFillBtn.textContent).toContain('🔒');
+
+		// 커스텀 키 버튼 클릭 시 Batch Studio로 이동하지 않고 Pro 업그레이드 모달만 호출
+		customFillBtn.click();
+		flushSync();
+		expect(upgradeSpy).toHaveBeenCalledTimes(1);
+		expect(upgradeSpy).toHaveBeenCalledWith(mixedPlugin.app, {
+			focusFeature: 'batch-studio',
+			reasonMessage: t('batchStudio.proCustomPromptNotice'),
+		});
+		expect(getBatchState().activeRecipeId).toBe('frontmatter');
+		expect(getBatchState().recipeOptions.customFrontmatterKey).not.toBe('asd');
+		expect(revealLeaf).not.toHaveBeenCalled();
+
+		// 내장 키 메인 버튼 클릭 시에는 무료 Batch Studio(frontmatter)로 정상 이동
+		mainFillBtn.click();
+		flushSync();
+		expect(upgradeSpy).toHaveBeenCalledTimes(1);
+		expect(getBatchState().activeRecipeId).toBe('frontmatter');
+		expect(getBatchState().recipeOptions.generateTags).toBe(true);
+		expect(getBatchState().recipeOptions.generateDescription).toBe(false);
+
+		await unmount(mixedComp);
+		resetBatchStore();
+		upgradeSpy.mockClear();
+		revealLeaf.mockClear();
+
+		// 2) 커스텀 키 1개만 설정(['asd']): 메인 버튼 자체가 커스텀 프롬프트 진입점이므로 잠금 표시 및 업그레이드 안내
+		const customOnlyPlugin = makePlugin(['asd']);
+		const customOnlyComp = mount(HealthTagHygienePane, {
+			target: container,
+			props: {
+				plugin: customOnlyPlugin,
+				tagFragments: [],
+				tagFragmentSuggestions: [],
+				missingFrontmatter: [
+					{
+						path: 'Notes/Missing.md',
+						basename: 'Missing',
+						folder: 'Notes',
+						missingKeys: ['asd'],
+						mtime: 100,
+					},
+				],
+				onRescan: vi.fn(),
+			},
+		});
+		flushSync();
+
+		container.querySelectorAll<HTMLButtonElement>('.lumina-health-subtab')[1].click();
+		flushSync();
+
+		const customOnlyMainBtn = container.querySelector<HTMLButtonElement>(
+			'.lumina-health-toolbar__actions button.mod-cta',
+		)!;
+		expect(customOnlyMainBtn.textContent).toContain(
+			t('vaultHealth.proFrontmatterFillCustomKeyBtn', { key: 'asd' }),
+		);
+		expect(customOnlyMainBtn.textContent).toContain('🔒');
+		customOnlyMainBtn.click();
+		flushSync();
+		expect(upgradeSpy).toHaveBeenCalledTimes(1);
+		expect(upgradeSpy).toHaveBeenCalledWith(customOnlyPlugin.app, {
+			focusFeature: 'batch-studio',
+			reasonMessage: t('batchStudio.proCustomPromptNotice'),
+		});
+		expect(getBatchState().activeRecipeId).toBe('frontmatter');
+		expect(getBatchState().recipeOptions.customFrontmatterKey).not.toBe('asd');
+		expect(revealLeaf).not.toHaveBeenCalled();
+
+		upgradeSpy.mockRestore();
+		resetBatchStore();
+		await unmount(customOnlyComp);
 	});
 });

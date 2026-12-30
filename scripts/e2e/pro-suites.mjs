@@ -40,6 +40,15 @@ import {
 	runProMcpFreemiumIsolationSuite,
 	runVoiceProMcpTests,
 } from './pro-mcp-suite.mjs';
+import {
+	runDiscoveryHealthBarCheck,
+	runHealthBrokenLinksExtendedCheck,
+	runHealthRagDisabledCheck,
+	runHealthStaleInboxAndGardenerCheck,
+	runHealthTagsExtendedCheck,
+	runOrphanNotesFreeCheck,
+	runOrphanNotesProCheck,
+} from './health/health-extended-checks.mjs';
 export { dismissObsidianNotices, physicalClick, physicalClickByFinder };
 
 /**
@@ -70,16 +79,21 @@ export async function cleanupProArtifacts(client) {
 			'__lumina_e2e_watch_dest__',
 			'__lumina_e2e_orphan_test__',
 			'__lumina_e2e_orphan_archive__',
+			'__lumina_e2e_orphan_excluded__',
 			'__lumina_e2e_voice_audio__',
 			'__lumina_e2e_freemium_batch__',
 			'__lumina_e2e_freemium_orphan__',
+			'__lumina_e2e_freemium_orphan_archive__',
 			'__lumina_e2e_mobile_voice__.md',
+			'__lumina_e2e_mobile_orphan__',
 			'__lumina_mobile_batch_e2e__',
 			'__lumina_e2e_health__',
 			'__lumina_e2e_health_inbox__',
+			'__lumina_e2e_health_inbox_dest__',
 			'__lumina_e2e_health_archive__',
 			'__lumina_e2e_health_reports__',
 			'__lumina_e2e_freemium_health__',
+			'__lumina_e2e_freemium_health_inbox__',
 		];
 		for (const p of cleanupPaths) {
 			const f = app.vault.getAbstractFileByPath(p);
@@ -1954,18 +1968,6 @@ async function runBatchFreemiumCheck(client, reporter) {
 			await new Promise((r) => setTimeout(r, 150));
 			const hasWatchProCard = !!studio.querySelector('.lumina-watch-pro-card');
 
-			// Orphan Notes 탭(Vault Health 뷰) Pro 잠금 버튼 확인
-			app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
-			app.commands.executeCommandById('lumina:open-orphan-notes');
-			const orphanDead = Date.now() + 3500;
-			while (Date.now() < orphanDead) {
-				if (document.querySelector('div.lumina-vault-health .lumina-orphan-tab')) break;
-				await new Promise((r) => setTimeout(r, 100));
-			}
-			await new Promise((r) => setTimeout(r, 200));
-			const healthView = document.querySelector('div.lumina-vault-health');
-			const orphanBulkLockedCount = healthView?.querySelectorAll('.lumina-orphan-bulk-actions button.is-locked').length || 0;
-
 			return {
 				success:
 					customTabLocked &&
@@ -1977,8 +1979,7 @@ async function runBatchFreemiumCheck(client, reporter) {
 					singleAppliedOk &&
 					bulkAppliedOk &&
 					lockedUntouchedOk &&
-					hasWatchProCard &&
-					orphanBulkLockedCount === 4,
+					hasWatchProCard,
 				customTabLocked,
 				customPromptBlocked,
 				stagedItems,
@@ -1989,14 +1990,13 @@ async function runBatchFreemiumCheck(client, reporter) {
 				bulkAppliedOk,
 				lockedUntouchedOk,
 				hasWatchProCard,
-				orphanBulkLockedCount,
 			};
 		})()`);
 
 		reporter.record(
-			'Freemium Batch Studio: 5-File Cap, Bulk Apply (<=5), Locked Card, Custom Prompt, Watch & Orphan Bulk Locks',
+			'Freemium Batch Studio: 5-File Cap, Bulk Apply (<=5), Locked Card, Custom Prompt & Watch Locks',
 			batchLock.success,
-			`CustomLocked=${batchLock.customTabLocked}/${batchLock.customPromptBlocked}, LockedQueue=${batchLock.lockedCount}, SingleApply=${batchLock.singleAppliedOk}, BulkApplyUnlocked=${batchLock.bulkApplyUnlocked}/${batchLock.bulkAppliedOk}, InspectorCard=${batchLock.hasLockedInspectorCard}, WatchProCard=${batchLock.hasWatchProCard}, OrphanBulkLocks=${batchLock.orphanBulkLockedCount}`,
+			`CustomLocked=${batchLock.customTabLocked}/${batchLock.customPromptBlocked}, LockedQueue=${batchLock.lockedCount}, SingleApply=${batchLock.singleAppliedOk}, BulkApplyUnlocked=${batchLock.bulkApplyUnlocked}/${batchLock.bulkAppliedOk}, InspectorCard=${batchLock.hasLockedInspectorCard}, WatchProCard=${batchLock.hasWatchProCard}`,
 			Date.now() - tBatchLock,
 		);
 		await runProMcpFreemiumIsolationSuite(client, reporter, 'batch');
@@ -2017,11 +2017,27 @@ async function runHealthFreemiumCheck(client, reporter) {
 	const tHealthFree = Date.now();
 	try {
 		const freeHealthRes = await client.evaluate(`(async () => {
+			const lumina = app.plugins.plugins['lumina'];
 			const base = '__lumina_e2e_freemium_health__';
+			const inboxDir = '__lumina_e2e_freemium_health_inbox__';
+			const origHealthPrefs = lumina?.settings?.vaultHealth
+				? JSON.parse(JSON.stringify(lumina.settings.vaultHealth))
+				: null;
+			const hadIndexer = Boolean(lumina?.indexer);
+			const origIndexer = lumina?.indexer;
+			const ownDesc = hadIndexer
+				? Object.getOwnPropertyDescriptor(lumina.indexer, 'indexedChildChunks')
+				: undefined;
 			try {
-				const old = app.vault.getAbstractFileByPath(base);
-				if (old) await app.vault.delete(old, true);
+				for (const p of [base, inboxDir]) {
+					const old = app.vault.getAbstractFileByPath(p);
+					if (old) await app.vault.delete(old, true);
+				}
 				await app.vault.createFolder(base);
+				await app.vault.createFolder(inboxDir);
+				// 중복 쌍(>100B) 픽스처
+				await app.vault.create(base + '/DupFreeA.md', '# DupFreeA\\n\\nDistributed semantic caching architecture and Obsidian plugin lifecycle verification note alpha.');
+				await app.vault.create(base + '/DupFreeB.md', '# DupFreeB\\n\\nDistributed semantic caching architecture and Obsidian plugin lifecycle verification note beta.');
 				const brokenLine1 = Array(10).fill('[[FreemiumGhostTarget]]').join(' ');
 				const brokenLine2 = Array(10).fill('[[FreemiumSingleBroken]]').join(' ');
 				await app.vault.create(base + '/BrokenFree.md', 'Links:\\n' + brokenLine1 + '\\n' + brokenLine2);
@@ -2029,19 +2045,45 @@ async function runHealthFreemiumCheck(client, reporter) {
 				await app.vault.create(base + '/TagFreeA.md', '---\\ntags:\\n  - FreeTag\\n---\\n#FreeTag');
 				await app.vault.create(base + '/TagFreeB.md', '---\\ntags:\\n  - freetag\\n---\\n#freetag');
 				const staleTxt = '# Stale Free\\n- [ ] Free stale task';
+				const inboxTxt = '# Old Inbox Free\\n- [ ] Triage free inbox item';
 				await app.vault.create(base + '/StaleFree.md', staleTxt);
+				await app.vault.create(inboxDir + '/OldInboxFree.md', inboxTxt);
 				const oldMtime = Date.now() - 45 * 86400 * 1000;
 				await app.vault.adapter.write(base + '/StaleFree.md', staleTxt, { mtime: oldMtime });
+				await app.vault.adapter.write(inboxDir + '/OldInboxFree.md', inboxTxt, { mtime: oldMtime });
+
+				lumina.settings.vaultHealth = {
+					...(lumina.settings.vaultHealth || {}),
+					staleTaskDays: 30,
+					inboxFolders: [inboxDir],
+				};
+				await lumina.saveSettings();
+
+				if (!lumina.indexer) {
+					lumina.indexer = { indexedChildChunks: [], oramaDb: null };
+				}
+				Object.defineProperty(lumina.indexer, 'indexedChildChunks', {
+					value: [
+						{ path: base + '/DupFreeA.md', embedding: [1, 0, 0, 0] },
+						{ path: base + '/DupFreeB.md', embedding: [0.99, 0.141067, 0, 0] },
+					],
+					configurable: true,
+					writable: true,
+				});
 
 				const mcDead = Date.now() + 5000;
 				while (Date.now() < mcDead) {
 					const unresolved = app.metadataCache.unresolvedLinks?.[base + '/BrokenFree.md'] || {};
 					const tagFile = app.vault.getAbstractFileByPath(base + '/TagFreeA.md');
 					const tagCache = tagFile ? app.metadataCache.getFileCache(tagFile) : null;
+					const sf = app.vault.getAbstractFileByPath(base + '/StaleFree.md');
+					const ib = app.vault.getAbstractFileByPath(inboxDir + '/OldInboxFree.md');
 					if (
 						'FreemiumGhostTarget' in unresolved &&
 						'FreemiumSingleBroken' in unresolved &&
-						tagCache
+						tagCache &&
+						sf?.stat?.mtime && sf.stat.mtime <= oldMtime + 10000 &&
+						ib?.stat?.mtime && ib.stat.mtime <= oldMtime + 10000
 					) {
 						break;
 					}
@@ -2081,7 +2123,8 @@ async function runHealthFreemiumCheck(client, reporter) {
 				while (Date.now() < sDead) {
 					const btn = health?.querySelector('.lumina-health-rescan-btn');
 					const scoreTxt = health?.querySelector('.lumina-health-score-ring__num')?.textContent?.trim();
-					if (btn && !btn.disabled && scoreTxt && scoreTxt !== '–') break;
+					const dupPillTxt = health?.querySelector('[data-category="duplicates"] .lumina-health-pill')?.textContent?.trim();
+					if (btn && !btn.disabled && scoreTxt && scoreTxt !== '–' && dupPillTxt && dupPillTxt !== 'RAG' && dupPillTxt !== '–') break;
 					await new Promise((r) => setTimeout(r, 100));
 				}
 				const overviewScoreOk = !Number.isNaN(Number(health?.querySelector('.lumina-health-score-ring__num')?.textContent?.trim() || 'NaN'));
@@ -2093,6 +2136,23 @@ async function runHealthFreemiumCheck(client, reporter) {
 				const hasLockFeedback = () =>
 					!!document.querySelector('.lumina-pro-upgrade-modal') ||
 					!!document.querySelector('.notice .lumina-pro-notice-link');
+
+				// Duplicates 탭: 중복 탐지 + 상단 공통 바 미노출 + Pro 병합 버튼 잠금
+				health?.querySelector('[data-tab="duplicates"]')?.click();
+				const dupWaitDead = Date.now() + 3000;
+				while (Date.now() < dupWaitDead) {
+					if ((health?.textContent || '').includes('DupFreeA')) break;
+					await new Promise((r) => setTimeout(r, 80));
+				}
+				const dupDiagOk = (health?.textContent || '').includes('DupFreeA') && (health?.textContent || '').includes('DupFreeB');
+				const dupTopBarHidden = !health?.querySelector('.lumina-health-dup-bar');
+				const dupMergeBtn = health?.querySelector('.lumina-health-btn.is-pro-action');
+				const dupHasLockIcon = (dupMergeBtn?.textContent || '').includes('🔒');
+				dismissLocks();
+				dupMergeBtn?.click();
+				await new Promise((r) => setTimeout(r, 150));
+				const dupLockedClick = hasLockFeedback();
+				dismissLocks();
 
 				// Broken Links 탭: 무료 진단 + Pro 버튼 잠금 -> 무료 단건 로컬 후보 미리보기/수정 적용
 				health?.querySelector('[data-tab="broken-links"]')?.click();
@@ -2167,7 +2227,7 @@ async function runHealthFreemiumCheck(client, reporter) {
 				const tagLockedClick = hasLockFeedback();
 				dismissLocks();
 
-				// Overview 탭: AI 정리 리포트 버튼 잠금 + Stale Tasks 탭: 무료 진단 확인
+				// Overview 탭: AI 정리 리포트 버튼 잠금 + Stale Tasks / Inbox 서브탭 잠금 확인
 				health?.querySelector('[data-tab="overview"]')?.click();
 				await new Promise((r) => setTimeout(r, 150));
 				const reportLockBtn = health?.querySelector('.lumina-health-report-btn');
@@ -2181,9 +2241,41 @@ async function runHealthFreemiumCheck(client, reporter) {
 				await new Promise((r) => setTimeout(r, 200));
 				const staleDiagOk = (health?.textContent || '').includes('StaleFree');
 
+				// Inbox 서브탭: 무료 노출 + 이동/Watch 규칙 2버튼 잠금
+				health?.querySelector('[data-subtab="inbox"]')?.click();
+				const ibDead = Date.now() + 2500;
+				while (Date.now() < ibDead) {
+					if (
+						health?.querySelector('.lumina-health-action-box .lumina-health-action-controls') &&
+						(health?.textContent || '').includes('OldInboxFree')
+					) break;
+					await new Promise((r) => setTimeout(r, 80));
+				}
+				const inboxDiagOk = (health?.textContent || '').includes('OldInboxFree');
+				const inboxControls = health?.querySelector('.lumina-health-action-box .lumina-health-action-controls');
+				const inboxMoveLockBtn = inboxControls?.querySelector('button.mod-cta');
+				const inboxWatchLockBtn = inboxControls?.querySelector('button.lumina-health-btn:not(.mod-cta)');
+				const inboxHasLocks = Boolean(
+					inboxMoveLockBtn && (inboxMoveLockBtn.textContent || '').includes('🔒') &&
+					inboxWatchLockBtn && (inboxWatchLockBtn.textContent || '').includes('🔒'),
+				);
+				dismissLocks();
+				inboxMoveLockBtn?.click();
+				await new Promise((r) => setTimeout(r, 150));
+				const inboxMoveLockedClick = hasLockFeedback();
+				dismissLocks();
+				inboxWatchLockBtn?.click();
+				await new Promise((r) => setTimeout(r, 150));
+				const inboxWatchLockedClick = hasLockFeedback();
+				dismissLocks();
+
 				return {
 					success:
 						overviewScoreOk &&
+						dupDiagOk &&
+						dupTopBarHidden &&
+						dupHasLockIcon &&
+						dupLockedClick &&
 						brokenDiagOk &&
 						brokenHasLockIcon &&
 						brokenLockedClick &&
@@ -2195,8 +2287,15 @@ async function runHealthFreemiumCheck(client, reporter) {
 						tagLockedClick &&
 						staleDiagOk &&
 						staleHasLockIcon &&
-						staleLockedClick,
+						staleLockedClick &&
+						inboxDiagOk &&
+						inboxHasLocks &&
+						inboxMoveLockedClick &&
+						inboxWatchLockedClick,
 					overviewScoreOk,
+					dupDiagOk,
+					dupTopBarHidden,
+					dupLockedClick,
 					brokenDiagOk,
 					brokenLockedClick,
 					hasSingleUi,
@@ -2206,24 +2305,42 @@ async function runHealthFreemiumCheck(client, reporter) {
 					tagLockedClick,
 					staleDiagOk,
 					staleLockedClick,
+					inboxDiagOk,
+					inboxHasLocks,
+					inboxMoveLockedClick,
+					inboxWatchLockedClick,
 				};
 			} finally {
 				document.querySelector('.lumina-pro-upgrade-modal__close-btn')?.click();
 				document.querySelectorAll('.notice').forEach((n) => n.remove());
 				app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
-				const f = app.vault.getAbstractFileByPath(base);
-				if (f) await app.vault.delete(f, true);
+				for (const p of [base, inboxDir]) {
+					const f = app.vault.getAbstractFileByPath(p);
+					if (f) await app.vault.delete(f, true).catch(() => {});
+				}
+				if (lumina) {
+					if (!hadIndexer) {
+						lumina.indexer = origIndexer;
+					} else if (lumina.indexer) {
+						if (ownDesc) Object.defineProperty(lumina.indexer, 'indexedChildChunks', ownDesc);
+						else delete lumina.indexer.indexedChildChunks;
+					}
+					if (origHealthPrefs === null) delete lumina.settings.vaultHealth;
+					else lumina.settings.vaultHealth = origHealthPrefs;
+					await lumina.saveSettings();
+				}
 			}
 		})()`);
 		reporter.record(
 			'Freemium Vault Health: Free Diagnostics & Pro Fixer Locks Across All Tabs',
 			Boolean(freeHealthRes.success),
-			`Score=${freeHealthRes.overviewScoreOk}, Broken=${freeHealthRes.brokenDiagOk}/${freeHealthRes.brokenLockedClick}, SingleFix=${freeHealthRes.hasSingleUi}/${freeHealthRes.hasSinglePreview}/${freeHealthRes.singleFixedOnDisk}, Tags=${freeHealthRes.tagDiagOk}/${freeHealthRes.tagLockedClick}, Stale=${freeHealthRes.staleDiagOk}/${freeHealthRes.staleLockedClick}`,
+			`Score=${freeHealthRes.overviewScoreOk}, Dup=${freeHealthRes.dupDiagOk}/${freeHealthRes.dupTopBarHidden}/${freeHealthRes.dupLockedClick}, Broken=${freeHealthRes.brokenDiagOk}/${freeHealthRes.brokenLockedClick}, SingleFix=${freeHealthRes.hasSingleUi}/${freeHealthRes.hasSinglePreview}/${freeHealthRes.singleFixedOnDisk}, Tags=${freeHealthRes.tagDiagOk}/${freeHealthRes.tagLockedClick}, Stale=${freeHealthRes.staleDiagOk}/${freeHealthRes.staleLockedClick}, Inbox=${freeHealthRes.inboxDiagOk}/${freeHealthRes.inboxHasLocks}/${freeHealthRes.inboxMoveLockedClick}/${freeHealthRes.inboxWatchLockedClick}`,
 			Date.now() - tHealthFree,
 		);
 	} catch (err) {
 		reporter.record('Freemium Vault Health: Free Diagnostics & Pro Fixer Locks Across All Tabs', false, err.message, Date.now() - tHealthFree);
 	}
+	await runOrphanNotesFreeCheck(client, reporter);
 }
 
 /**
@@ -2971,10 +3088,11 @@ export async function runSplitChatProSuite(client, input, reporter, mockServer) 
 }
 
 /**
- * SUITE 13: Batch Studio (5종 레시피, 제어, 롤백, Auto-Watch 실전 감시, Orphan Notes Pro) E2E 스위트.
+ * SUITE 13: Batch Studio (5종 레시피, 제어, 롤백, Auto-Watch 실전 감시) E2E 스위트.
+ * - Orphan Notes Pro 검증은 단독 실행(`--health-only --require-pro`) 보장을 위해 `runVaultHealthProSuite`로 이관되었습니다.
  */
 export async function runBatchStudioProSuite(client, input, reporter, mockServer) {
-	reporter.startSuite('Batch Studio, Auto-Watch & Orphan Notes (Pro)');
+	reporter.startSuite('Batch Studio & Auto-Watch (Pro)');
 
 	await withMockProvider(client, mockServer, async () => {
 		try {
@@ -3883,189 +4001,10 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 				else localStorage.setItem('lumina-batch-watch-device-enabled', orig);
 			})()`).catch(() => {});
 
-			// 7. Orphan Notes Pro 기능 전체 (진입점, AI 문맥 링크, MOC 생성, 일괄 아카이브/휴지통 + 내용 복원 롤백)
-			const tOrphan = Date.now();
-			const orphanRes = await client.evaluate(`(async () => {
-				const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-				const folder = '__lumina_e2e_orphan_test__';
-				for (const p of [folder, '__lumina_e2e_orphan_archive__']) {
-					const ex = app.vault.getAbstractFileByPath(p);
-					if (ex) await app.vault.delete(ex, true);
-				}
-				await app.vault.createFolder(folder);
-				await app.vault.createFolder('__lumina_e2e_orphan_archive__');
-				// 허브 노트와 공통 키워드(QuantumBananaProtocol)를 공유하는 고아노트 3개
-				await app.vault.create(folder + '/HubAnchor.md', '# Hub Anchor\\nReferences [[HubTarget]] and discusses QuantumBananaProtocol architecture.');
-				await app.vault.create(folder + '/HubTarget.md', '# Hub Target\\nLinked from HubAnchor.');
-				await app.vault.create(folder + '/OrphanOne.md', 'OrphanOne discusses QuantumBananaProtocol in depth for E2E recommendation.');
-				await app.vault.create(folder + '/OrphanTwo.md', 'OrphanTwo also covers QuantumBananaProtocol for MOC and bulk action.');
-				await app.vault.create(folder + '/OrphanThree.md', 'OrphanThree covers QuantumBananaProtocol for AI contextual linking.');
-				await new Promise((r) => setTimeout(r, 500));
-
-				// lumina:open-orphan-notes 커맨드로 Vault Health의 Orphan 탭 바로 오픈 확인
-				app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
-				await new Promise((r) => setTimeout(r, 200));
-				app.commands.executeCommandById('lumina:open-orphan-notes');
-				const oDead = Date.now() + 4000;
-				while (Date.now() < oDead) {
-					if (document.querySelector('div.lumina-vault-health .lumina-orphan-tab')) break;
-					await new Promise((r) => setTimeout(r, 100));
-				}
-
-				const health = document.querySelector('div.lumina-vault-health');
-				const orphanTab = health?.querySelector('.lumina-orphan-tab');
-				if (!orphanTab) return { success: false, reason: 'Orphan tab failed to open via command' };
-
-				// 유예 기간 0일 + 폴더 필터 지정
-				const graceIn = orphanTab.querySelector('.lumina-orphan-num-input');
-				if (graceIn) {
-					setter.call(graceIn, '0');
-					graceIn.dispatchEvent(new Event('change', { bubbles: true }));
-				}
-				const folderFilterIn = orphanTab.querySelector('.lumina-orphan-folder-wrap .lumina-folder-select__input');
-				if (folderFilterIn) {
-					setter.call(folderFilterIn, folder);
-					folderFilterIn.dispatchEvent(new Event('input', { bubbles: true }));
-				}
-				await new Promise((r) => setTimeout(r, 500));
-
-				// 7-A. OrphanThree 선택 -> 추천 카드의 Pro AI 문맥 링크 생성 & 적용
-				const threeBtn = Array.from(orphanTab.querySelectorAll('.lumina-orphan-item__body')).find(
-					(b) => (b.textContent || '').includes('OrphanThree'),
-				);
-				threeBtn?.click();
-				let aiAppliedOk = false;
-				const recDead = Date.now() + 4000;
-				while (Date.now() < recDead) {
-					if (orphanTab.querySelectorAll('.lumina-orphan-rec-card').length > 0) break;
-					await new Promise((r) => setTimeout(r, 100));
-				}
-				const aiBtn = orphanTab.querySelectorAll('.lumina-orphan-rec-card__actions button')[1];
-				aiBtn?.click();
-				const diffDead = Date.now() + 5000;
-				while (Date.now() < diffDead) {
-					if (orphanTab.querySelector('.lumina-orphan-diff-card')) break;
-					await new Promise((r) => setTimeout(r, 100));
-				}
-				orphanTab.querySelector('.lumina-orphan-diff-card button.mod-cta')?.click();
-				await new Promise((r) => setTimeout(r, 400));
-				const threeContent = await app.vault.read(app.vault.getAbstractFileByPath(folder + '/OrphanThree.md'));
-				aiAppliedOk = threeContent.includes('[[');
-
-				// 7-B. OrphanOne, OrphanTwo 체크 -> Pro MOC 생성
-				for (const name of ['OrphanOne', 'OrphanTwo']) {
-					const cb = orphanTab.querySelector('.lumina-orphan-item input[aria-label="' + name + '"]');
-					if (cb && !cb.checked) cb.click();
-				}
-				await new Promise((r) => setTimeout(r, 150));
-				orphanTab.querySelectorAll('.lumina-orphan-bulk-actions button')[2]?.click(); // MOC
-				await new Promise((r) => setTimeout(r, 150));
-				const mocInputs = orphanTab.querySelectorAll('.lumina-orphan-moc-form input');
-				if (mocInputs[0]) {
-					setter.call(mocInputs[0], folder + '/OrphanMOC.md');
-					mocInputs[0].dispatchEvent(new Event('input', { bubbles: true }));
-				}
-				orphanTab.querySelector('.lumina-orphan-moc-form button.mod-cta')?.click();
-				await new Promise((r) => setTimeout(r, 450));
-				const mocFile = app.vault.getAbstractFileByPath(folder + '/OrphanMOC.md');
-				const mocContent = mocFile ? await app.vault.read(mocFile) : '';
-				const mocCreatedOk = mocContent.includes('OrphanOne') && mocContent.includes('OrphanTwo');
-				if (mocFile) await app.vault.delete(mocFile, true);
-				await new Promise((r) => setTimeout(r, 350));
-
-				// 7-C. OrphanOne, OrphanTwo 체크 -> Pro Bulk Archive -> 롤백
-				for (const name of ['OrphanOne', 'OrphanTwo']) {
-					const cb = orphanTab.querySelector('.lumina-orphan-item input[aria-label="' + name + '"]');
-					if (cb && !cb.checked) cb.click();
-				}
-				const archIn = orphanTab.querySelector('.lumina-orphan-archive-group input');
-				if (archIn) {
-					setter.call(archIn, '__lumina_e2e_orphan_archive__');
-					archIn.dispatchEvent(new Event('input', { bubbles: true }));
-					archIn.dispatchEvent(new Event('change', { bubbles: true }));
-				}
-				await new Promise((r) => setTimeout(r, 150));
-				orphanTab.querySelectorAll('.lumina-orphan-bulk-actions button')[1]?.click(); // Bulk Archive
-				await new Promise((r) => setTimeout(r, 450));
-				const bulkArchivedOk =
-					!!app.vault.getAbstractFileByPath('__lumina_e2e_orphan_archive__/OrphanOne.md') &&
-					!!app.vault.getAbstractFileByPath('__lumina_e2e_orphan_archive__/OrphanTwo.md');
-
-				// 히스토리 롤백 후 원본 폴더 복귀 확인 + 재스캔 대기
-				health.querySelector('.lumina-health-tab[data-tab="history"]')?.click();
-				await new Promise((r) => setTimeout(r, 150));
-				const hCard = health.querySelector('.lumina-batch-history-card');
-				hCard?.querySelector('button.lumina-batch-btn')?.click();
-				await new Promise((r) => setTimeout(r, 100));
-				hCard?.querySelector('.lumina-batch-confirm-inline button.mod-warning')?.click();
-				let bulkArchiveRolledBackOk = false;
-				const arDead = Date.now() + 3000;
-				while (Date.now() < arDead) {
-					if (
-						app.vault.getAbstractFileByPath(folder + '/OrphanOne.md') &&
-						app.vault.getAbstractFileByPath(folder + '/OrphanTwo.md')
-					) {
-						bulkArchiveRolledBackOk = true;
-						break;
-					}
-					await new Promise((r) => setTimeout(r, 100));
-				}
-
-				// 7-D. Pro Bulk Trash -> 히스토리 내용 복원 롤백
-				health.querySelector('.lumina-health-tab[data-tab="orphans"]')?.click();
-				await new Promise((r) => setTimeout(r, 400));
-				let checkedCount = 0;
-				for (const name of ['OrphanOne', 'OrphanTwo']) {
-					const cb = health.querySelector('.lumina-orphan-item input[aria-label="' + name + '"]');
-					if (cb) {
-						if (!cb.checked) cb.click();
-						if (cb.checked) checkedCount++;
-					}
-				}
-				await new Promise((r) => setTimeout(r, 100));
-				health.querySelector('.lumina-orphan-bulk-actions button.is-danger')?.click();
-				await new Promise((r) => setTimeout(r, 120));
-				health.querySelector('.lumina-orphan-confirm-row button.mod-warning')?.click();
-				await new Promise((r) => setTimeout(r, 450));
-				const bulkTrashedOk =
-					checkedCount === 2 &&
-					!app.vault.getAbstractFileByPath(folder + '/OrphanOne.md') &&
-					!app.vault.getAbstractFileByPath(folder + '/OrphanTwo.md');
-
-				health.querySelector('.lumina-health-tab[data-tab="history"]')?.click();
-				await new Promise((r) => setTimeout(r, 150));
-				const tCard = health.querySelector('.lumina-batch-history-card');
-				tCard?.querySelector('button.lumina-batch-btn')?.click();
-				await new Promise((r) => setTimeout(r, 100));
-				tCard?.querySelector('.lumina-batch-confirm-inline button.mod-warning')?.click();
-				await new Promise((r) => setTimeout(r, 400));
-				const restoredFile = app.vault.getAbstractFileByPath(folder + '/OrphanOne.md');
-				const restoredBody = restoredFile ? await app.vault.read(restoredFile) : '';
-				const bulkTrashRolledBackOk = restoredBody.includes('QuantumBananaProtocol');
-
-				return {
-					success: aiAppliedOk && mocCreatedOk && bulkArchivedOk && bulkArchiveRolledBackOk && bulkTrashedOk && bulkTrashRolledBackOk,
-					aiAppliedOk,
-					mocCreatedOk,
-					bulkArchivedOk,
-					bulkArchiveRolledBackOk,
-					checkedCount,
-					bulkTrashedOk,
-					bulkTrashRolledBackOk,
-				};
-			})()`);
-
-			reporter.record(
-				'Orphan Notes Pro (AI Contextual Link, MOC Create, Bulk Archive, Bulk Trash & Rollback)',
-				orphanRes.success,
-				`AiLink=${orphanRes.aiAppliedOk}, MOC=${orphanRes.mocCreatedOk}, BulkArchive=${orphanRes.bulkArchivedOk}, BulkTrash=${orphanRes.bulkTrashedOk}, Rollback=${orphanRes.bulkTrashRolledBackOk}`,
-				Date.now() - tOrphan,
-			);
-
-			// 8. Batch Studio Pro MCP 3종 검증
+			// 7. Batch Studio Pro MCP 3종 검증 (고아 노트 Pro 검증은 runVaultHealthProSuite로 이관됨)
 			await runBatchProMcpTests(client, reporter);
 		} catch (err) {
-			reporter.record('Batch Studio, Auto-Watch & Orphan Notes (Pro)', false, err.message, 0);
+			reporter.record('Batch Studio & Auto-Watch (Pro)', false, err.message, 0);
 		} finally {
 			await cleanupProArtifacts(client);
 		}
@@ -5082,13 +5021,21 @@ export async function runVaultHealthProSuite(client, input, reporter, mockServer
 					await app.vault.create(base + '/DupBeta.md', betaText);
 					await app.vault.create(base + '/DupReferrer.md', '# Referrer\\nSee [[DupBeta]] for context.');
 
-					// 깨진 링크 및 로컬 후보 노트
-					await app.vault.create(base + '/BrokenSource.md', '# Broken Source\\nLinks to [[E2E_Ghost_Target]] here.');
+					// 깨진 링크 및 로컬 후보 + RAG 전용 + StaleError 검증용 픽스처 노트
+					await app.vault.create(
+						base + '/BrokenSource.md',
+						'# Broken Source\\nLinks to [[E2E_Ghost_Target]], [[E2E_Rag_Only_Link]], and [[E2E_Stale_Broken]] here.',
+					);
 					await app.vault.create(base + '/E2E_Ghost_Target_Real.md', '# Real Target\\nCanonical destination for E2E ghost target.');
+					await app.vault.create(base + '/E2E_Stale_Broken_Real.md', '# Stale Real Target\\nTarget for HealthPreviewStaleError test.');
+					await app.vault.create(base + '/E2E_Rag_Semantic_Dest.md', '# RAG Semantic Destination\\nMatched only via semantic RAG vector search.');
 
-					// 파편화 태그 노트 2건 + 프론트매터 누락 노트
+					// 파편화 태그 노트(E2EHealthTag 2회 vs e2ehealthtag 1회) + 복수형 유사 태그 제안 + 프론트매터 누락 노트
 					await app.vault.create(base + '/TagNoteA.md', '---\\ntags:\\n  - E2EHealthTag\\n---\\nBody #E2EHealthTag');
 					await app.vault.create(base + '/TagNoteB.md', '---\\ntags:\\n  - e2ehealthtag\\n---\\nBody #e2ehealthtag');
+					await app.vault.create(base + '/TagNoteC.md', 'Extra occurrence #E2EHealthTag for default recommendation.');
+					await app.vault.create(base + '/TagSuggestA.md', 'Singular tag sample #e2e-garden-note');
+					await app.vault.create(base + '/TagSuggestB.md', 'Plural tag sample #e2e-garden-notes');
 					await app.vault.create(base + '/NoFmNote.md', '# No Frontmatter\\nPlain markdown body without frontmatter.');
 
 					// 방치 태스크 및 장기 체류 인박스 노트 (45일 전 mtime)
@@ -5219,46 +5166,150 @@ export async function runVaultHealthProSuite(client, input, reporter, mockServer
 					Date.now() - tOverview,
 				);
 
-				// 2. Duplicates: 중복 감지 -> 방향 전환 -> AI 초안 -> 병합/백링크 리다이렉트 -> 히스토리 롤백
+				// 1-2. RAG 비활성(!ragAvailable) 상태 UI 및 복구 검증
+				await runHealthRagDisabledCheck(client, reporter);
+
+				// 2. Duplicates: 나란히 열기 -> 초안 생성 취소(AbortController) -> archive+preserveContextAlias 병합/롤백 -> trash 병합/롤백
 				const tDup = Date.now();
+				let dupCancelOk = false;
+				try {
+					const prepDup = await client.evaluate(`(async () => {
+						const health = document.querySelector('div.lumina-vault-health');
+						if (!health) return { ok: false };
+						health.querySelector('[data-tab="duplicates"]')?.click();
+						let targetItem = null;
+						const dDead = Date.now() + 3000;
+						while (Date.now() < dDead) {
+							const pairItems = Array.from(health.querySelectorAll('.lumina-health-item'));
+							targetItem = pairItems.find((el) => (el.textContent || '').includes('DupAlpha') && (el.textContent || '').includes('DupBeta')) || null;
+							if (targetItem) break;
+							await new Promise((r) => setTimeout(r, 100));
+						}
+						if (!targetItem) return { ok: false };
+						targetItem.querySelector('.lumina-health-btn.is-pro-action')?.click();
+						await new Promise((r) => setTimeout(r, 150));
+						return { ok: true };
+					})()`);
+					if (prepDup.ok) {
+						mockServer.setBatchDelayMs(1500);
+						const cancelRes = await client.evaluate(`(async () => {
+							const health = document.querySelector('div.lumina-vault-health');
+							const targetItem = Array.from(health?.querySelectorAll('.lumina-health-item') || []).find((el) =>
+								(el.textContent || '').includes('DupAlpha') && (el.textContent || '').includes('DupBeta'),
+							);
+							if (!targetItem) return { ok: false };
+							targetItem.querySelector('.lumina-health-draft-btn')?.click();
+							const cDead = Date.now() + 2000;
+							let cancelBtn = null;
+							while (Date.now() < cDead) {
+								cancelBtn = targetItem.querySelector('.lumina-health-merge-actions button:not(.lumina-health-draft-btn)');
+								if (cancelBtn) break;
+								await new Promise((r) => setTimeout(r, 40));
+							}
+							const sawCancel = Boolean(cancelBtn);
+							cancelBtn?.click();
+							const iDead = Date.now() + 3000;
+							while (Date.now() < iDead) {
+								const draftBtn = targetItem.querySelector('.lumina-health-draft-btn');
+								if (draftBtn && !draftBtn.disabled) break;
+								await new Promise((r) => setTimeout(r, 60));
+							}
+							await new Promise((r) => setTimeout(r, 150));
+							return { ok: sawCancel && !targetItem.querySelector('.lumina-health-merge-preview') };
+						})()`);
+						dupCancelOk = Boolean(cancelRes.ok);
+					}
+				} finally {
+					mockServer.setBatchDelayMs(0);
+				}
+
 				const dupRes = await client.evaluate(`(async () => {
 					const health = document.querySelector('div.lumina-vault-health');
 					if (!health) return { success: false, reason: 'Health view missing' };
 					const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+					const selectSetter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
+
+					const getTargetItem = () =>
+						Array.from(health.querySelectorAll('.lumina-health-item')).find((el) =>
+							(el.textContent || '').includes('DupAlpha') && (el.textContent || '').includes('DupBeta'),
+						) || null;
+
+					const waitRescanIdle = async () => {
+						await new Promise((r) => setTimeout(r, 80));
+						const dead = Date.now() + 8000;
+						while (Date.now() < dead) {
+							const btn = health.querySelector('.lumina-health-rescan-btn');
+							if (!btn || !btn.disabled) break;
+							await new Promise((r) => setTimeout(r, 100));
+						}
+					};
+
+					const rollbackTop = async () => {
+						health.querySelector('[data-tab="history"]')?.click();
+						await new Promise((r) => setTimeout(r, 200));
+						const hCard = health.querySelector('.lumina-batch-history-card');
+						hCard?.querySelector('button.lumina-batch-btn')?.click();
+						await new Promise((r) => setTimeout(r, 100));
+						hCard?.querySelector('.lumina-batch-confirm-inline button.mod-warning')?.click();
+					};
 
 					health.querySelector('[data-tab="duplicates"]')?.click();
 					let targetItem = null;
 					const dDead = Date.now() + 3000;
 					while (Date.now() < dDead) {
-						const pairItems = Array.from(health.querySelectorAll('.lumina-health-item'));
-						targetItem = pairItems.find((el) => (el.textContent || '').includes('DupAlpha') && (el.textContent || '').includes('DupBeta')) || null;
+						targetItem = getTargetItem();
 						if (targetItem) break;
 						await new Promise((r) => setTimeout(r, 100));
 					}
 					if (!targetItem) return { success: false, reason: 'DupAlpha/DupBeta pair not detected' };
 
-					targetItem.querySelector('.lumina-health-btn.is-pro-action')?.click();
-					await new Promise((r) => setTimeout(r, 150));
+					// 2-A. 나란히 열기(openSideBySide) 검증
+					targetItem.querySelector('.lumina-health-item__actions button:not(.is-pro-action)')?.click();
+					let sideBySideOk = false;
+					const sbDead = Date.now() + 3500;
+					while (Date.now() < sbDead) {
+						const opened = app.workspace.getLeavesOfType('markdown').map((l) => l.view?.file?.path || '');
+						if (opened.some((p) => p.endsWith('DupAlpha.md')) && opened.some((p) => p.endsWith('DupBeta.md'))) {
+							sideBySideOk = true;
+							break;
+						}
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					app.workspace.getLeavesOfType('markdown').forEach((l) => {
+						const p = l.view?.file?.path || '';
+						if (p.includes('__lumina_e2e_health__/Dup')) l.detach();
+					});
+					const healthLeaf = app.workspace.getLeavesOfType('lumina-vault-health')[0];
+					if (healthLeaf) app.workspace.setActiveLeaf(healthLeaf, { focus: true });
+					await new Promise((r) => setTimeout(r, 120));
+
+					// 병합 패널 열기 확인
+					if (!targetItem.querySelector('.lumina-health-merge-box')) {
+						targetItem.querySelector('.lumina-health-btn.is-pro-action')?.click();
+						await new Promise((r) => setTimeout(r, 150));
+					}
 
 					const rolesBefore = Array.from(targetItem.querySelectorAll('[data-merge-role]')).map((el) => el.getAttribute('data-merge-role'));
 					const swapBtn = targetItem.querySelector('.lumina-health-keep-row button.lumina-health-btn');
 					swapBtn?.click();
 					await new Promise((r) => setTimeout(r, 100));
 					const rolesSwapped = Array.from(targetItem.querySelectorAll('[data-merge-role]')).map((el) => el.getAttribute('data-merge-role'));
-					// DupAlpha=keep, DupBeta=absorb가 되도록 최종 방향 보장 (DupReferrer [[DupBeta]] -> [[DupAlpha]] 검증용)
+					// DupAlpha=keep, DupBeta=absorb 방향 보장
 					if (rolesSwapped[0] !== 'keep') {
 						swapBtn?.click();
 						await new Promise((r) => setTimeout(r, 100));
 					}
 					const rolesFinal = Array.from(targetItem.querySelectorAll('[data-merge-role]')).map((el) => el.getAttribute('data-merge-role'));
 
-					// 보관 폴더 설정 후 AI 초안 생성 (상단 공통 바의 아카이브 폴더 입력칸 사용)
+					// 2-B. archive + preserveContextAlias = true 병합 -> [[DupAlpha|DupBeta]] 검증 -> 롤백
 					const archiveIn = health.querySelector('.lumina-health-dup-bar .lumina-folder-select__input')
 						|| targetItem.querySelector('.lumina-health-merge-box .lumina-folder-select__input');
 					if (archiveIn) {
 						setter.call(archiveIn, '__lumina_e2e_health_archive__');
 						archiveIn.dispatchEvent(new Event('input', { bubbles: true }));
 					}
+					const aliasCb = health.querySelector('.lumina-health-dup-bar__checkbox-wrap input[type="checkbox"]');
+					if (aliasCb && !aliasCb.checked) aliasCb.click();
 					await new Promise((r) => setTimeout(r, 100));
 
 					targetItem.querySelector('.lumina-health-merge-controls button.mod-cta')?.click();
@@ -5269,298 +5320,153 @@ export async function runVaultHealthProSuite(client, input, reporter, mockServer
 					}
 					const hasPreview = !!targetItem.querySelector('.lumina-health-merge-preview');
 
-					// 병합 적용
 					targetItem.querySelector('.lumina-health-merge-footer button.mod-cta')?.click();
-					let mergeAppliedOk = false;
+					let mergeAliasOk = false;
 					const mDead = Date.now() + 5000;
 					while (Date.now() < mDead) {
 						const archived = app.vault.getAbstractFileByPath('__lumina_e2e_health_archive__/DupBeta.md');
 						const refFile = app.vault.getAbstractFileByPath('__lumina_e2e_health__/DupReferrer.md');
 						const refTxt = refFile ? await app.vault.read(refFile) : '';
-						if (archived && refTxt.includes('[[DupAlpha]]')) {
-							mergeAppliedOk = true;
+						if (archived && refTxt.includes('[[DupAlpha|DupBeta]]')) {
+							mergeAliasOk = true;
 							break;
 						}
 						await new Promise((r) => setTimeout(r, 120));
 					}
-					await new Promise((r) => setTimeout(r, 400));
 
-					// 히스토리 탭에서 롤백 검증
-					health.querySelector('[data-tab="history"]')?.click();
-					await new Promise((r) => setTimeout(r, 200));
-					const hCard = health.querySelector('.lumina-batch-history-card');
-					hCard?.querySelector('button.lumina-batch-btn')?.click();
-					await new Promise((r) => setTimeout(r, 100));
-					hCard?.querySelector('.lumina-batch-confirm-inline button.mod-warning')?.click();
-					let rolledBackOk = false;
+					await rollbackTop();
+					let rolledBackAliasOk = false;
 					const rbDead = Date.now() + 5000;
 					while (Date.now() < rbDead) {
 						const betaBack = app.vault.getAbstractFileByPath('__lumina_e2e_health__/DupBeta.md');
 						const refFile = app.vault.getAbstractFileByPath('__lumina_e2e_health__/DupReferrer.md');
 						const refTxt = refFile ? await app.vault.read(refFile) : '';
 						if (betaBack && refTxt.includes('[[DupBeta]]')) {
-							rolledBackOk = true;
+							rolledBackAliasOk = true;
 							break;
 						}
 						await new Promise((r) => setTimeout(r, 120));
 					}
-					await new Promise((r) => setTimeout(r, 400));
+					await waitRescanIdle();
+
+					// 2-C. cleanupMode='trash' + 경고 배너 + preserveContextAlias=false 병합 -> 롤백
+					health.querySelector('[data-tab="duplicates"]')?.click();
+					let item2 = null;
+					const d2Dead = Date.now() + 4000;
+					while (Date.now() < d2Dead) {
+						item2 = getTargetItem();
+						if (item2) break;
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					const modeSel = health.querySelector('.lumina-health-dup-bar select:not([data-duplicate-model-select])');
+					if (modeSel) {
+						selectSetter.call(modeSel, 'trash');
+						modeSel.dispatchEvent(new Event('change', { bubbles: true }));
+					}
+					const aliasCb2 = health.querySelector('.lumina-health-dup-bar__checkbox-wrap input[type="checkbox"]');
+					if (aliasCb2 && aliasCb2.checked) aliasCb2.click();
+					await new Promise((r) => setTimeout(r, 100));
+					const trashWarnOk = Boolean(health.querySelector('.lumina-health-trash-warning'));
+
+					item2?.querySelector('.lumina-health-btn.is-pro-action')?.click();
+					await new Promise((r) => setTimeout(r, 120));
+					const roles2 = Array.from(item2?.querySelectorAll('[data-merge-role]') || []).map((el) => el.getAttribute('data-merge-role'));
+					if (roles2[0] !== 'keep') {
+						item2?.querySelector('.lumina-health-keep-row button.lumina-health-btn')?.click();
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					item2?.querySelector('.lumina-health-merge-controls button.mod-cta')?.click();
+					const p2Dead = Date.now() + 6000;
+					while (Date.now() < p2Dead) {
+						if (item2?.querySelector('.lumina-health-merge-preview')) break;
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					item2?.querySelector('.lumina-health-merge-footer button.mod-cta')?.click();
+					let trashMergedOk = false;
+					const tmDead = Date.now() + 5000;
+					while (Date.now() < tmDead) {
+						const origBeta = app.vault.getAbstractFileByPath('__lumina_e2e_health__/DupBeta.md');
+						const archBeta = app.vault.getAbstractFileByPath('__lumina_e2e_health_archive__/DupBeta.md');
+						const refFile = app.vault.getAbstractFileByPath('__lumina_e2e_health__/DupReferrer.md');
+						const refTxt = refFile ? await app.vault.read(refFile) : '';
+						if (!origBeta && !archBeta && refTxt.includes('[[DupAlpha]]') && !refTxt.includes('[[DupAlpha|DupBeta]]')) {
+							trashMergedOk = true;
+							break;
+						}
+						await new Promise((r) => setTimeout(r, 120));
+					}
+
+					await rollbackTop();
+					let trashRolledBackOk = false;
+					const trbDead = Date.now() + 5000;
+					while (Date.now() < trbDead) {
+						const betaBack = app.vault.getAbstractFileByPath('__lumina_e2e_health__/DupBeta.md');
+						const refFile = app.vault.getAbstractFileByPath('__lumina_e2e_health__/DupReferrer.md');
+						const refTxt = refFile ? await app.vault.read(refFile) : '';
+						if (betaBack && refTxt.includes('[[DupBeta]]')) {
+							trashRolledBackOk = true;
+							break;
+						}
+						await new Promise((r) => setTimeout(r, 120));
+					}
+					await waitRescanIdle();
+
+					// 정리 모드를 기본값 archive로 복원
+					health.querySelector('[data-tab="duplicates"]')?.click();
+					await new Promise((r) => setTimeout(r, 120));
+					const modeSelReset = health.querySelector('.lumina-health-dup-bar select:not([data-duplicate-model-select])');
+					if (modeSelReset) {
+						selectSetter.call(modeSelReset, 'archive');
+						modeSelReset.dispatchEvent(new Event('change', { bubbles: true }));
+					}
 
 					return {
 						success:
+							sideBySideOk &&
 							rolesBefore.length === 2 &&
 							rolesBefore[0] !== rolesSwapped[0] &&
 							rolesFinal[0] === 'keep' &&
 							hasPreview &&
-							mergeAppliedOk &&
-							rolledBackOk,
+							mergeAliasOk &&
+							rolledBackAliasOk &&
+							trashWarnOk &&
+							trashMergedOk &&
+							trashRolledBackOk,
+						sideBySideOk,
 						rolesBefore,
 						rolesSwapped,
 						hasPreview,
-						mergeAppliedOk,
-						rolledBackOk,
+						mergeAliasOk,
+						rolledBackAliasOk,
+						trashWarnOk,
+						trashMergedOk,
+						trashRolledBackOk,
 					};
 				})()`);
 
 				reporter.record(
-					'Vault Health Duplicates: Detect, Swap Direction, AI Merge, Backlink Redirect & Rollback',
-					Boolean(dupRes.success),
-					dupRes.reason || `Swap=${JSON.stringify(dupRes.rolesBefore)}->${JSON.stringify(dupRes.rolesSwapped)}, Preview=${dupRes.hasPreview}, Merge=${dupRes.mergeAppliedOk}, Rollback=${dupRes.rolledBackOk}`,
+					'Vault Health Duplicates: SideBySide, Cancel, Alias Archive, Trash Mode & Rollback',
+					Boolean(dupCancelOk && dupRes.success),
+					dupRes.reason || `SideBySide=${dupRes.sideBySideOk}, Cancel=${dupCancelOk}, Swap=${JSON.stringify(dupRes.rolesBefore)}->${JSON.stringify(dupRes.rolesSwapped)}, AliasMerge=${dupRes.mergeAliasOk}/${dupRes.rolledBackAliasOk}, Trash=${dupRes.trashWarnOk}/${dupRes.trashMergedOk}/${dupRes.trashRolledBackOk}`,
 					Date.now() - tDup,
 				);
 
-				// 3. Broken Links: 깨진 링크 노출 -> Pro 매칭 -> Diff 미리보기 -> 수정 적용
-				const tBroken = Date.now();
-				const brokenRes = await client.evaluate(`(async () => {
-					const health = document.querySelector('div.lumina-vault-health');
-					if (!health) return { success: false, reason: 'Health view missing' };
+				// 3. Broken Links 확장 (정렬·고신뢰 선택·RAG 취소/초기화·StaleError·일괄 적용/롤백)
+				await runHealthBrokenLinksExtendedCheck(client, reporter);
 
-					// 이전 롤백 재스캔 완료 대기
-					const wDead = Date.now() + 6000;
-					while (Date.now() < wDead) {
-						const btn = health.querySelector('.lumina-health-rescan-btn');
-						if (!btn || !btn.disabled) break;
-						await new Promise((r) => setTimeout(r, 100));
-					}
+				// 4. Tag Hygiene 확장 (변형 칩·유사 태그 제안·롤백·Batch Studio 연동)
+				await runHealthTagsExtendedCheck(client, reporter);
 
-					health.querySelector('[data-tab="broken-links"]')?.click();
-					await new Promise((r) => setTimeout(r, 250));
-					const hasBrokenTarget = (health.textContent || '').includes('E2E_Ghost_Target');
-					const hasSingleRowBeforeBulk = Boolean(health.querySelector('.lumina-health-single-fix-row'));
+				// 5. Stale Tasks / Inbox 서브탭 / 방치 설정 / Watch 드래프트 / 가드너 리포트 취소 및 저장
+				await runHealthStaleInboxAndGardenerCheck(client, reporter, mockServer);
 
-					const ragBtn = health.querySelector('.lumina-health-toolbar .lumina-health-rag-btn');
-					if (ragBtn) {
-						ragBtn.click();
-						const rDead = Date.now() + 6000;
-						while (Date.now() < rDead) {
-							const currentRagBtn = health.querySelector('.lumina-health-toolbar .lumina-health-rag-btn');
-							if (!currentRagBtn || !currentRagBtn.disabled) break;
-							await new Promise((r) => setTimeout(r, 100));
-						}
-					}
-					const selectAllCb = health.querySelector('.lumina-health-select-all input[type="checkbox"]');
-					if (selectAllCb && !selectAllCb.checked) {
-						selectAllCb.click();
-						await new Promise((r) => setTimeout(r, 80));
-					}
-					health.querySelector('.lumina-health-review-btn')?.click();
-					const fDead = Date.now() + 6000;
-					while (Date.now() < fDead) {
-						if (health.querySelector('.lumina-health-fix-panel')) break;
-						await new Promise((r) => setTimeout(r, 100));
-					}
-					const hasFixPanel = !!health.querySelector('.lumina-health-fix-panel');
-					const singleRowHiddenInBulk = !health.querySelector('.lumina-health-single-fix-row');
-					health.querySelector('.lumina-health-fix-panel .lumina-health-pro-btn')?.click();
+				// 6. Orphan Notes Pro (AI 문맥 링크·MOC·일괄 연결/아카이브/휴지통·롤백·Batch 연동)
+				await runOrphanNotesProCheck(client, reporter);
 
-					let fixedOnDisk = false;
-					const aDead = Date.now() + 5000;
-					while (Date.now() < aDead) {
-						const f = app.vault.getAbstractFileByPath('__lumina_e2e_health__/BrokenSource.md');
-						const txt = f ? await app.vault.read(f) : '';
-						if (txt.includes('[[E2E_Ghost_Target_Real]]') && !txt.includes('[[E2E_Ghost_Target]]')) {
-							fixedOnDisk = true;
-							break;
-						}
-						await new Promise((r) => setTimeout(r, 100));
-					}
-					await new Promise((r) => setTimeout(r, 400));
+				// 7. 교차 뷰 연동: DiscoveryHealthBar
+				await runDiscoveryHealthBarCheck(client, reporter);
 
-					return {
-						success: hasBrokenTarget && hasSingleRowBeforeBulk && hasFixPanel && singleRowHiddenInBulk && fixedOnDisk,
-						hasBrokenTarget,
-						hasSingleRowBeforeBulk,
-						hasFixPanel,
-						singleRowHiddenInBulk,
-						fixedOnDisk,
-					};
-				})()`);
-
-				reporter.record(
-					'Vault Health Broken Links: Scan, Pro Match Preview & Apply Fix',
-					Boolean(brokenRes.success),
-					brokenRes.reason || `Target=${brokenRes.hasBrokenTarget}, SingleRow=${brokenRes.hasSingleRowBeforeBulk}->hidden=${brokenRes.singleRowHiddenInBulk}, FixPanel=${brokenRes.hasFixPanel}, FixedOnDisk=${brokenRes.fixedOnDisk}`,
-					Date.now() - tBroken,
-				);
-
-				// 4. Tag Hygiene: 태그 파편화 Diff 미리보기 + 정규화 적용 + 필수 프론트매터 누락 검사
-				const tTags = Date.now();
-				const tagRes = await client.evaluate(`(async () => {
-					const health = document.querySelector('div.lumina-vault-health');
-					if (!health) return { success: false, reason: 'Health view missing' };
-					const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-
-					const wDead = Date.now() + 6000;
-					while (Date.now() < wDead) {
-						const btn = health.querySelector('.lumina-health-rescan-btn');
-						if (!btn || !btn.disabled) break;
-						await new Promise((r) => setTimeout(r, 100));
-					}
-
-					health.querySelector('[data-tab="tags"]')?.click();
-					await new Promise((r) => setTimeout(r, 250));
-
-					const tagItems = Array.from(health.querySelectorAll('.lumina-health-item'));
-					const targetGroup = tagItems.find((el) => (el.textContent || '').toLowerCase().includes('e2ehealthtag'));
-					if (!targetGroup) return { success: false, reason: 'E2EHealthTag cluster not found' };
-
-					const previewBtn = targetGroup.querySelector('.lumina-health-item__actions button.lumina-health-btn:not(.mod-cta)');
-					previewBtn?.click();
-					await new Promise((r) => setTimeout(r, 200));
-					const hasDiffPreview = !!targetGroup.querySelector('.lumina-health-diff-stack');
-
-					targetGroup.querySelector('.lumina-health-item__actions button.mod-cta')?.click();
-					let normalizedOnDisk = false;
-					const nDead = Date.now() + 5000;
-					while (Date.now() < nDead) {
-						const fA = app.vault.getAbstractFileByPath('__lumina_e2e_health__/TagNoteA.md');
-						const fB = app.vault.getAbstractFileByPath('__lumina_e2e_health__/TagNoteB.md');
-						const tA = fA ? await app.vault.read(fA) : '';
-						const tB = fB ? await app.vault.read(fB) : '';
-						const tagA = (tA.match(/#(?:E2EHealthTag|e2ehealthtag)/)?.[0]) || '';
-						const tagB = (tB.match(/#(?:E2EHealthTag|e2ehealthtag)/)?.[0]) || '';
-						if (tagA && tagA === tagB) {
-							normalizedOnDisk = true;
-							break;
-						}
-						await new Promise((r) => setTimeout(r, 120));
-					}
-					await new Promise((r) => setTimeout(r, 400));
-
-					// 필수 프론트매터 키 추가 후 NoFmNote 누락 노출 확인
-					health.querySelectorAll('.lumina-health-subtab')[1]?.click();
-					await new Promise((r) => setTimeout(r, 150));
-					const keyIn = health.querySelector('.lumina-health-key-input');
-					if (keyIn) {
-						setter.call(keyIn, 'e2e_req_key');
-						keyIn.dispatchEvent(new Event('input', { bubbles: true }));
-					}
-					await new Promise((r) => setTimeout(r, 80));
-					health.querySelector('.lumina-health-inline-add button')?.click();
-
-					let missingFmDetected = false;
-					const fmDead = Date.now() + 6000;
-					while (Date.now() < fmDead) {
-						const rows = Array.from(health.querySelectorAll('.lumina-health-fm-row'));
-						if (rows.some((r) => (r.textContent || '').includes('NoFmNote') && (r.textContent || '').includes('e2e_req_key'))) {
-							missingFmDetected = true;
-							break;
-						}
-						await new Promise((r) => setTimeout(r, 120));
-					}
-
-					return {
-						success: hasDiffPreview && normalizedOnDisk && missingFmDetected,
-						hasDiffPreview,
-						normalizedOnDisk,
-						missingFmDetected,
-					};
-				})()`);
-
-				reporter.record(
-					'Vault Health Tag Hygiene: Diff Preview, Tag Normalization & Missing Frontmatter',
-					Boolean(tagRes.success),
-					tagRes.reason || `Preview=${tagRes.hasDiffPreview}, Normalized=${tagRes.normalizedOnDisk}, MissingFM=${tagRes.missingFmDetected}`,
-					Date.now() - tTags,
-				);
-
-				// 5. Stale Tasks & Weekly Gardener Report
-				const tStale = Date.now();
-				const staleRes = await client.evaluate(`(async () => {
-					const health = document.querySelector('div.lumina-vault-health');
-					if (!health) return { success: false, reason: 'Health view missing' };
-					const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-
-					health.querySelector('[data-tab="stale-tasks"]')?.click();
-					await new Promise((r) => setTimeout(r, 300));
-
-					const staleItems = Array.from(health.querySelectorAll('.lumina-health-item'));
-					const staleCard = staleItems.find((el) => (el.textContent || '').includes('StaleTaskNote'));
-					if (!staleCard) return { success: false, reason: 'StaleTaskNote not detected' };
-
-					staleCard.querySelector('.lumina-health-task-actions button')?.click();
-					let taskExpanded = false;
-					const lDead = Date.now() + 3000;
-					while (Date.now() < lDead) {
-						if ((staleCard.querySelector('.lumina-health-task-list')?.textContent || '').includes('E2E old unfinished task')) {
-							taskExpanded = true;
-							break;
-						}
-						await new Promise((r) => setTimeout(r, 80));
-					}
-
-					// 개요 탭에서 주간 정원사 AI 리포트 패널 열기 -> 폴더 설정 -> 초안 생성 -> 저장
-					health.querySelector('[data-tab="overview"]')?.click();
-					await new Promise((r) => setTimeout(r, 150));
-					health.querySelector('.lumina-health-report-btn')?.click();
-					await new Promise((r) => setTimeout(r, 150));
-
-					const reportFolderIn = health.querySelector('.lumina-health-action-box .lumina-folder-select__input');
-					if (reportFolderIn) {
-						setter.call(reportFolderIn, '__lumina_e2e_health_reports__');
-						reportFolderIn.dispatchEvent(new Event('input', { bubbles: true }));
-					}
-					await new Promise((r) => setTimeout(r, 100));
-
-					health.querySelector('.lumina-health-action-controls button.mod-cta')?.click();
-					const gDead = Date.now() + 6000;
-					while (Date.now() < gDead) {
-						if (health.querySelector('.lumina-health-preview-wrap')) break;
-						await new Promise((r) => setTimeout(r, 100));
-					}
-					const hasDraft = !!health.querySelector('.lumina-health-preview-wrap');
-
-					health.querySelector('.lumina-health-action-footer button.mod-cta')?.click();
-					let savedReportOk = false;
-					const sDead = Date.now() + 5000;
-					while (Date.now() < sDead) {
-						const files = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith('__lumina_e2e_health_reports__/'));
-						if (files.length > 0) {
-							const txt = await app.vault.read(files[0]);
-							if (txt.includes('Review stale E2E tasks')) {
-								savedReportOk = true;
-								break;
-							}
-						}
-						await new Promise((r) => setTimeout(r, 100));
-					}
-
-					return {
-						success: taskExpanded && hasDraft && savedReportOk,
-						taskExpanded,
-						hasDraft,
-						savedReportOk,
-					};
-				})()`);
-
-				reporter.record(
-					'Vault Health Stale Tasks: Lazy Task Load & Weekly Gardener Report Generation/Save',
-					Boolean(staleRes.success),
-					staleRes.reason || `TaskExpanded=${staleRes.taskExpanded}, Draft=${staleRes.hasDraft}, Saved=${staleRes.savedReportOk}`,
-					Date.now() - tStale,
-				);
-
-				// 6. Vault Health Pro MCP 7종(+HealthMcpApprovalModal) & Semantic Graph Pro MCP 2종 검증
+				// 8. Vault Health Pro MCP 7종(+HealthMcpApprovalModal) & Semantic Graph Pro MCP 2종 검증
 				await runHealthProMcpTests(client, reporter);
 				await runGraphProMcpTests(client, reporter);
 			} catch (err) {
@@ -6228,28 +6134,16 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 					const watchPane = studio.querySelector('.lumina-watch-pane');
 					const watchOk = watchPane ? watchPane.scrollWidth <= watchPane.clientWidth + 4 : false;
 
-					app.commands.executeCommandById('lumina:open-orphan-notes');
-					const mOrphanDead = Date.now() + 3000;
-					while (Date.now() < mOrphanDead) {
-						if (document.querySelector('div.lumina-vault-health .lumina-orphan-tab')) break;
-						await new Promise((r) => setTimeout(r, 100));
-					}
-					await new Promise((r) => setTimeout(r, 150));
-					const orphanPane = document.querySelector('div.lumina-vault-health .lumina-orphan-tab');
-					const orphanOk = orphanPane ? orphanPane.scrollWidth <= orphanPane.clientWidth + 4 : false;
-
 					return {
-						success: wbHeight >= 120 && wbHeightExpanded >= 120 && appliedOnMobile && noOverflow && orphanOk && watchOk,
+						success: wbHeight >= 120 && wbHeightExpanded >= 120 && appliedOnMobile && noOverflow && watchOk,
 						wbHeight,
 						wbHeightExpanded,
 						appliedOnMobile,
 						noOverflow,
-						orphanOk,
 						watchOk,
 					};
 				} finally {
 					app.workspace.getLeavesOfType('lumina-batch-studio').forEach((l) => l.detach());
-					app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
 					const f = app.vault.getAbstractFileByPath(folder);
 					if (f) await app.vault.delete(f, true);
 				}
@@ -6258,46 +6152,94 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 			reporter.record(
 				'Mobile Batch Studio (Pro): Apply on Disk, Workbench Height & Zero Overflow',
 				mobBatchRes.success,
-				`Applied=${mobBatchRes.appliedOnMobile}, WorkbenchH=${mobBatchRes.wbHeight}/${mobBatchRes.wbHeightExpanded}px, OverflowOK=${mobBatchRes.noOverflow}/${mobBatchRes.orphanOk}/${mobBatchRes.watchOk}`,
+				`Applied=${mobBatchRes.appliedOnMobile}, WorkbenchH=${mobBatchRes.wbHeight}/${mobBatchRes.wbHeightExpanded}px, OverflowOK=${mobBatchRes.noOverflow}/${mobBatchRes.watchOk}`,
 				Date.now() - tMobBatch,
 			);
 
-			// 5-D. Mobile Vault Health (Pro): 5개 탭 전환 시 가로 오버플로 0 검증
+			// 5-D. Mobile Vault Health (Pro): 7개 전체 탭 가로 오버플로 0 + 고아 노트 Master-Detail 전환/복귀 검증
 			const tMobHealth = Date.now();
 			const mobHealthRes = await client.evaluate(`(async () => {
+				const lumina = app.plugins.plugins['lumina'];
+				const orphanDir = '__lumina_e2e_mobile_orphan__';
+				const origOrphanPrefs = lumina?.settings?.orphanNotes
+					? JSON.parse(JSON.stringify(lumina.settings.orphanNotes))
+					: null;
 				try {
+					const ex = app.vault.getAbstractFileByPath(orphanDir);
+					if (ex) await app.vault.delete(ex, true);
+					await app.vault.createFolder(orphanDir);
+					await app.vault.create(orphanDir + '/MobileOrphanSample.md', '# Mobile Orphan\\nSample body for master-detail check.');
+					lumina.settings.orphanNotes = { ...(lumina.settings.orphanNotes || {}), gracePeriodDays: 0 };
+					await lumina.saveSettings();
+					await new Promise((r) => setTimeout(r, 250));
+
 					app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
 					app.commands.executeCommandById('lumina:open-vault-health');
 					const dDead = Date.now() + 3500;
 					while (Date.now() < dDead) {
-						if (document.querySelector('div.lumina-vault-health .lumina-health-overview')) break;
+						if (document.querySelector('div.lumina-vault-health')) break;
 						await new Promise((r) => setTimeout(r, 100));
 					}
 					const health = document.querySelector('div.lumina-vault-health');
 					if (!health) return { success: false, reason: 'VaultHealth not mounted on mobile' };
 
 					const tabResults = {};
-					for (const tabId of ['overview', 'duplicates', 'broken-links', 'tags', 'stale-tasks']) {
+					let orphanMasterDetailOk = false;
+					for (const tabId of ['overview', 'duplicates', 'orphans', 'broken-links', 'tags', 'stale-tasks', 'history']) {
 						const tabBtn = health.querySelector('[data-tab="' + tabId + '"]');
 						if (!tabBtn) {
 							tabResults[tabId] = false;
 							continue;
 						}
 						tabBtn.click();
-						await new Promise((r) => setTimeout(r, 150));
+						await new Promise((r) => setTimeout(r, 180));
 						const tabActive = tabBtn.classList.contains('is-active') || tabBtn.getAttribute('aria-selected') === 'true';
 						tabResults[tabId] = tabActive && health.clientWidth > 0 && health.scrollWidth <= health.clientWidth + 4;
+
+						if (tabId === 'orphans') {
+							const oTab = health.querySelector('.lumina-orphan-tab');
+							const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+							const fIn = oTab?.querySelector('.lumina-orphan-folder-wrap .lumina-folder-select__input');
+							if (fIn) {
+								setter.call(fIn, orphanDir);
+								fIn.dispatchEvent(new Event('input', { bubbles: true }));
+							}
+							let itemBody = null;
+							const iDead = Date.now() + 3500;
+							while (Date.now() < iDead) {
+								itemBody = oTab?.querySelector('.lumina-orphan-item__body') || null;
+								if (itemBody) break;
+								await new Promise((r) => setTimeout(r, 80));
+							}
+							const hasFilterToggle = Boolean(oTab?.querySelector('.lumina-orphan-mobile-filter-toggle'));
+							itemBody?.click();
+							await new Promise((r) => setTimeout(r, 150));
+							const enteredDetail = Boolean(oTab?.classList.contains('is-mobile-detail'));
+							const detailNoOverflow = health.scrollWidth <= health.clientWidth + 4;
+							const backBtn = oTab?.querySelector('.lumina-orphan-mobile-back');
+							backBtn?.click();
+							await new Promise((r) => setTimeout(r, 150));
+							const returnedList = Boolean(oTab && !oTab.classList.contains('is-mobile-detail'));
+							orphanMasterDetailOk = hasFilterToggle && enteredDetail && detailNoOverflow && Boolean(backBtn) && returnedList;
+						}
 					}
-					const allOk = Object.values(tabResults).every(Boolean);
-					return { success: allOk, tabResults };
+					const allOk = Object.values(tabResults).every(Boolean) && orphanMasterDetailOk;
+					return { success: allOk, tabResults, orphanMasterDetailOk };
 				} finally {
 					app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
+					const f = app.vault.getAbstractFileByPath(orphanDir);
+					if (f) await app.vault.delete(f, true).catch(() => {});
+					if (lumina) {
+						if (origOrphanPrefs === null) delete lumina.settings.orphanNotes;
+						else lumina.settings.orphanNotes = origOrphanPrefs;
+						await lumina.saveSettings();
+					}
 				}
 			})()`);
 			reporter.record(
-				'Mobile Vault Health (Pro): Zero Horizontal Overflow Across All 5 Tabs',
+				'Mobile Vault Health (Pro): Zero Horizontal Overflow Across All 7 Tabs & Orphan Master-Detail',
 				Boolean(mobHealthRes.success),
-				mobHealthRes.reason || `Tabs=${JSON.stringify(mobHealthRes.tabResults)}`,
+				mobHealthRes.reason || `Tabs=${JSON.stringify(mobHealthRes.tabResults)}, MasterDetail=${mobHealthRes.orphanMasterDetailOk}`,
 				Date.now() - tMobHealth,
 			);
 

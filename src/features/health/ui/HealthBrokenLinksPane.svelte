@@ -799,6 +799,7 @@
 					<button
 						type="button"
 						class="lumina-health-btn lumina-health-quick-select-btn"
+						title={!$isProHealth ? $tStore("vaultHealth.proLockedReason") : undefined}
 						disabled={isAnyBusy || highConfidenceIssues.length === 0}
 						onclick={handleSelectHighConfidence}
 					>
@@ -807,6 +808,9 @@
 								count: highConfidenceIssues.length,
 							})}
 						</span>
+						{#if !$isProHealth}
+							<span aria-hidden="true">🔒</span>
+						{/if}
 					</button>
 				</div>
 				<button

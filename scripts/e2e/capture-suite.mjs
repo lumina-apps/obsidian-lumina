@@ -327,6 +327,8 @@ export async function runCaptureFreemiumSuite(client, _input, reporter, mockServ
 				await new Promise((r) => setTimeout(r, 80));
 
 				modalPanel.querySelector('.lumina-capture-generate-btn')?.click();
+				await new Promise((r) => setTimeout(r, 80));
+				modalPanel.querySelector('.lumina-capture-overwrite-confirm__ok')?.click();
 				const cDead = Date.now() + 8000;
 				while (Date.now() < cDead) {
 					if (modalPanel.querySelector('.lumina-capture-review__editor')) break;
@@ -384,6 +386,8 @@ export async function runCaptureFreemiumSuite(client, _input, reporter, mockServ
 				await new Promise((r) => setTimeout(r, 80));
 
 				modalPanel.querySelector('.lumina-capture-generate-btn')?.click();
+				await new Promise((r) => setTimeout(r, 80));
+				modalPanel.querySelector('.lumina-capture-overwrite-confirm__ok')?.click();
 				const gDead = Date.now() + 10000;
 				while (Date.now() < gDead) {
 					const ed = modalPanel.querySelector('.lumina-capture-review__editor');

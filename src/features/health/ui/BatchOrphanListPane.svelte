@@ -110,7 +110,9 @@
 						onclick={() => onSelectItem(item.path)}
 					>
 						<div class="lumina-orphan-item__title-row">
-							<span class="lumina-orphan-item__title">{item.basename}</span>
+							<span class="lumina-orphan-item__title" title={item.basename}>
+								{item.basename}
+							</span>
 							{#if item.isEmpty}
 								<span class="lumina-orphan-pill is-warn">
 									{$tStore("batchStudio.orphans.emptyBadge")}
@@ -123,9 +125,11 @@
 							{/if}
 						</div>
 						<div class="lumina-orphan-item__meta">
-							<span>{item.folder || "/"}</span>
-							<span>· {formatDate(item.mtime)}</span>
-							<span>· {formatSize(item.size)}</span>
+							<span class="lumina-orphan-item__folder" title={item.folder || "/"}>
+								{item.folder || "/"}
+							</span>
+							<span class="lumina-orphan-item__meta-stat">· {formatDate(item.mtime)}</span>
+							<span class="lumina-orphan-item__meta-stat">· {formatSize(item.size)}</span>
 						</div>
 					</button>
 				</div>
@@ -292,31 +296,70 @@
 		border: 1px solid transparent;
 	}
 
+	.lumina-orphan-item:hover {
+		background: var(--background-modifier-hover);
+	}
+
 	.lumina-orphan-item.is-active {
 		background: var(--background-primary);
 		border-color: var(--interactive-accent);
 	}
 
-	.lumina-orphan-item__body {
+	.lumina-orphan-item input[type="checkbox"] {
+		flex-shrink: 0;
+		margin: 0;
+	}
+
+	/* 옵시디언 기본 button(inline-flex 가로 배치·중앙정렬·고정높이·그림자) 스타일을 초기화하고 2줄 세로 스택으로 정렬 */
+	.lumina-orphan-item .lumina-orphan-item__body {
+		display: flex;
+		flex-direction: column;
+		align-items: stretch;
+		justify-content: center;
+		gap: 2px;
 		flex: 1;
+		width: 100%;
 		min-width: 0;
+		height: auto;
 		border: none;
+		border-radius: 0;
 		background: transparent;
+		box-shadow: none;
 		text-align: left;
 		padding: 0;
 		cursor: pointer;
 		color: inherit;
+		font-weight: normal;
+		line-height: 1.35;
+	}
+
+	.lumina-orphan-item .lumina-orphan-item__body:hover,
+	.lumina-orphan-item .lumina-orphan-item__body:active {
+		background: transparent;
+		box-shadow: none;
+	}
+
+	.lumina-orphan-item .lumina-orphan-item__body:focus-visible {
+		outline: 2px solid var(--background-modifier-border-focus);
+		outline-offset: 2px;
+		border-radius: 4px;
 	}
 
 	.lumina-orphan-item__title-row {
 		display: flex;
 		align-items: center;
+		justify-content: flex-start;
 		gap: 6px;
+		width: 100%;
+		min-width: 0;
 	}
 
 	.lumina-orphan-item__title {
+		flex: 0 1 auto;
+		min-width: 0;
 		font-size: 13px;
 		font-weight: 500;
+		text-align: left;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
@@ -324,14 +367,32 @@
 
 	.lumina-orphan-item__meta {
 		display: flex;
-		flex-wrap: wrap;
+		align-items: center;
+		flex-wrap: nowrap;
 		gap: 4px;
+		width: 100%;
+		min-width: 0;
 		font-size: 11px;
 		color: var(--text-muted);
-		margin-top: 2px;
+		line-height: 1.3;
+	}
+
+	.lumina-orphan-item__folder {
+		flex: 0 1 auto;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.lumina-orphan-item__meta-stat {
+		flex-shrink: 0;
+		white-space: nowrap;
 	}
 
 	.lumina-orphan-pill {
+		flex-shrink: 0;
+		white-space: nowrap;
 		font-size: 10px;
 		padding: 1px 6px;
 		border-radius: 999px;
