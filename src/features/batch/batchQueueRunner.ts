@@ -38,6 +38,7 @@ import {
 
 /** 현재 활성 실행 중인 배치 제어 상태 (탭 재마운트·언로드·권한 해제 시에도 단일 상태 공유) */
 let activeRunAbortController: AbortController | null = null;
+let activeRunSeq = 0;
 let activeIsPaused = false;
 let activePauseWaker: (() => void) | null = null;
 
@@ -121,19 +122,26 @@ export function handleBatchProDowngrade(): void {
 	}
 }
 
+/** 배치 실행/샘플 테스트 사전 검증 실패 사유 */
+export type RecipeRunValidationIssue = {
+	kind: 'pro-locked' | 'error';
+	message: string;
+};
+
 /**
- * 배치 실행·재시도·재개 전 레시피 권한, LLM 프로바이더/모델, 프롬프트 및 폴더 이동 설정을 선검증합니다.
+ * 배치 실행·재시도·재개·샘플 테스트 전 레시피 권한, LLM 프로바이더/모델, 프롬프트 및 폴더 이동 설정을 선검증합니다.
  */
-export function validateRecipeForRun(
-	app: App,
+export function getRecipeRunValidationIssue(
 	plugin: LuminaPlugin,
 	state: BatchStudioState,
 	recipeId: BatchRecipeId,
-): boolean {
+): RecipeRunValidationIssue | null {
 	const isProBatch = canUseProFeature('batch-studio');
 	if (!isProBatch && recipeId === 'custom-prompt') {
-		notifyProFeatureLocked(app, 'batch-studio', t('batchStudio.proCustomPromptNotice'));
-		return false;
+		return {
+			kind: 'pro-locked',
+			message: t('batchStudio.proCustomPromptNotice'),
+		};
 	}
 
 	// LLM 기반 레시피 및 폴더 이동 설정 선검증
@@ -145,12 +153,16 @@ export function validateRecipeForRun(
 		try {
 			resolveBatchProviderAndModel(plugin, state.recipeOptions);
 		} catch (err) {
-			new Notice(formatLlmError(err));
-			return false;
+			return {
+				kind: 'error',
+				message: formatLlmError(err),
+			};
 		}
 		if (recipeId === 'custom-prompt' && !state.recipeOptions.customPrompt.trim()) {
-			new Notice(t('batchStudio.options.customPromptPlaceholder'));
-			return false;
+			return {
+				kind: 'error',
+				message: t('batchStudio.options.customPromptPlaceholder'),
+			};
 		}
 	}
 
@@ -159,35 +171,64 @@ export function validateRecipeForRun(
 		!state.recipeOptions.generateTags &&
 		!state.recipeOptions.generateDescription
 	) {
-		new Notice(t('batchStudio.options.fmNoFieldsNotice'));
-		return false;
+		return {
+			kind: 'error',
+			message: t('batchStudio.options.fmNoFieldsNotice'),
+		};
 	}
 
 	if (recipeId === 'folder-move') {
 		const moveCfg = state.recipeOptions.moveConfig;
 		if (!moveCfg || moveCfg.mode === 'none') {
-			new Notice(t('batchStudio.options.moveNoTargetNotice'));
-			return false;
+			return {
+				kind: 'error',
+				message: t('batchStudio.options.moveNoTargetNotice'),
+			};
 		}
 		if (moveCfg.mode === 'fixed' && !moveCfg.fixedTargetFolder.trim()) {
-			new Notice(t('batchStudio.options.moveNoTargetNotice'));
-			return false;
+			return {
+				kind: 'error',
+				message: t('batchStudio.options.moveNoTargetNotice'),
+			};
 		}
 		if (
 			moveCfg.mode === 'by-tag' &&
 			moveCfg.tagMappings.length === 0 &&
 			!moveCfg.fallbackFolder.trim()
 		) {
-			new Notice(t('batchStudio.options.moveNoRulesNotice'));
-			return false;
+			return {
+				kind: 'error',
+				message: t('batchStudio.options.moveNoRulesNotice'),
+			};
 		}
 		if (moveCfg.mode === 'ai-route' && moveCfg.aiCandidateFolders.length === 0) {
-			new Notice(t('batchStudio.options.moveNoCandidatesNotice'));
-			return false;
+			return {
+				kind: 'error',
+				message: t('batchStudio.options.moveNoCandidatesNotice'),
+			};
 		}
 	}
 
-	return true;
+	return null;
+}
+
+/**
+ * 배치 실행·재시도·재개 전 레시피 권한, LLM 프로바이더/모델, 프롬프트 및 폴더 이동 설정을 선검증합니다.
+ */
+export function validateRecipeForRun(
+	app: App,
+	plugin: LuminaPlugin,
+	state: BatchStudioState,
+	recipeId: BatchRecipeId,
+): boolean {
+	const issue = getRecipeRunValidationIssue(plugin, state, recipeId);
+	if (!issue) return true;
+	if (issue.kind === 'pro-locked') {
+		notifyProFeatureLocked(app, 'batch-studio', issue.message);
+	} else {
+		new Notice(issue.message);
+	}
+	return false;
 }
 
 /** 공통 큐 재실행 파이프라인 옵션 */
@@ -305,6 +346,7 @@ export async function processBatchQueueItems(
 	rateLimitRetryWaitMs: number,
 ): Promise<void> {
 	const ac = new AbortController();
+	const runSeq = ++activeRunSeq;
 	activeRunAbortController = ac;
 	activeIsPaused = false;
 	activePauseWaker = null;
@@ -387,6 +429,7 @@ export async function processBatchQueueItems(
 				if (res.proposed) {
 					const stagedRawContent =
 						res.proposed.beforeContent ?? (await app.vault.read(abstractFile));
+					if (ac.signal.aborted) break;
 					runStaged++;
 					updateBatchQueueItem(qItem.path, {
 						status: 'staged',
@@ -432,13 +475,19 @@ export async function processBatchQueueItems(
 			activeIsPaused = false;
 			activePauseWaker = null;
 		}
-		patchBatchState({
-			runState: 'completed',
-			rateLimitCountdownSec: null,
-		});
+		// 재실행된 후속 런(activeRunSeq 증가)이나 리셋된 상태(idle)를 이전 finally가 덮어쓰지 않도록 세대·활성 상태를 함께 검증합니다.
+		if (runSeq === activeRunSeq) {
+			const currentRunState = getBatchState().runState;
+			if (currentRunState === 'running' || currentRunState === 'paused') {
+				patchBatchState({
+					runState: 'completed',
+					rateLimitCountdownSec: null,
+				});
+			}
+		}
 
 		// 사용자가 직접 중단하지 않고 정상 종료된 경우 결과 요약 Notice 표시
-		if (!ac.signal.aborted && runStaged + runSkipped + runFailed > 0) {
+		if (runSeq === activeRunSeq && !ac.signal.aborted && runStaged + runSkipped + runFailed > 0) {
 			if (runStaged > 0) {
 				new Notice(
 					t('batchStudio.execution.completedNotice', {

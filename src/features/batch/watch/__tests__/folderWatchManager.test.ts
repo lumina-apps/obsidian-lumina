@@ -1157,4 +1157,177 @@ describe('FolderWatchManager', () => {
 		expect(getBatchWatchState().isProcessing).toBe(false);
 		expect(getBatchWatchState().queuedCount).toBe(0);
 	});
+
+	it('stopProcessing 직후 이전 잡이 끝나기 전에 runRuleNow를 호출해도 후속 잡이 영구 정지하지 않고 실행된다', async () => {
+		mockPlugin.settings.batchWatch!.rules = [
+			makeRule({
+				id: 'rule-a',
+				sourceFolder: 'FolderA',
+				recipes: ['summary-callout'],
+				minContentLength: 5,
+				debounceSec: 0,
+				executionMode: 'auto-stage',
+				moveAction: { ...makeRule().moveAction, mode: 'none', fixedTargetFolder: '' },
+			}),
+			makeRule({
+				id: 'rule-b',
+				sourceFolder: 'FolderB',
+				recipes: ['summary-callout'],
+				minContentLength: 5,
+				debounceSec: 0,
+				executionMode: 'auto-stage',
+				moveAction: { ...makeRule().moveAction, mode: 'none', fixedTargetFolder: '' },
+			}),
+		];
+
+		let releaseFirst!: () => void;
+		const firstGate = new Promise<void>((resolve) => {
+			releaseFirst = resolve;
+		});
+		const calls: string[] = [];
+		vi.mocked(createProvider).mockReturnValue({
+			chat: vi
+				.fn()
+				.mockImplementation(
+					async (msgs: Array<{ content: string }>, opts?: { signal?: AbortSignal }) => {
+						const text = msgs.map((m) => m.content).join('\n');
+						if (text.includes('first-note')) {
+							calls.push('a');
+							await firstGate;
+							if (opts?.signal?.aborted) {
+								throw new Error('Aborted');
+							}
+							return { content: 'A 요약' };
+						}
+						calls.push('b');
+						return { content: 'B 요약' };
+					},
+				),
+		} as unknown as ReturnType<typeof createProvider>);
+
+		const fileA = makeFile('FolderA/first.md');
+		const fileB = makeFile('FolderB/second.md');
+		fileObjs[fileA.path] = fileA;
+		fileObjs[fileB.path] = fileB;
+		diskFiles[fileA.path] = 'first-note 내용입니다.';
+		diskFiles[fileB.path] = 'second-note 내용입니다.';
+		fmStore[fileA.path] = {};
+		fmStore[fileB.path] = {};
+
+		manager = new FolderWatchManager(mockPlugin, {
+			startupGraceMs: 0,
+			mtimeMaxAgeMs: 0,
+			rateLimitRetryWaitMs: 0,
+		});
+		manager.init();
+
+		await manager.runRuleNow('rule-a');
+		await vi.waitFor(() => expect(calls).toEqual(['a']));
+
+		// 이전 잡(a)이 아직 끝나지 않은 상태에서 중단 후 즉시 다른 규칙(b) 실행
+		manager.stopProcessing();
+		await manager.runRuleNow('rule-b');
+		releaseFirst();
+
+		await vi.waitFor(() => expect(calls).toEqual(['a', 'b']));
+		await flushAsync(30);
+		expect(getBatchWatchState().isProcessing).toBe(false);
+		expect(getBatchWatchState().queuedCount).toBe(0);
+		expect(getBatchWatchState().stagedItems.map((s) => s.path)).toEqual([fileB.path]);
+	});
+
+	it('drainQueue 중 Pro 권한이 해제되면 잔여 큐를 비우고 무한 재진입하지 않는다', async () => {
+		mockPlugin.settings.batchWatch!.rules = [
+			makeRule({
+				id: 'rule-pro',
+				sourceFolder: '00_Inbox',
+				recipes: ['summary-callout'],
+				minContentLength: 5,
+				debounceSec: 0,
+				executionMode: 'auto-stage',
+				moveAction: { ...makeRule().moveAction, mode: 'none', fixedTargetFolder: '' },
+			}),
+		];
+
+		let releaseFirst!: () => void;
+		const gate = new Promise<void>((resolve) => {
+			releaseFirst = resolve;
+		});
+		const chatSpy = vi.fn().mockImplementation(async () => {
+			await gate;
+			return { content: '요약' };
+		});
+		vi.mocked(createProvider).mockReturnValue({
+			chat: chatSpy,
+		} as unknown as ReturnType<typeof createProvider>);
+
+		const f1 = makeFile('00_Inbox/a1.md');
+		const f2 = makeFile('00_Inbox/a2.md');
+		fileObjs[f1.path] = f1;
+		fileObjs[f2.path] = f2;
+		diskFiles[f1.path] = '충분한 길이의 첫 번째 노트';
+		diskFiles[f2.path] = '충분한 길이의 두 번째 노트';
+		fmStore[f1.path] = {};
+		fmStore[f2.path] = {};
+
+		manager = new FolderWatchManager(mockPlugin, {
+			startupGraceMs: 0,
+			mtimeMaxAgeMs: 0,
+			rateLimitRetryWaitMs: 0,
+		});
+		manager.init();
+
+		await manager.runRuleNow('rule-pro');
+		await vi.waitFor(() => expect(chatSpy).toHaveBeenCalledTimes(1));
+
+		// 두 번째 잡이 대기 중인 상태에서 Pro 권한 해제
+		resetEntitlementState();
+		releaseFirst();
+		await flushAsync(40);
+
+		expect(chatSpy).toHaveBeenCalledTimes(1);
+		expect(getBatchWatchState().queuedCount).toBe(0);
+		expect(getBatchWatchState().isProcessing).toBe(false);
+	});
+
+	it('minContentLength=5 규칙에서 7자 본문은 10자 하한에 걸리지 않고 정상 실행된다', async () => {
+		mockPlugin.settings.batchWatch!.rules = [
+			makeRule({
+				id: 'rule-short',
+				sourceFolder: '00_Inbox',
+				recipes: ['summary-callout'],
+				minContentLength: 5,
+				debounceSec: 0,
+				executionMode: 'auto-stage',
+				moveAction: { ...makeRule().moveAction, mode: 'none', fixedTargetFolder: '' },
+			}),
+		];
+
+		const chatSpy = vi.fn().mockResolvedValue({ content: '짧은 노트 요약' });
+		vi.mocked(createProvider).mockReturnValue({
+			chat: chatSpy,
+		} as unknown as ReturnType<typeof createProvider>);
+
+		const shortFile = makeFile('00_Inbox/seven.md');
+		fileObjs[shortFile.path] = shortFile;
+		diskFiles[shortFile.path] = '일이삼사오육칠'; // 7자 (5 이상, 10 미만)
+		fmStore[shortFile.path] = {};
+
+		manager = new FolderWatchManager(mockPlugin, {
+			startupGraceMs: 0,
+			mtimeMaxAgeMs: 0,
+			rateLimitRetryWaitMs: 0,
+		});
+		manager.init();
+
+		await manager.runRuleNow('rule-short');
+		await flushAsync(50);
+
+		expect(chatSpy).toHaveBeenCalledTimes(1);
+		expect(getBatchWatchState().stagedItems.map((s) => s.path)).toEqual([shortFile.path]);
+		const skipLog = getBatchWatchState().activityLog.find(
+			(l) => l.path === shortFile.path && l.status === 'skipped',
+		);
+		expect(skipLog).toBeUndefined();
+	});
 });

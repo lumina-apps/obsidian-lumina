@@ -987,11 +987,8 @@ export async function runHealthStaleInboxAndGardenerCheck(client, reporter, mock
 				80,
 			));
 
-			// 2. 방치 설정 UI: 기준일 60일 변경(StaleTaskNote 미노출) -> 30일 복구
-			const settingsToggleBtn = health.querySelector('.lumina-health-toolbar__actions button.lumina-health-btn');
-			settingsToggleBtn?.click();
-			const settingsBox = await waitFor(() => health.querySelector('.lumina-health-settings-box'), 2000, 60);
-			const daysIn = settingsBox?.querySelector('.lumina-health-number-input');
+			// 2. 방치 기준 UI(상시 노출): 기준일 60일 변경(StaleTaskNote 미노출) -> 30일 복구
+			const daysIn = health.querySelector('.lumina-health-toolbar__actions .lumina-health-number-input');
 			let staleDaysCrudOk = false;
 			if (daysIn) {
 				setInputValue(daysIn, '60');
@@ -1005,14 +1002,20 @@ export async function runHealthStaleInboxAndGardenerCheck(client, reporter, mock
 				staleDaysCrudOk = hiddenAt60 && shownAt30;
 			}
 
-			// 3. 인박스 서브탭 전환 + 인박스 폴더 CRUD
+			// 3. 인박스 서브탭 전환 + 추가 인박스 폴더 토글/CRUD
 			health.querySelector('[data-subtab="inbox"]')?.click();
 			const inboxNoteShown = Boolean(await waitFor(() => {
 				return (health.querySelector('.lumina-health-list')?.textContent || '').includes('OldInboxNote');
 			}, 4000, 80));
 
 			let inboxFolderCrudOk = false;
-			const curSettingsBox = health.querySelector('.lumina-health-settings-box');
+			const inboxFoldersToggleBtn = await waitFor(
+				() => health.querySelector('.lumina-health-inbox-folders-toggle'),
+				2000,
+				60,
+			);
+			inboxFoldersToggleBtn?.click();
+			const curSettingsBox = await waitFor(() => health.querySelector('.lumina-health-settings-box'), 2000, 60);
 			const inboxFolderIn = curSettingsBox?.querySelector('.lumina-folder-select__input');
 			const getExactChip = (folderName) =>
 				Array.from(curSettingsBox?.querySelectorAll('.lumina-health-chip') || []).find((c) =>

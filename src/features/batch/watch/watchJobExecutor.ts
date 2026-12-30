@@ -184,7 +184,7 @@ export async function executeWatchJob(
 	try {
 		const originalRawContent = await ctx.app.vault.read(abstractFile);
 		const bodyLength = splitFrontmatterAndBody(originalRawContent).body.trim().length;
-		const minChars = Math.max(10, rule.minContentLength);
+		const minChars = rule.minContentLength;
 		if (rule.minContentLength > 0 && bodyLength < minChars) {
 			const now = Date.now();
 			const detail = `Below min length (${bodyLength}/${minChars} chars)`;

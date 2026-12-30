@@ -38,7 +38,13 @@
 	import BatchWatchRuleEditor from "./BatchWatchRuleEditor.svelte";
 	import BatchWatchStagedList from "./BatchWatchStagedList.svelte";
 
-	let { plugin }: { plugin: LuminaPlugin } = $props();
+	let {
+		plugin,
+		vaultFolders: propVaultFolders,
+	}: {
+		plugin: LuminaPlugin;
+		vaultFolders?: string[];
+	} = $props();
 
 	const isProBatch = hasProFeature("batch-studio");
 	const isMobile = typeof Platform !== "undefined" && Boolean(Platform?.isMobile);
@@ -48,7 +54,7 @@
 	const rules = $derived(settingsState?.batchWatch?.rules ?? []);
 	const dailyCap = $derived(settingsState?.batchWatch?.dailyMaxItems ?? 30);
 	const burstLimit = $derived(settingsState?.batchWatch?.burstLimit ?? 8);
-	const vaultFolders = $derived(listVaultFolders(plugin.app));
+	const vaultFolders = $derived(propVaultFolders ?? listVaultFolders(plugin.app));
 	const excludedPaths = $derived($activeProject?.ragExcludedPaths ?? []);
 
 	const eligibleProviders = $derived(getBatchEligibleProviders($verifiedProviders));

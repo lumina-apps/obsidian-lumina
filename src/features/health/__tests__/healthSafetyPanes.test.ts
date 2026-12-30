@@ -273,6 +273,107 @@ describe('Vault Health 안전장치 UI 회귀 테스트', () => {
 		await unmount(comp);
 	});
 
+	it('HealthBrokenLinksPane: 일치율 85%+ 선택 버튼은 재클릭 시 85%+ 항목만 체크 해제하는 토글로 동작하며 수동 체크된 저신뢰도 항목을 유지한다', async () => {
+		const targetHighA = makeFile('Notes/HighA.md');
+		const targetHighB = makeFile('Notes/HighB.md');
+		const targetLow = makeFile('Notes/Low.md');
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+		const plugin = {
+			app: {
+				vault: {
+					getMarkdownFiles: () => [targetHighA, targetHighB, targetLow],
+					getAbstractFileByPath: (p: string) =>
+						p === targetHighA.path
+							? targetHighA
+							: p === targetHighB.path
+								? targetHighB
+								: p === targetLow.path
+									? targetLow
+									: null,
+				},
+				workspace: {},
+			} as unknown as App,
+			settings,
+		} as unknown as LuminaPlugin;
+
+		const issues: BrokenLinkIssue[] = [
+			{
+				targetLink: 'HighA',
+				sourcePaths: ['Notes/a.md'],
+				count: 3,
+				candidates: [{ path: targetHighA.path, basename: 'HighA', score: 0.92, reason: 'fuzzy-name' }],
+			},
+			{
+				targetLink: 'HighB',
+				sourcePaths: ['Notes/b.md'],
+				count: 2,
+				candidates: [{ path: targetHighB.path, basename: 'HighB', score: 0.85, reason: 'fuzzy-name' }],
+			},
+			{
+				targetLink: 'LowC',
+				sourcePaths: ['Notes/c.md'],
+				count: 1,
+				candidates: [{ path: targetLow.path, basename: 'Low', score: 0.62, reason: 'fuzzy-name' }],
+			},
+		];
+
+		const comp = mount(HealthBrokenLinksPane, {
+			target: container,
+			props: { plugin, issues },
+		});
+		flushSync();
+
+		const quickSelectBtn = container.querySelector<HTMLButtonElement>('.lumina-health-quick-select-btn')!;
+		const getCheckboxes = () =>
+			Array.from(container.querySelectorAll<HTMLInputElement>('.lumina-health-item-checkbox'));
+
+		// 초기 상태: 비활성 + 선택 라벨
+		expect(quickSelectBtn.classList.contains('is-active')).toBe(false);
+		expect(quickSelectBtn.getAttribute('aria-pressed')).toBe('false');
+		expect(quickSelectBtn.textContent).toContain(
+			t('vaultHealth.brokenLinkSelectHighConfidenceBtn', { count: 2 }),
+		);
+
+		// 저신뢰도 항목(LowC)을 수동 체크한 뒤 85%+ 버튼 클릭 → 기존 수동 체크 유지 + 85%+ 일괄 체크
+		getCheckboxes()[2].click();
+		flushSync();
+		expect(getCheckboxes().map((cb) => cb.checked)).toEqual([false, false, true]);
+
+		quickSelectBtn.click();
+		flushSync();
+		expect(getCheckboxes().map((cb) => cb.checked)).toEqual([true, true, true]);
+		expect(quickSelectBtn.classList.contains('is-active')).toBe(true);
+		expect(quickSelectBtn.getAttribute('aria-pressed')).toBe('true');
+		expect(quickSelectBtn.textContent).toContain(
+			t('vaultHealth.brokenLinkDeselectHighConfidenceBtn', { count: 2 }),
+		);
+
+		// 85%+ 항목 중 1개를 수동 해제하면 버튼이 비활성(재선택 가능) 상태로 전환
+		getCheckboxes()[0].click();
+		flushSync();
+		expect(getCheckboxes().map((cb) => cb.checked)).toEqual([false, true, true]);
+		expect(quickSelectBtn.classList.contains('is-active')).toBe(false);
+		expect(quickSelectBtn.getAttribute('aria-pressed')).toBe('false');
+
+		// 다시 클릭하면 누락된 85%+ 항목이 채워지며 활성 상태로 복귀
+		quickSelectBtn.click();
+		flushSync();
+		expect(getCheckboxes().map((cb) => cb.checked)).toEqual([true, true, true]);
+		expect(quickSelectBtn.classList.contains('is-active')).toBe(true);
+
+		// 모든 85%+ 항목이 체크된 상태에서 재클릭하면 85%+ 항목만 해제되고 수동 체크한 LowC는 유지
+		quickSelectBtn.click();
+		flushSync();
+		expect(getCheckboxes().map((cb) => cb.checked)).toEqual([false, false, true]);
+		expect(quickSelectBtn.classList.contains('is-active')).toBe(false);
+		expect(quickSelectBtn.getAttribute('aria-pressed')).toBe('false');
+		expect(quickSelectBtn.textContent).toContain(
+			t('vaultHealth.brokenLinkSelectHighConfidenceBtn', { count: 2 }),
+		);
+
+		await unmount(comp);
+	});
+
 	it('HealthBrokenLinksPane: RAG로 후보 다시 검색 버튼은 후보가 없는 항목이 있을 때만 노출되고, 해당 항목만 검색하며 체크 상태나 화면 모드를 건드리지 않는다', async () => {
 		const targetExisting = makeFile('Notes/Existing.md');
 		const targetRag = makeFile('Notes/SemanticMatch.md');

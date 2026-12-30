@@ -891,17 +891,11 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 		expect(getBatchState().scopeConfig.skipIfAlreadyHasTarget).toBe(true);
 		expect(activateMainSpy).toHaveBeenCalledWith(plugin.app.workspace, BATCH_STUDIO_VIEW_TYPE);
 
-		// 4) Stale Tasks 탭: 설정 토글 + 상세 태스크 펼치기 + Pro 인박스 치유 버튼 2종 잠금
+		// 4) Stale Tasks 탭: 방치 기준 상시 노출 + 상세 태스크 펼치기 + Pro 인박스 치유 버튼 2종 잠금
 		upgradeSpy.mockClear();
 		(contentEl.querySelector('[data-tab="stale-tasks"]') as HTMLButtonElement).click();
 		flushSync();
 		expect(contentEl.textContent).toContain('stale-note');
-
-		const settingsToggleBtn = Array.from(contentEl.querySelectorAll('button')).find((b) =>
-			b.textContent?.includes(t('vaultHealth.settingsToggleBtn')),
-		) as HTMLButtonElement;
-		settingsToggleBtn.click();
-		flushSync();
 		expect(contentEl.querySelector('input.lumina-health-number-input')).not.toBeNull();
 
 		const loadTasksBtn = Array.from(contentEl.querySelectorAll('button')).find((b) =>

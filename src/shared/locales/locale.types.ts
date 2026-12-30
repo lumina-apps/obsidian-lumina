@@ -2498,6 +2498,7 @@ export interface TranslationVaultHealth {
   brokenLinkBackToListBtn: string;
   brokenLinkSelectAllLabel: string;
   brokenLinkSelectHighConfidenceBtn: string;
+  brokenLinkDeselectHighConfidenceBtn: string;
   brokenLinkRagMatchDoneNotice: string;
   brokenLinkRagAddedStatus: string;
   brokenLinkRagNoneFoundStatus: string;

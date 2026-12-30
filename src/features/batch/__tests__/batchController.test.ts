@@ -524,7 +524,7 @@ describe('BatchStudioController', () => {
 		diskFiles[targetNote.path] = 'Lumina Guide 문서 본문입니다.';
 		const srcNote = makeFile('source.md');
 		fileObjs[srcNote.path] = srcNote;
-		diskFiles[srcNote.path] = '오늘은 Lumina Guide 문서와 관련된 충분한 분량의 내용을 정리하는 테스트 노트입니다.';
+		diskFiles[srcNote.path] = '오늘은 Lumina Guide 문서와 관련된 충분한 분량의 내용을 정리하고 링크를 검증하는 테스트 노트입니다.';
 		delete fileObjs['b.md'];
 		fmStore[targetNote.path] = {};
 		fmStore[srcNote.path] = {};
@@ -1629,5 +1629,215 @@ describe('BatchStudioController', () => {
 
 		// 이미 비어 있으면 false 반환
 		expect(controller.clearCompletedQueue()).toBe(false);
+	});
+
+	it('cancelBatch 직후 재실행(startBatch/resumeCancelledItems)해도 이전 finally가 새 실행 상태를 completed로 덮어쓰지 않는다', async () => {
+		let releaseFirst!: () => void;
+		const firstGate = new Promise<void>((resolve) => {
+			releaseFirst = resolve;
+		});
+		let releaseSecond!: () => void;
+		const secondGate = new Promise<void>((resolve) => {
+			releaseSecond = resolve;
+		});
+		let callCount = 0;
+
+		vi.mocked(createProvider).mockReturnValue({
+			chat: vi.fn().mockImplementation(async () => {
+				callCount++;
+				if (callCount === 1) {
+					await firstGate;
+					return { content: '{"tags":["first"],"description":"first"}' };
+				}
+				await secondGate;
+				return { content: '{"tags":["second"],"description":"second"}' };
+			}),
+		} as unknown as ReturnType<typeof createProvider>);
+
+		// 1) cancelBatch 직후 startBatch
+		const run1 = controller.startBatch();
+		await vi.waitFor(() => expect(callCount).toBe(1));
+		controller.cancelBatch();
+		expect(getBatchState().runState).toBe('completed');
+
+		const run2 = controller.startBatch();
+		await vi.waitFor(() => expect(callCount).toBe(2));
+		expect(getBatchState().runState).toBe('running');
+
+		// 이전 run1의 비동기 정리가 완료되어도 run2의 running 상태 유지
+		releaseFirst();
+		await run1;
+		expect(getBatchState().runState).toBe('running');
+
+		releaseSecond();
+		await run2;
+		expect(getBatchState().runState).toBe('completed');
+
+		// 2) cancelBatch 직후 resumeCancelledItems
+		let releaseThird!: () => void;
+		const thirdGate = new Promise<void>((resolve) => {
+			releaseThird = resolve;
+		});
+		let releaseFourth!: () => void;
+		const fourthGate = new Promise<void>((resolve) => {
+			releaseFourth = resolve;
+		});
+		callCount = 0;
+		vi.mocked(createProvider).mockReturnValue({
+			chat: vi.fn().mockImplementation(async () => {
+				callCount++;
+				if (callCount === 1) {
+					await thirdGate;
+					return { content: '{"tags":["third"],"description":"third"}' };
+				}
+				await fourthGate;
+				return { content: '{"tags":["fourth"],"description":"fourth"}' };
+			}),
+		} as unknown as ReturnType<typeof createProvider>);
+
+		const run3 = controller.startBatch();
+		await vi.waitFor(() => expect(callCount).toBe(1));
+		controller.cancelBatch();
+
+		const run4 = controller.resumeCancelledItems();
+		await vi.waitFor(() => expect(callCount).toBe(2));
+		expect(getBatchState().runState).toBe('running');
+
+		releaseThird();
+		await run3;
+		expect(getBatchState().runState).toBe('running');
+
+		releaseFourth();
+		await run4;
+		expect(getBatchState().runState).toBe('completed');
+	});
+
+	it('runSampleTest는 빈 커스텀 프롬프트·폴더 이동 미설정·LLM 미설정을 sampleError로 사전 차단한다', async () => {
+		const chatMock = vi.fn();
+		vi.mocked(createProvider).mockReturnValue({
+			chat: chatMock,
+		} as unknown as ReturnType<typeof createProvider>);
+
+		// 1) 빈 커스텀 프롬프트 -> 다국어 안내를 sampleError로 표시 (영문 원시 에러 방지)
+		patchBatchState({
+			activeRecipeId: 'custom-prompt',
+			recipeOptions: {
+				...getBatchState().recipeOptions,
+				customPrompt: '   ',
+			},
+		});
+		await controller.runSampleTest();
+		expect(chatMock).not.toHaveBeenCalled();
+		expect(getBatchState().sampleError).toBe(t('batchStudio.options.customPromptPlaceholder'));
+		expect(getBatchState().sampleNoChanges).toBe(false);
+
+		// 2) 폴더 이동 - fixed 대상 폴더 누락
+		patchBatchState({
+			activeRecipeId: 'folder-move',
+			recipeOptions: {
+				...getBatchState().recipeOptions,
+				moveConfig: {
+					mode: 'fixed',
+					fixedTargetFolder: '',
+					tagMappings: [],
+					aiCandidateFolders: [],
+					fallbackFolder: '',
+					conflictPolicy: 'rename-suffix',
+					createFolderIfMissing: true,
+				},
+			},
+		});
+		await controller.runSampleTest();
+		expect(getBatchState().sampleError).toBe(t('batchStudio.options.moveNoTargetNotice'));
+		expect(getBatchState().sampleNoChanges).toBe(false);
+
+		// 3) 폴더 이동 - by-tag 규칙/대체 폴더 누락
+		patchBatchState({
+			recipeOptions: {
+				...getBatchState().recipeOptions,
+				moveConfig: {
+					...getBatchState().recipeOptions.moveConfig!,
+					mode: 'by-tag',
+					tagMappings: [],
+					fallbackFolder: '',
+				},
+			},
+		});
+		await controller.runSampleTest();
+		expect(getBatchState().sampleError).toBe(t('batchStudio.options.moveNoRulesNotice'));
+
+		// 4) 폴더 이동 - ai-route 후보 폴더 누락
+		patchBatchState({
+			recipeOptions: {
+				...getBatchState().recipeOptions,
+				moveConfig: {
+					...getBatchState().recipeOptions.moveConfig!,
+					mode: 'ai-route',
+					aiCandidateFolders: [],
+				},
+			},
+		});
+		await controller.runSampleTest();
+		expect(getBatchState().sampleError).toBe(t('batchStudio.options.moveNoCandidatesNotice'));
+
+		// 5) LLM 미설정 상태
+		mockPlugin.settings.connections.providers = [];
+		patchBatchState({
+			activeRecipeId: 'frontmatter',
+			recipeOptions: {
+				...getBatchState().recipeOptions,
+				generateTags: true,
+				generateDescription: true,
+				providerId: '',
+				modelId: '',
+			},
+		});
+		await controller.runSampleTest();
+		expect(chatMock).not.toHaveBeenCalled();
+		expect(getBatchState().sampleError).toBeTruthy();
+	});
+
+	it('무료 티어 startBatch는 바이트만 큰 짧은 한글/프론트매터 노트를 5건 슬라이싱 전에 제외해 유효 5건을 큐에 올린다', async () => {
+		resetEntitlementState();
+		setReleasedFeatures(['batch-studio']);
+		fileObjs = {};
+		diskFiles = {};
+		fmStore = {};
+
+		// UTF-8 바이트 크기(size=200)는 50 이상이지만 프론트매터 제외 본문이 50자 미만인 노트 5건
+		for (let i = 1; i <= 5; i++) {
+			const p = `0-short-${i}.md`;
+			fileObjs[p] = makeFile(p, 200);
+			diskFiles[p] = `---\ntitle: 짧은 노트 ${i}\ndescription: 프론트매터가 길지만 본문은 짧은 문서입니다.\n---\n한글 본문 스무자 미만입니다.`;
+			fmStore[p] = {};
+		}
+		// 유효한 본문 50자 이상 노트 5건
+		for (let i = 1; i <= 5; i++) {
+			const p = `1-valid-${i}.md`;
+			fileObjs[p] = makeFile(p, 300);
+			diskFiles[p] = `유효한 ${i}번째 마크다운 문서입니다. 프론트매터를 제외한 본문 글자 수가 최소 기준인 50자를 여유 있게 초과합니다.`;
+			fmStore[p] = {};
+		}
+
+		vi.mocked(createProvider).mockReturnValue({
+			chat: vi.fn().mockResolvedValue({
+				content: '{"tags": ["유효"], "description": "요약"}',
+			}),
+		} as unknown as ReturnType<typeof createProvider>);
+
+		patchBatchState({
+			activeRecipeId: 'frontmatter',
+			scopeConfig: {
+				...getBatchState().scopeConfig,
+				minContentLength: 50,
+				skipIfAlreadyHasTarget: false,
+			},
+		});
+
+		await controller.startBatch();
+		const queue = getBatchState().queue;
+		expect(queue).toHaveLength(5);
+		expect(queue.every((q) => q.path.startsWith('1-valid-'))).toBe(true);
+		expect(queue.every((q) => q.status === 'staged')).toBe(true);
 	});
 });

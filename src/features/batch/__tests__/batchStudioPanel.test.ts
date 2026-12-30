@@ -68,7 +68,10 @@ function createMockPlugin(files: TFile[]): LuminaPlugin {
 			getMarkdownFiles: () => files,
 			getAllLoadedFiles: () => files,
 			getAbstractFileByPath: (p: string) => fileMap[p] ?? null,
-			read: vi.fn(async () => '충분한 길이의 테스트 마크다운 문서입니다.'),
+			read: vi.fn(
+				async () =>
+					'충분한 길이의 테스트 마크다운 문서입니다. 최소 본문 글자 수 기준인 50자를 여유 있게 넘기기 위한 기본 본문 텍스트입니다.',
+			),
 			modify: vi.fn(async () => undefined),
 			on: vi.fn(() => ({})),
 			offref: vi.fn(),
@@ -854,11 +857,16 @@ describe('BatchStudioPanel Phase 2 UI 테스트 (TGT-09, APP-07, APP-12, APP-13)
 		expect(badgeAfter?.textContent).toContain(t('batchStudio.recipes.frontmatter'));
 		expect(badgeAfter?.classList.contains('is-different')).toBe(true);
 
-		// 설정을 접어도 접힘 요약바는 실제 하단 큐의 실행 레시피(프론트매터)를 표시
+		// 설정을 접으면 상단 접힘 요약바는 현재 선택된 레시피(자동 위키링크)·매칭 건수를 표시하고,
+		// 하단 실행 레시피 배지는 기존 큐 출처(프론트매터)와 is-different를 유지한다.
 		patchBatchState({ isConfigCollapsed: true });
 		flushSync();
 		const collapsedText = container.querySelector('.lumina-batch-collapsed-bar__summary')?.textContent ?? '';
-		expect(collapsedText).toContain(t('batchStudio.recipes.frontmatter'));
+		expect(collapsedText).toContain(t('batchStudio.recipes.autolink'));
+		expect(collapsedText).not.toContain(t('batchStudio.recipes.frontmatter'));
+		expect(
+			container.querySelector('.lumina-batch-run-recipe-badge')?.classList.contains('is-different'),
+		).toBe(true);
 
 		// 3) isApplying 중에는 결과 닫기 버튼 비활성화
 		patchBatchState({ isApplying: true });
@@ -1003,6 +1011,81 @@ describe('BatchStudioPanel Phase 2 UI 테스트 (TGT-09, APP-07, APP-12, APP-13)
 		flushSync();
 		expect(healthIgnoreCheckbox.checked).toBe(false);
 		expect(container.querySelectorAll('.lumina-batch-target-list__item')).toHaveLength(2);
+
+		await unmount(component);
+	});
+
+	it('큐 유무에 따라 is-empty-queue/has-queue 클래스를 전환하고 자동감시 탭 폴더 목록이 볼트 create 이벤트에 반응한다', async () => {
+		const files = [makeFile('Notes/Alpha.md', 200)];
+		const mockPlugin = createMockPlugin(files);
+		const vaultHandlers = new Map<string, Array<() => void>>();
+		vi.mocked(mockPlugin.app.vault.on).mockImplementation(((event: string, cb: () => void) => {
+			const list = vaultHandlers.get(event) ?? [];
+			list.push(cb);
+			vaultHandlers.set(event, list);
+			return { event, cb };
+		}) as unknown as typeof mockPlugin.app.vault.on);
+
+		patchBatchState({
+			activeMainTab: 'workspace',
+			isConfigCollapsed: false,
+			queue: [],
+		});
+
+		const component = mount(BatchStudioPanel, {
+			target: container,
+			props: { plugin: mockPlugin },
+		});
+		flushSync();
+
+		// 1) 초기 큐 없음: is-empty-queue 적용, has-queue 미적용
+		expect(
+			container.querySelector('.lumina-batch-config-section')?.classList.contains('is-empty-queue'),
+		).toBe(true);
+		expect(
+			container.querySelector('.lumina-batch-setup-grid')?.classList.contains('has-queue'),
+		).toBe(false);
+
+		// 2) 큐 존재: is-empty-queue 해제, has-queue 적용
+		patchBatchState({
+			queue: [makeQueueItem('Notes/Alpha.md', 'applied')],
+		});
+		flushSync();
+		expect(
+			container.querySelector('.lumina-batch-config-section')?.classList.contains('is-empty-queue'),
+		).toBe(false);
+		expect(
+			container.querySelector('.lumina-batch-setup-grid')?.classList.contains('has-queue'),
+		).toBe(true);
+
+		// 3) 자동감시 탭으로 전환 후 볼트 create 이벤트 발생 시 새 폴더가 폴더 선택 목록에 반영됨
+		patchBatchState({ activeMainTab: 'watch' });
+		flushSync();
+		const addRuleBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+			b.textContent?.includes(t('batchStudio.watch.addRuleBtn')),
+		) as HTMLButtonElement;
+		addRuleBtn.click();
+		flushSync();
+
+		const srcInput = container.querySelector('#lumina-watch-src') as HTMLInputElement;
+		srcInput.focus();
+		flushSync();
+		expect(container.textContent).not.toContain('NewFolder');
+
+		// 볼트에 새 폴더 노트 추가 및 create 이벤트 발생
+		files.push(makeFile('NewFolder/note.md', 200));
+		for (const cb of vaultHandlers.get('create') ?? []) {
+			cb();
+		}
+		await new Promise((r) => setTimeout(r, 250));
+		flushSync();
+
+		const folderMenuText = Array.from(
+			document.body.querySelectorAll('.lumina-folder-select__option'),
+		)
+			.map((el) => el.textContent?.trim())
+			.join(',');
+		expect(folderMenuText).toContain('NewFolder');
 
 		await unmount(component);
 	});

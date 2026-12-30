@@ -31,8 +31,8 @@
 	import {
 		computeLineDiff,
 		estimateBatchResources,
-		filterOutExistingSummaryCallouts,
 		listVaultFolders,
+		resolveAsyncTargetFiles,
 		resolveTargetFiles,
 	} from "../batchTargetResolver";
 	import {
@@ -187,11 +187,15 @@
 		);
 	});
 
-	// 요약 콜아웃 스마트 스킵 비동기 사전 필터링 결과 및 mtime 캐시 (깜빡임·불필요한 전체 재읽기 방지)
+	// 본문 최소 글자 수 및 요약 콜아웃 스마트 스킵 비동기 사전 필터링 결과·mtime 캐시
+	const bodyLengthCache = new Map<string, { mtime: number; bodyLength: number }>();
 	const summaryCalloutCache = new Map<string, { mtime: number; hasCallout: boolean }>();
-	let summaryFilteredMatched = $state<typeof resolution.matched | null>(null);
+	let asyncFilterResult = $state<{
+		summarySkip: boolean;
+		files: typeof resolution.matched;
+	} | null>(null);
 	let isSummaryFiltering = $state(false);
-	let summaryFilterSeq = 0;
+	let asyncFilterSeq = 0;
 
 	const isSummarySkipActive = $derived(
 		state.activeRecipeId === "summary-callout" && state.scopeConfig.skipIfAlreadyHasTarget,
@@ -199,14 +203,17 @@
 
 	$effect(() => {
 		const isSummarySkip = isSummarySkipActive;
+		const minContentLength = state.scopeConfig.minContentLength;
+		const activeRecipeId = state.activeRecipeId;
+		const needsAsyncFilter = isSummarySkip || minContentLength > 0;
 		const isWorkspaceTab = state.activeMainTab === "workspace";
 		const candidates = resolution.matched;
 		void counts.applied;
 		void vaultTick;
 
-		if (!isSummarySkip || candidates.length === 0) {
-			summaryFilterSeq++;
-			summaryFilteredMatched = null;
+		if (!needsAsyncFilter || candidates.length === 0) {
+			asyncFilterSeq++;
+			asyncFilterResult = null;
 			isSummaryFiltering = false;
 			return;
 		}
@@ -214,28 +221,39 @@
 			return;
 		}
 
-		// 이전 유효 결과가 없으면 빈 배열로 유지해 전체 개수가 깜빡이지 않도록 하고, 필터링 중 상태만 활성화합니다.
-		isSummaryFiltering = true;
-		const seq = ++summaryFilterSeq;
-		void filterOutExistingSummaryCallouts(plugin.app, candidates, summaryCalloutCache).then(
-			(filtered) => {
-				if (seq === summaryFilterSeq) {
-					summaryFilteredMatched = filtered;
+		// 요약 콜아웃 스킵 활성 시에만 필터링 중 표시·버튼 잠금으로 전체 개수 깜빡임을 방지합니다.
+		isSummaryFiltering = isSummarySkip;
+		const seq = ++asyncFilterSeq;
+		void resolveAsyncTargetFiles(plugin.app, candidates, {
+			minContentLength,
+			recipeId: activeRecipeId,
+			skipIfAlreadyHasTarget: isSummarySkip,
+			bodyLengthCache,
+			summaryCalloutCache,
+		}).then((filtered) => {
+			if (seq === asyncFilterSeq) {
+				asyncFilterResult = { summarySkip: isSummarySkip, files: filtered };
+				if (isSummarySkip) {
 					isSummaryFiltering = false;
 				}
-			},
-		);
+			}
+		});
 	});
 
-	const resolvedMatchedFiles = $derived(
-		isSummarySkipActive
-			? resolution.matched.length === 0
-				? []
-				: (summaryFilteredMatched ?? [])
-			: resolution.matched,
-	);
+	const resolvedMatchedFiles = $derived.by(() => {
+		if (isSummarySkipActive) {
+			if (resolution.matched.length === 0) return [];
+			return asyncFilterResult?.summarySkip === true ? asyncFilterResult.files : [];
+		}
+		if (state.scopeConfig.minContentLength > 0) {
+			return asyncFilterResult?.summarySkip === false
+				? asyncFilterResult.files
+				: resolution.matched;
+		}
+		return resolution.matched;
+	});
 	const resolvedSkippedCount = $derived(
-		isSummarySkipActive && summaryFilteredMatched === null
+		isSummarySkipActive && asyncFilterResult?.summarySkip !== true
 			? resolution.skippedCount
 			: resolution.skippedCount +
 					Math.max(0, resolution.matched.length - resolvedMatchedFiles.length),
@@ -449,7 +467,7 @@
 	/>
 
 	{#if state.activeMainTab === "watch"}
-		<BatchWatchTab {plugin} />
+		<BatchWatchTab {plugin} {vaultFolders} />
 	{:else if state.activeMainTab === "history"}
 		<BatchHistoryPane
 			history={state.history}
@@ -472,12 +490,10 @@
 			{resolvedMatchedFiles}
 			{resolvedSkippedCount}
 			totalScanned={resolution.totalScanned}
-			effectiveMatchedCount={effectiveMatchedForEstimate.length}
 			{lockedPreviewCount}
 			{resourceEstimate}
 			{recipeDefs}
 			{activeRecipeDef}
-			{activeRunRecipeDef}
 			{sampleLineDiff}
 		/>
 

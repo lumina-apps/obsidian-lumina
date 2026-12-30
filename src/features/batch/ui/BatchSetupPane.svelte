@@ -53,12 +53,10 @@
 		resolvedMatchedFiles,
 		resolvedSkippedCount,
 		totalScanned,
-		effectiveMatchedCount,
 		lockedPreviewCount,
 		resourceEstimate,
 		recipeDefs,
 		activeRecipeDef,
-		activeRunRecipeDef,
 		sampleLineDiff,
 	}: {
 		plugin: LuminaPlugin;
@@ -76,12 +74,10 @@
 		resolvedMatchedFiles: TFile[];
 		resolvedSkippedCount: number;
 		totalScanned: number;
-		effectiveMatchedCount: number;
 		lockedPreviewCount: number;
 		resourceEstimate: { estimatedTokens: number; estimatedSeconds: number };
 		recipeDefs: RecipeDef[];
 		activeRecipeDef: RecipeDef;
-		activeRunRecipeDef?: RecipeDef;
 		sampleLineDiff: BatchDiffLine[];
 	} = $props();
 
@@ -106,13 +102,6 @@
 			overwriteConfirm.reset();
 		}
 	});
-
-	// 큐가 존재할 때 접힘 요약바는 상단 탐색 탭이 아닌 실제 실행 레시피 라벨을 표시합니다.
-	const collapsedRecipeLabel = $derived(
-		state.queue.length > 0 && state.activeRunRecipeId
-			? (activeRunRecipeDef?.label ?? activeRecipeDef.label)
-			: activeRecipeDef.label,
-	);
 
 	function requestStartBatch(): void {
 		overwriteConfirm.confirmOrArm(() => void controller.startBatch(), counts.staged > 0);
@@ -232,7 +221,10 @@
 	{/if}
 </div>
 
-<section class="lumina-batch-config-section">
+<section
+	class="lumina-batch-config-section"
+	class:is-empty-queue={state.queue.length === 0}
+>
 	{#if state.isConfigCollapsed}
 		<div class="lumina-batch-collapsed-bar">
 			<button
@@ -247,8 +239,8 @@
 							state.scopeConfig.scopeMode === "folder" && state.scopeConfig.folderPath
 								? state.scopeConfig.folderPath
 								: $tStore("batchStudio.target.scopeVault"),
-						recipe: collapsedRecipeLabel,
-						count: counts.total > 0 ? counts.total : effectiveMatchedCount,
+						recipe: activeRecipeDef.label,
+						count: resolvedMatchedFiles.length,
 					})}
 				</span>
 			</button>
@@ -294,7 +286,7 @@
 			</div>
 		</div>
 	{:else}
-		<div class="lumina-batch-setup-grid">
+		<div class="lumina-batch-setup-grid" class:has-queue={state.queue.length > 0}>
 			<BatchTargetFilterStep
 				scopeConfig={state.scopeConfig}
 				activeRecipeId={state.activeRecipeId}
@@ -511,6 +503,14 @@
 		flex-shrink: 0;
 	}
 
+	/* 큐가 없을 때 데스크톱에서 남은 높이를 전부 사용해 시작 푸터를 하단에 고정하고 내부만 스크롤합니다. */
+	.lumina-batch-config-section.is-empty-queue {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-height: 0;
+	}
+
 	.lumina-batch-collapsed-bar {
 		display: flex;
 		align-items: center;
@@ -550,8 +550,14 @@
 		align-items: start;
 		gap: 12px;
 		padding: 12px 16px 8px;
-		max-height: 430px;
+		flex: 1;
+		min-height: 0;
 		overflow-y: auto;
+	}
+
+	.lumina-batch-setup-grid.has-queue {
+		flex: none;
+		max-height: 430px;
 	}
 
 	.lumina-batch-config-section :global(.lumina-batch-card) {
@@ -652,8 +658,20 @@
 	}
 
 	@media (max-width: 720px) {
+		.lumina-batch-config-section.is-empty-queue {
+			flex: none;
+			min-height: auto;
+		}
+
 		.lumina-batch-setup-grid {
+			flex: none;
+			max-height: none;
+			overflow-y: visible;
+		}
+
+		.lumina-batch-setup-grid.has-queue {
 			max-height: 220px;
+			overflow-y: auto;
 		}
 	}
 
@@ -686,8 +704,20 @@
 	}
 
 	@container (max-width: 720px) {
+		.lumina-batch-config-section.is-empty-queue {
+			flex: none;
+			min-height: auto;
+		}
+
 		.lumina-batch-setup-grid {
+			flex: none;
+			max-height: none;
+			overflow-y: visible;
+		}
+
+		.lumina-batch-setup-grid.has-queue {
 			max-height: 220px;
+			overflow-y: auto;
 		}
 
 		.lumina-batch-setup-footer {

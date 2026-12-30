@@ -6,6 +6,7 @@
  */
 
 import { App, TFile, normalizePath } from 'obsidian';
+import { splitFrontmatterAndBody } from '../../core/vault/vaultLlmHelper';
 import type {
 	BatchRecipeId,
 	BatchRecipeOptions,
@@ -182,6 +183,82 @@ export async function filterOutExistingSummaryCallouts(
 		}
 	}
 	return kept;
+}
+
+/**
+ * 프론트매터를 제외한 본문 글자 수 기준으로 최소 길이 미만 노트를 비동기 필터링합니다.
+ * 선택적 `cache`를 전달하면 mtime이 동일한 파일의 디스크 재읽기를 생략합니다.
+ */
+export async function filterByMinBodyLength(
+	app: App,
+	files: readonly TFile[],
+	minContentLength: number,
+	cache?: Map<string, { mtime: number; bodyLength: number }>,
+): Promise<TFile[]> {
+	if (minContentLength <= 0 || files.length === 0) {
+		return [...files];
+	}
+	const readFn =
+		typeof app.vault?.cachedRead === 'function'
+			? (f: TFile) => app.vault.cachedRead(f)
+			: typeof app.vault?.read === 'function'
+				? (f: TFile) => app.vault.read(f)
+				: null;
+	if (!readFn) {
+		return [...files];
+	}
+
+	const kept: TFile[] = [];
+	for (const file of files) {
+		const mtime = file.stat?.mtime ?? -1;
+		const cached = cache?.get(file.path);
+		if (cached && cached.mtime === mtime) {
+			if (cached.bodyLength >= minContentLength) {
+				kept.push(file);
+			}
+			continue;
+		}
+		try {
+			const raw = await readFn(file);
+			const bodyLength = splitFrontmatterAndBody(raw).body.trim().length;
+			cache?.set(file.path, { mtime, bodyLength });
+			if (bodyLength >= minContentLength) {
+				kept.push(file);
+			}
+		} catch {
+			kept.push(file);
+		}
+	}
+	return kept;
+}
+
+/**
+ * 최소 본문 글자 수 필터와 요약 콜아웃 스마트 스킵 필터를 순차 적용하는 공통 비동기 타겟 파이프라인.
+ */
+export async function resolveAsyncTargetFiles(
+	app: App,
+	files: readonly TFile[],
+	opts: {
+		minContentLength: number;
+		recipeId: BatchRecipeId;
+		skipIfAlreadyHasTarget: boolean;
+		bodyLengthCache?: Map<string, { mtime: number; bodyLength: number }>;
+		summaryCalloutCache?: Map<string, { mtime: number; hasCallout: boolean }>;
+	},
+): Promise<TFile[]> {
+	let matched: TFile[] = [...files];
+	if (opts.minContentLength > 0 && matched.length > 0) {
+		matched = await filterByMinBodyLength(
+			app,
+			matched,
+			opts.minContentLength,
+			opts.bodyLengthCache,
+		);
+	}
+	if (opts.recipeId === 'summary-callout' && opts.skipIfAlreadyHasTarget && matched.length > 0) {
+		matched = await filterOutExistingSummaryCallouts(app, matched, opts.summaryCalloutCache);
+	}
+	return matched;
 }
 
 /**

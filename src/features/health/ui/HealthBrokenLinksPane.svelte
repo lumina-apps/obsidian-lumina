@@ -184,6 +184,10 @@
 			fixableIssues.every((issue) => checkedLinks.has(issue.targetLink)),
 	);
 	const someFixableChecked = $derived(checkedCount > 0 && !allFixableChecked);
+	const allHighConfidenceChecked = $derived(
+		highConfidenceIssues.length > 0 &&
+			highConfidenceIssues.every((issue) => checkedLinks.has(issue.targetLink)),
+	);
 
 	const reviewItems = $derived.by<BrokenLinkReviewItem[]>(() => {
 		const items: BrokenLinkReviewItem[] = [];
@@ -463,14 +467,24 @@
 		}
 	}
 
-	function handleSelectHighConfidence(): void {
+	function handleToggleHighConfidence(): void {
 		if (!requirePro()) return;
 		if (isAnyBusy) return;
 		if (highConfidenceIssues.length === 0) {
 			new Notice($tStore("vaultHealth.brokenLinkNoHighConfidenceNotice"));
 			return;
 		}
-		checkedLinks = new Set(highConfidenceIssues.map((issue) => issue.targetLink));
+		const next = new Set(checkedLinks);
+		if (allHighConfidenceChecked) {
+			for (const issue of highConfidenceIssues) {
+				next.delete(issue.targetLink);
+			}
+		} else {
+			for (const issue of highConfidenceIssues) {
+				next.add(issue.targetLink);
+			}
+		}
+		checkedLinks = next;
 	}
 
 	/** 체크된 항목을 가지고 패널 내 2단계 '일괄 수정 검토' 화면으로 전환합니다. */
@@ -799,14 +813,21 @@
 					<button
 						type="button"
 						class="lumina-health-btn lumina-health-quick-select-btn"
+						class:is-active={allHighConfidenceChecked && $isProHealth}
+						aria-pressed={allHighConfidenceChecked && $isProHealth}
 						title={!$isProHealth ? $tStore("vaultHealth.proLockedReason") : undefined}
 						disabled={isAnyBusy || highConfidenceIssues.length === 0}
-						onclick={handleSelectHighConfidence}
+						onclick={handleToggleHighConfidence}
 					>
 						<span>
-							{$tStore("vaultHealth.brokenLinkSelectHighConfidenceBtn", {
-								count: highConfidenceIssues.length,
-							})}
+							{$tStore(
+								allHighConfidenceChecked && $isProHealth
+									? "vaultHealth.brokenLinkDeselectHighConfidenceBtn"
+									: "vaultHealth.brokenLinkSelectHighConfidenceBtn",
+								{
+									count: highConfidenceIssues.length,
+								},
+							)}
 						</span>
 						{#if !$isProHealth}
 							<span aria-hidden="true">🔒</span>
@@ -966,6 +987,12 @@
 		border-radius: 6px;
 		font-size: 12px;
 		cursor: pointer;
+	}
+
+	.lumina-health-pane :global(.lumina-health-btn.is-active) {
+		border-color: var(--interactive-accent);
+		color: var(--text-normal);
+		background: color-mix(in srgb, var(--interactive-accent) 12%, transparent);
 	}
 
 	.lumina-health-pane :global(.lumina-health-more-note) {

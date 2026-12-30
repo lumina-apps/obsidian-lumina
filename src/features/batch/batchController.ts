@@ -37,6 +37,7 @@ import {
 } from './batchApplyService';
 import {
 	abortActiveBatchRun,
+	getRecipeRunValidationIssue,
 	handleBatchProDowngrade,
 	pauseActiveBatchRun,
 	processBatchQueueItems,
@@ -46,7 +47,7 @@ import {
 } from './batchQueueRunner';
 import { DEFAULT_RATE_LIMIT_WAIT_SEC } from './batchRunUtils';
 import {
-	filterOutExistingSummaryCallouts,
+	resolveAsyncTargetFiles,
 	resolveTargetFiles,
 } from './batchTargetResolver';
 import { executeRecipeForFile } from './recipes/batchRecipes';
@@ -80,21 +81,17 @@ export class BatchStudioController {
 	async runSampleTest(explicitPath?: string): Promise<void> {
 		if (!canUseFeature('batch-studio')) return;
 		const state = getBatchState();
-		if (!canUseProFeature('batch-studio') && state.activeRecipeId === 'custom-prompt') {
-			notifyProFeatureLocked(this.app, 'batch-studio', t('batchStudio.proCustomPromptNotice'));
-			return;
-		}
-
-		if (
-			state.activeRecipeId === 'frontmatter' &&
-			!state.recipeOptions.generateTags &&
-			!state.recipeOptions.generateDescription
-		) {
-			patchBatchState({
-				sampleResult: null,
-				sampleNoChanges: false,
-				sampleError: t('batchStudio.options.fmNoFieldsNotice'),
-			});
+		const issue = getRecipeRunValidationIssue(this.plugin, state, state.activeRecipeId);
+		if (issue) {
+			if (issue.kind === 'pro-locked') {
+				notifyProFeatureLocked(this.app, 'batch-studio', issue.message);
+			} else {
+				patchBatchState({
+					sampleResult: null,
+					sampleNoChanges: false,
+					sampleError: issue.message,
+				});
+			}
 			return;
 		}
 
@@ -107,13 +104,11 @@ export class BatchStudioController {
 			this.plugin.settings?.orphanNotes,
 		);
 
-		if (
-			state.activeRecipeId === 'summary-callout' &&
-			state.scopeConfig.skipIfAlreadyHasTarget &&
-			matched.length > 0
-		) {
-			matched = await filterOutExistingSummaryCallouts(this.app, matched);
-		}
+		matched = await resolveAsyncTargetFiles(this.app, matched, {
+			minContentLength: state.scopeConfig.minContentLength,
+			recipeId: state.activeRecipeId,
+			skipIfAlreadyHasTarget: state.scopeConfig.skipIfAlreadyHasTarget,
+		});
 
 		const visibleMatched = matched.slice(0, 100);
 		const validSamplePath =
@@ -210,19 +205,6 @@ export class BatchStudioController {
 			return;
 		}
 
-		if (
-			state.activeRecipeId === 'frontmatter' &&
-			!state.recipeOptions.generateTags &&
-			!state.recipeOptions.generateDescription
-		) {
-			patchBatchState({
-				sampleResult: null,
-				sampleNoChanges: false,
-				sampleError: t('batchStudio.options.fmNoFieldsNotice'),
-			});
-			return;
-		}
-
 		let { matched } = resolveTargetFiles(
 			this.app,
 			state.scopeConfig,
@@ -232,13 +214,11 @@ export class BatchStudioController {
 			this.plugin.settings?.orphanNotes,
 		);
 
-		if (
-			state.activeRecipeId === 'summary-callout' &&
-			state.scopeConfig.skipIfAlreadyHasTarget &&
-			matched.length > 0
-		) {
-			matched = await filterOutExistingSummaryCallouts(this.app, matched);
-		}
+		matched = await resolveAsyncTargetFiles(this.app, matched, {
+			minContentLength: state.scopeConfig.minContentLength,
+			recipeId: state.activeRecipeId,
+			skipIfAlreadyHasTarget: state.scopeConfig.skipIfAlreadyHasTarget,
+		});
 
 		if (matched.length === 0) {
 			new Notice(t('batchStudio.sample.noTargetNotes'));

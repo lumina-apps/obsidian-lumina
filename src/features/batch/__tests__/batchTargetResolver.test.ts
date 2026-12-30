@@ -3,6 +3,7 @@ import { TFile, type App } from 'obsidian';
 import {
 	computeLineDiff,
 	estimateBatchResources,
+	filterByMinBodyLength,
 	filterOutExistingSummaryCallouts,
 	listVaultFolders,
 	listVaultTags,
@@ -480,5 +481,49 @@ describe('batchTargetResolver', () => {
 			orphanPrefs,
 		);
 		expect(orphanWithoutIgnore.matched).toHaveLength(3);
+	});
+
+	it('filterByMinBodyLength는 한글 3바이트 및 프론트매터를 제외한 본문 글자 수로 판정하고 mtime 캐시를 활용한다', async () => {
+		const shortKoreanWithFm = Object.assign(makeFile('short-ko.md', 200), {
+			stat: { ctime: 0, mtime: 1000, size: 200 },
+		});
+		const exactValid = Object.assign(makeFile('valid.md', 200), {
+			stat: { ctime: 0, mtime: 1000, size: 200 },
+		});
+		const contents: Record<string, string> = {
+			'short-ko.md': '---\ntitle: 테스트\ndescription: 아주 긴 프론트매터 메타데이터\n---\n한글 짧은 본문입니다.',
+			'valid.md': '가'.repeat(50),
+		};
+		let readCount = 0;
+		const app = {
+			vault: {
+				cachedRead: async (f: TFile) => {
+					readCount++;
+					return contents[f.path] ?? '';
+				},
+			},
+		} as unknown as App;
+
+		// minContentLength <= 0이면 읽지 않고 전체 반환
+		const disabled = await filterByMinBodyLength(app, [shortKoreanWithFm, exactValid], 0);
+		expect(disabled).toHaveLength(2);
+		expect(readCount).toBe(0);
+
+		const cache = new Map<string, { mtime: number; bodyLength: number }>();
+		const first = await filterByMinBodyLength(app, [shortKoreanWithFm, exactValid], 50, cache);
+		expect(first.map((f) => f.path)).toEqual(['valid.md']);
+		expect(readCount).toBe(2);
+
+		// 동일 mtime은 캐시 적중으로 재읽기 생략
+		const second = await filterByMinBodyLength(app, [shortKoreanWithFm, exactValid], 50, cache);
+		expect(second.map((f) => f.path)).toEqual(['valid.md']);
+		expect(readCount).toBe(2);
+
+		// mtime 변경 시 해당 파일만 재읽기
+		shortKoreanWithFm.stat.mtime = 2000;
+		contents['short-ko.md'] = `---\ntitle: 테스트\n---\n${'나'.repeat(55)}`;
+		const third = await filterByMinBodyLength(app, [shortKoreanWithFm, exactValid], 50, cache);
+		expect(third.map((f) => f.path)).toEqual(['short-ko.md', 'valid.md']);
+		expect(readCount).toBe(3);
 	});
 });

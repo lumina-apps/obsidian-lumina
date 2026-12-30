@@ -860,6 +860,9 @@ export class FolderWatchManager {
 		try {
 			while (this.jobQueue.length > 0 && !this.destroyed && !ac.signal.aborted) {
 				if (!canUseProFeature('batch-studio')) {
+					// Pro 권한 해제 시 잔여 큐가 무한 재진입하지 않도록 함께 비웁니다.
+					this.jobQueue = [];
+					this.queuedKeys.clear();
 					break;
 				}
 				const job = this.jobQueue.shift();
@@ -885,11 +888,19 @@ export class FolderWatchManager {
 				this.activeAbortController = null;
 			}
 			this.draining = false;
-			patchBatchWatchState({
-				isProcessing: false,
-				activeJobPath: null,
-				queuedCount: this.jobQueue.length,
-			});
+			// stopProcessing() 직후 drain 종료 전에 새로 유입된 잡이 영구 대기하지 않도록 재진입합니다.
+			const hasMoreWork =
+				!this.destroyed && canUseProFeature('batch-studio') && this.jobQueue.length > 0;
+			if (hasMoreWork) {
+				patchBatchWatchState({ queuedCount: this.jobQueue.length });
+				void this.drainQueue();
+			} else {
+				patchBatchWatchState({
+					isProcessing: false,
+					activeJobPath: null,
+					queuedCount: this.jobQueue.length,
+				});
+			}
 		}
 	}
 

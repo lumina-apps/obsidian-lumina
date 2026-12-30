@@ -4,8 +4,12 @@
 	import type LuminaPlugin from "../../../main";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
 	import { activeProjectId } from "../../../core/store/projectStore";
+	import { settingsStore } from "../../../core/store/settingsStore";
 	import { tStore } from "../../../shared/locales/index";
-	import type { StaleTaskFileItem } from "../../../shared/types/health.types";
+	import {
+		resolveVaultHealthPreferences,
+		type StaleTaskFileItem,
+	} from "../../../shared/types/health.types";
 	import { icon } from "../../../shared/utils/iconAction";
 	import { listVaultFolders } from "../../../shared/utils/vaultQueryUtils";
 	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
@@ -14,7 +18,11 @@
 		loadStaleTaskLines,
 		type LoadedStaleTaskLine,
 	} from "../scanners/staleTaskScanner";
-	import { pruneSelectedInboxPaths } from "../staleTasksHelper";
+	import {
+		clampStaleTaskDays,
+		persistVaultHealthPreferences,
+		pruneSelectedInboxPaths,
+	} from "../staleTasksHelper";
 	import HealthInboxMoveSection from "./HealthInboxMoveSection.svelte";
 	import HealthStaleSettingsSection from "./HealthStaleSettingsSection.svelte";
 
@@ -46,7 +54,40 @@
 		visibleCount = PAGE_SIZE;
 	});
 
-	let showSettings = $state(false);
+	let showInboxFolderSettings = $state(false);
+	let localPrefsTick = $state(0);
+
+	const healthPrefs = $derived.by(() => {
+		void localPrefsTick;
+		void $settingsStore?.vaultHealth;
+		return resolveVaultHealthPreferences(
+			plugin.settings?.vaultHealth ?? $settingsStore?.vaultHealth,
+		);
+	});
+	let staleDaysDraft = $state<number>(
+		untrack(() =>
+			resolveVaultHealthPreferences(plugin.settings?.vaultHealth ?? $settingsStore?.vaultHealth)
+				.staleTaskDays,
+		),
+	);
+
+	// 외부 또는 타 뷰에서 staleTaskDays가 변경되면 툴바 입력 드래프트를 동기화합니다.
+	$effect(() => {
+		staleDaysDraft = healthPrefs.staleTaskDays;
+	});
+
+	/** 방치 기준 일수 변경을 저장하고 즉시 재스캔을 트리거합니다. */
+	async function handleStaleDaysCommit(): Promise<void> {
+		const nextDays = clampStaleTaskDays(staleDaysDraft, healthPrefs.staleTaskDays);
+		if (nextDays === healthPrefs.staleTaskDays) {
+			staleDaysDraft = nextDays;
+			return;
+		}
+		const resolved = await persistVaultHealthPreferences(plugin, { staleTaskDays: nextDays });
+		localPrefsTick++;
+		staleDaysDraft = resolved.staleTaskDays;
+		onRescan?.();
+	}
 
 	let selectedInboxPaths = $state<Set<string>>(new Set());
 	let inboxTargetFolder = $state(DEFAULT_INBOX_ARCHIVE_FOLDER);
@@ -146,23 +187,47 @@
 			{$tStore("vaultHealth.issuesCount", { count: activeItems.length })}
 		</span>
 		<div class="lumina-health-toolbar__actions">
-			<button
-				type="button"
-				class="lumina-health-btn"
-				class:is-active={showSettings}
-				onclick={() => (showSettings = !showSettings)}
+			<label
+				class="lumina-health-inline-setting"
+				title={$tStore("vaultHealth.staleDaysBaseHint")}
 			>
-				<span class="lumina-health-btn-icon" use:icon={"settings"}></span>
-				<span>{$tStore("vaultHealth.settingsToggleBtn")}</span>
-			</button>
+				<span>{$tStore("vaultHealth.staleDaysSettingLabel")}</span>
+				<input
+					type="number"
+					class="lumina-health-number-input"
+					min={1}
+					max={3650}
+					bind:value={staleDaysDraft}
+					onchange={() => void handleStaleDaysCommit()}
+				/>
+				<span>{$tStore("vaultHealth.staleDaysUnit")}</span>
+			</label>
+
+			{#if subTab === "inbox"}
+				<button
+					type="button"
+					class="lumina-health-btn lumina-health-inbox-folders-toggle"
+					class:is-active={showInboxFolderSettings}
+					aria-expanded={showInboxFolderSettings}
+					onclick={() => (showInboxFolderSettings = !showInboxFolderSettings)}
+				>
+					<span class="lumina-health-btn-icon" use:icon={"folder"}></span>
+					<span>{$tStore("vaultHealth.inboxFoldersSettingLabel")}</span>
+					{#if healthPrefs.inboxFolders.length > 0}
+						<span class="lumina-health-count-badge">{healthPrefs.inboxFolders.length}</span>
+					{/if}
+				</button>
+			{/if}
 		</div>
 	</div>
 
-	{#if showSettings}
+	{#if subTab === "inbox" && showInboxFolderSettings}
 		<HealthStaleSettingsSection
 			{plugin}
 			{vaultFolders}
-			showInboxFolders={subTab === "inbox"}
+			onPrefsChanged={() => {
+				localPrefsTick++;
+			}}
 			{onRescan}
 		/>
 	{/if}
@@ -332,6 +397,34 @@
 		gap: 8px;
 	}
 
+	.lumina-health-inline-setting {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		font-size: 12px;
+		color: var(--text-muted);
+	}
+
+	.lumina-health-number-input {
+		width: 60px;
+		padding: 3px 6px;
+		font-size: 12px;
+		border: 1px solid var(--background-modifier-border);
+		border-radius: 4px;
+		background: var(--background-primary);
+		color: var(--text-normal);
+	}
+
+	.lumina-health-count-badge {
+		font-size: 10px;
+		padding: 1px 6px;
+		border-radius: 999px;
+		background: var(--interactive-accent);
+		color: var(--text-on-accent);
+		font-weight: 600;
+		line-height: 1.3;
+	}
+
 	.lumina-health-btn.is-active {
 		border-color: var(--interactive-accent);
 		color: var(--text-normal);
@@ -490,5 +583,12 @@
 		display: flex;
 		justify-content: center;
 		padding-top: 4px;
+	}
+
+	:global(body.is-mobile) .lumina-health-number-input {
+		height: auto;
+		min-height: 28px;
+		padding-top: 3px;
+		padding-bottom: 3px;
 	}
 </style>

@@ -138,16 +138,12 @@ describe('HealthStaleTasksPane 섹션 분리 및 수명주기', () => {
 		expect(container.querySelector('.lumina-health-checkbox')).toBeNull();
 		expect(container.querySelector('.lumina-health-select-all')).toBeNull();
 
-		// 태스크 서브탭의 스캔 설정에는 방치 기준만 보이고 추가 인박스 폴더는 숨김
-		const settingsBtn = Array.from(container.querySelectorAll('button')).find((b) =>
-			b.textContent?.includes(t('vaultHealth.settingsToggleBtn')),
-		) as HTMLButtonElement;
-		settingsBtn.click();
-		flushSync();
-		expect(container.querySelector('input.lumina-health-number-input')).not.toBeNull();
+		// 태스크 서브탭: 방치 기준 입력은 툴바에 상시 노출되며, 인박스 폴더 토글·설정 영역은 숨김
+		expect(container.querySelector('.lumina-health-toolbar input.lumina-health-number-input')).not.toBeNull();
+		expect(container.querySelector('.lumina-health-inbox-folders-toggle')).toBeNull();
 		expect(container.querySelector('.lumina-health-inline-add')).toBeNull();
 
-		// 인박스 서브탭 전환: isInboxNote인 2건만 표시, 체크박스·이관 UI·추가 인박스 폴더 설정 노출
+		// 인박스 서브탭 전환: isInboxNote인 2건만 표시, 방치 기준 상시 노출 + 인박스 폴더 토글 버튼 노출
 		switchToSubTab(container, 'inbox');
 		expect(container.querySelectorAll('.lumina-health-item')).toHaveLength(2);
 		expect(container.textContent).toContain('Inbox/memo.md');
@@ -155,6 +151,16 @@ describe('HealthStaleTasksPane 섹션 분리 및 수명주기', () => {
 		expect(container.textContent).not.toContain('Projects/todo.md');
 		expect(container.querySelectorAll('.lumina-health-item .lumina-health-checkbox')).toHaveLength(2);
 		expect(container.querySelector('.lumina-health-select-all')).not.toBeNull();
+		expect(container.querySelector('.lumina-health-toolbar input.lumina-health-number-input')).not.toBeNull();
+
+		const inboxFoldersToggleBtn = container.querySelector(
+			'.lumina-health-inbox-folders-toggle',
+		) as HTMLButtonElement;
+		expect(inboxFoldersToggleBtn).not.toBeNull();
+		expect(container.querySelector('.lumina-health-inline-add')).toBeNull();
+
+		inboxFoldersToggleBtn.click();
+		flushSync();
 		expect(container.querySelector('.lumina-health-inline-add')).not.toBeNull();
 
 		await unmount(component);
@@ -202,7 +208,7 @@ describe('HealthStaleTasksPane 섹션 분리 및 수명주기', () => {
 		await unmount(component);
 	});
 
-	it('설정 섹션에서 방치 일수 변경과 인박스 폴더 추가/제거 시 설정 저장 및 onRescan이 호출된다', async () => {
+	it('툴바 방치 일수 변경과 인박스 폴더 토글 패널 추가/제거 시 설정 저장·배지 갱신 및 onRescan이 호출된다', async () => {
 		const saveSettings = vi.fn(async () => undefined);
 		const onRescan = vi.fn();
 		const plugin = createPlugin(saveSettings);
@@ -213,13 +219,9 @@ describe('HealthStaleTasksPane 섹션 분리 및 수명주기', () => {
 		flushSync();
 		switchToSubTab(container, 'inbox');
 
-		const settingsBtn = Array.from(container.querySelectorAll('button')).find((b) =>
-			b.textContent?.includes(t('vaultHealth.settingsToggleBtn')),
-		) as HTMLButtonElement;
-		settingsBtn.click();
-		flushSync();
-
+		// 방치 기준은 토글 없이 툴바에 상시 노출
 		const daysInput = container.querySelector('input.lumina-health-number-input') as HTMLInputElement;
+		expect(daysInput).not.toBeNull();
 		daysInput.value = '45';
 		daysInput.dispatchEvent(new Event('input', { bubbles: true }));
 		daysInput.dispatchEvent(new Event('change', { bubbles: true }));
@@ -229,6 +231,13 @@ describe('HealthStaleTasksPane 섹션 분리 및 수명주기', () => {
 			expect(saveSettings).toHaveBeenCalledTimes(1);
 			expect(onRescan).toHaveBeenCalledTimes(1);
 		});
+
+		const inboxFoldersToggleBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+			b.textContent?.includes(t('vaultHealth.inboxFoldersSettingLabel')),
+		) as HTMLButtonElement;
+		expect(inboxFoldersToggleBtn).not.toBeUndefined();
+		inboxFoldersToggleBtn.click();
+		flushSync();
 
 		const folderInput = container.querySelector(
 			'.lumina-health-inline-add .lumina-folder-select__input',
@@ -245,6 +254,7 @@ describe('HealthStaleTasksPane 섹션 분리 및 수명주기', () => {
 		await vi.waitFor(() => {
 			flushSync();
 			expect(plugin.settings.vaultHealth?.inboxFolders).toContain('Capture');
+			expect(container.querySelector('.lumina-health-count-badge')?.textContent?.trim()).toBe('1');
 			expect(onRescan).toHaveBeenCalledTimes(2);
 		});
 
@@ -253,7 +263,9 @@ describe('HealthStaleTasksPane 섹션 분리 및 수명주기', () => {
 		lastRemoveBtn.click();
 
 		await vi.waitFor(() => {
+			flushSync();
 			expect(plugin.settings.vaultHealth?.inboxFolders).not.toContain('Capture');
+			expect(container.querySelector('.lumina-health-count-badge')).toBeNull();
 			expect(onRescan).toHaveBeenCalledTimes(3);
 		});
 
