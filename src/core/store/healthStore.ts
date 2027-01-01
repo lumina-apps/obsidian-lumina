@@ -42,8 +42,10 @@ export interface VaultHealthState {
 	brokenLinkRagCandidates: Record<string, BrokenLinkCandidate[]>;
 	/** 중복 노트 탭의 공통 병합 설정 (연속 병합·재스캔·탭 전환 시 유지) */
 	duplicateMergeOptions: DuplicateMergeOptionsState;
-	/** 중복 노트 탭의 지능형 통합 초안 세션 (탭 이동 시 유지) */
+	/** 중복 노트 탭의 현재 활성(열린) 지능형 통합 초안 세션 (탭 이동 시 유지) */
 	duplicateMergeSession: DuplicateMergeSessionState | null;
+	/** 중복 노트 쌍(pairId)별 인메모리 초안 세션 캐시 (패널 닫기/다른 쌍 전환 시에도 유지) */
+	duplicateMergeDrafts: Record<string, DuplicateMergeSessionState>;
 	/** 개요 탭의 AI 정리 리포트 세션 상태 (탭 이동 시 유지) */
 	gardenerReportSession: GardenerReportSessionState;
 	isScanning: boolean;
@@ -103,6 +105,52 @@ function applyFolderToGardenerProposal(
 	};
 }
 
+/** 중복 병합 세션의 초안에 최신 공통 병합 옵션을 동기화합니다. */
+function syncDuplicateMergeSessionOptions(
+	session: DuplicateMergeSessionState,
+	options: DuplicateMergeOptionsState,
+): DuplicateMergeSessionState {
+	if (!session.proposal) return session;
+	return {
+		...session,
+		proposal: {
+			...session.proposal,
+			cleanupMode: options.cleanupMode,
+			archiveFolder: options.archiveFolder,
+			preserveContextAlias: options.preserveContextAlias,
+		},
+	};
+}
+
+/** 새 건강검진 리포트 기준으로 단일 중복 병합 세션의 유효성(pair 존재 및 파일 mtime)을 검증합니다. */
+function pruneDuplicateMergeSessionForReport(
+	session: DuplicateMergeSessionState,
+	report: HealthScanReport,
+): DuplicateMergeSessionState | null {
+	const matchedPair = report.duplicates.find((p) => p.id === session.pairId);
+	if (!matchedPair) {
+		return null;
+	}
+	if (!session.proposal) {
+		return session;
+	}
+	const keepMtime = session.keepSide === 'A' ? matchedPair.mtimeA : matchedPair.mtimeB;
+	const archiveMtime = session.keepSide === 'A' ? matchedPair.mtimeB : matchedPair.mtimeA;
+	const baselineKeepMtime = session.proposal.baselineKeepMtime;
+	const baselineArchiveMtime = session.proposal.baselineArchiveMtime;
+	if (
+		(baselineKeepMtime !== undefined && keepMtime !== baselineKeepMtime) ||
+		(baselineArchiveMtime !== undefined && archiveMtime !== baselineArchiveMtime)
+	) {
+		return {
+			...session,
+			proposal: null,
+			showFullDiff: false,
+		};
+	}
+	return session;
+}
+
 function createInitialHealthState(): VaultHealthState {
 	return {
 		activeTab: 'overview',
@@ -112,6 +160,7 @@ function createInitialHealthState(): VaultHealthState {
 		brokenLinkRagCandidates: {},
 		duplicateMergeOptions: createDefaultDuplicateMergeOptions(),
 		duplicateMergeSession: null,
+		duplicateMergeDrafts: {},
 		gardenerReportSession: createDefaultGardenerReportSession(),
 		isScanning: false,
 		scanProgress: null,
@@ -160,6 +209,7 @@ export function setHealthReport(
 				reportSettingsSignature: null,
 				brokenLinkRagCandidates: {},
 				duplicateMergeSession: null,
+				duplicateMergeDrafts: {},
 				gardenerReportSession: {
 					...state.gardenerReportSession,
 					proposal: null,
@@ -174,27 +224,26 @@ export function setHealthReport(
 				prunedCandidates[targetLink] = cands;
 			}
 		}
-		let nextMergeSession = state.duplicateMergeSession;
-		if (nextMergeSession) {
-			const matchedPair = report.duplicates.find((p) => p.id === nextMergeSession?.pairId);
-			if (!matchedPair) {
-				nextMergeSession = null;
-			} else if (nextMergeSession.proposal) {
-				const keepMtime =
-					nextMergeSession.keepSide === 'A' ? matchedPair.mtimeA : matchedPair.mtimeB;
-				const archiveMtime =
-					nextMergeSession.keepSide === 'A' ? matchedPair.mtimeB : matchedPair.mtimeA;
-				const baselineKeepMtime = nextMergeSession.proposal.baselineKeepMtime;
-				const baselineArchiveMtime = nextMergeSession.proposal.baselineArchiveMtime;
-				if (
-					(baselineKeepMtime !== undefined && keepMtime !== baselineKeepMtime) ||
-					(baselineArchiveMtime !== undefined && archiveMtime !== baselineArchiveMtime)
-				) {
-					nextMergeSession = {
-						...nextMergeSession,
-						proposal: null,
-						showFullDiff: false,
-					};
+		const prunedDrafts: Record<string, DuplicateMergeSessionState> = {};
+		for (const [pairId, draft] of Object.entries(state.duplicateMergeDrafts)) {
+			const pruned = pruneDuplicateMergeSessionForReport(draft, report);
+			if (pruned) {
+				prunedDrafts[pairId] = pruned;
+			}
+		}
+		let nextMergeSession: DuplicateMergeSessionState | null = null;
+		if (state.duplicateMergeSession) {
+			const activePairId = state.duplicateMergeSession.pairId;
+			if (prunedDrafts[activePairId]) {
+				nextMergeSession = prunedDrafts[activePairId];
+			} else {
+				const prunedActive = pruneDuplicateMergeSessionForReport(
+					state.duplicateMergeSession,
+					report,
+				);
+				if (prunedActive) {
+					nextMergeSession = prunedActive;
+					prunedDrafts[activePairId] = prunedActive;
 				}
 			}
 		}
@@ -206,6 +255,7 @@ export function setHealthReport(
 				settingsSignature !== undefined ? settingsSignature : state.reportSettingsSignature,
 			brokenLinkRagCandidates: prunedCandidates,
 			duplicateMergeSession: nextMergeSession,
+			duplicateMergeDrafts: prunedDrafts,
 			lastError: null,
 		};
 	});
@@ -226,11 +276,12 @@ export function hydrateHealthReport(
 			settingsSignature !== undefined ? settingsSignature : state.reportSettingsSignature,
 		brokenLinkRagCandidates: { ...brokenLinkRagCandidates },
 		duplicateMergeSession: null,
+		duplicateMergeDrafts: {},
 		lastError: null,
 	}));
 }
 
-/** 중복 노트 지능형 통합의 탭 공통 설정을 갱신하고, 열린 초안이 있으면 적용 옵션을 동기화합니다. */
+/** 중복 노트 지능형 통합의 탭 공통 설정을 갱신하고, 열린·캐시된 초안의 적용 옵션을 동기화합니다. */
 export function patchDuplicateMergeOptions(
 	patch: Partial<DuplicateMergeOptionsState>,
 ): void {
@@ -239,45 +290,152 @@ export function patchDuplicateMergeOptions(
 			...state.duplicateMergeOptions,
 			...patch,
 		};
-		let nextSession = state.duplicateMergeSession;
-		if (nextSession?.proposal) {
-			nextSession = {
-				...nextSession,
-				proposal: {
-					...nextSession.proposal,
-					cleanupMode: nextOptions.cleanupMode,
-					archiveFolder: nextOptions.archiveFolder,
-					preserveContextAlias: nextOptions.preserveContextAlias,
-				},
-			};
+		const nextDrafts: Record<string, DuplicateMergeSessionState> = {};
+		for (const [pairId, draft] of Object.entries(state.duplicateMergeDrafts)) {
+			nextDrafts[pairId] = syncDuplicateMergeSessionOptions(draft, nextOptions);
 		}
+		const nextSession = state.duplicateMergeSession
+			? (nextDrafts[state.duplicateMergeSession.pairId] ??
+				syncDuplicateMergeSessionOptions(state.duplicateMergeSession, nextOptions))
+			: null;
 		return {
 			...state,
 			duplicateMergeOptions: nextOptions,
 			duplicateMergeSession: nextSession,
+			duplicateMergeDrafts: nextDrafts,
 		};
 	});
 }
 
-/** 중복 노트 지능형 통합 세션 상태를 설정하거나 초기화합니다. */
-export function setDuplicateMergeSession(session: DuplicateMergeSessionState | null): void {
+/**
+ * 지정한 중복 쌍의 병합 패널을 엽니다.
+ * 이전에 작성해 둔 인메모리 초안 세션이 있으면 복원하고, 없으면 기본 `fallbackKeepSide`로 새 세션을 생성합니다.
+ */
+export function openDuplicateMergeSession(
+	pairId: string,
+	fallbackKeepSide: 'A' | 'B',
+): void {
+	healthStore.update((state) => {
+		const existing = state.duplicateMergeDrafts[pairId];
+		const nextSession = existing
+			? syncDuplicateMergeSessionOptions(existing, state.duplicateMergeOptions)
+			: {
+					pairId,
+					keepSide: fallbackKeepSide,
+					showFullDiff: false,
+					proposal: null,
+				};
+		return {
+			...state,
+			duplicateMergeSession: nextSession,
+			duplicateMergeDrafts: {
+				...state.duplicateMergeDrafts,
+				[pairId]: nextSession,
+			},
+		};
+	});
+}
+
+/** 현재 열린 중복 병합 패널만 닫고, 작성된 쌍별 초안 캐시는 유지합니다. */
+export function closeDuplicateMergeSession(): void {
 	healthStore.update((state) => ({
 		...state,
-		duplicateMergeSession: session,
+		duplicateMergeSession: null,
 	}));
 }
 
-/** 현재 열려 있는 중복 노트 지능형 통합 세션 상태를 부분 갱신합니다. */
+/** 특정 중복 쌍의 초안 캐시를 제거하고, 해당 쌍이 열려 있으면 패널도 함께 닫습니다. */
+export function clearDuplicateMergeDraft(pairId: string): void {
+	healthStore.update((state) => {
+		const nextDrafts = { ...state.duplicateMergeDrafts };
+		delete nextDrafts[pairId];
+		const nextSession =
+			state.duplicateMergeSession?.pairId === pairId ? null : state.duplicateMergeSession;
+		return {
+			...state,
+			duplicateMergeSession: nextSession,
+			duplicateMergeDrafts: nextDrafts,
+		};
+	});
+}
+
+/** 열린 병합 세션과 모든 쌍별 초안 캐시를 일괄 초기화합니다. */
+export function clearAllDuplicateMergeSessions(): void {
+	healthStore.update((state) => ({
+		...state,
+		duplicateMergeSession: null,
+		duplicateMergeDrafts: {},
+	}));
+}
+
+/** 중복 노트 지능형 통합 세션 상태를 설정하거나 닫습니다. (null 전달 시 패널만 닫고 초안 캐시는 유지) */
+export function setDuplicateMergeSession(session: DuplicateMergeSessionState | null): void {
+	healthStore.update((state) => {
+		if (!session) {
+			return {
+				...state,
+				duplicateMergeSession: null,
+			};
+		}
+		return {
+			...state,
+			duplicateMergeSession: session,
+			duplicateMergeDrafts: {
+				...state.duplicateMergeDrafts,
+				[session.pairId]: session,
+			},
+		};
+	});
+}
+
+/** 현재 열려 있는 중복 노트 지능형 통합 세션 상태를 부분 갱신하고 쌍별 캐시에도 반영합니다. */
 export function patchDuplicateMergeSession(
 	patch: Partial<DuplicateMergeSessionState>,
 ): void {
 	healthStore.update((state) => {
 		if (!state.duplicateMergeSession) return state;
+		const nextSession: DuplicateMergeSessionState = {
+			...state.duplicateMergeSession,
+			...patch,
+		};
 		return {
 			...state,
-			duplicateMergeSession: {
-				...state.duplicateMergeSession,
-				...patch,
+			duplicateMergeSession: nextSession,
+			duplicateMergeDrafts: {
+				...state.duplicateMergeDrafts,
+				[nextSession.pairId]: nextSession,
+			},
+		};
+	});
+}
+
+/**
+ * 지정한 `pairId`의 중복 병합 초안 캐시를 부분 갱신합니다.
+ * 해당 쌍이 현재 열려 있으면 활성 세션(`duplicateMergeSession`)에도 함께 반영하므로,
+ * 패널을 닫거나 다른 쌍을 보는 중 완료된 백그라운드 초안 저장에 안전하게 사용할 수 있습니다.
+ */
+export function patchDuplicateMergeDraft(
+	pairId: string,
+	patch: Partial<DuplicateMergeSessionState>,
+): void {
+	healthStore.update((state) => {
+		const target =
+			state.duplicateMergeDrafts[pairId] ??
+			(state.duplicateMergeSession?.pairId === pairId ? state.duplicateMergeSession : null);
+		if (!target) return state;
+		const nextDraft: DuplicateMergeSessionState = {
+			...target,
+			...patch,
+		};
+		return {
+			...state,
+			duplicateMergeSession:
+				state.duplicateMergeSession?.pairId === pairId
+					? nextDraft
+					: state.duplicateMergeSession,
+			duplicateMergeDrafts: {
+				...state.duplicateMergeDrafts,
+				[pairId]: nextDraft,
 			},
 		};
 	});

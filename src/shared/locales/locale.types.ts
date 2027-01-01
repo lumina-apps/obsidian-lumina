@@ -2433,9 +2433,17 @@ export interface TranslationVaultHealth {
   mergeKeepLabel: string;
   mergeArchiveFolderLabel: string;
   mergeBacklinksNotice: string;
+  mergeBacklinksAutoKeptNotice: string;
+  mergeBacklinksMixedNotice: string;
+  mergeBacklinkAutoKeptTag: string;
   mergeApplyBtn: string;
   mergeAppliedNotice: string;
+  mergeAppliedAutoKeptNotice: string;
+  mergeAppliedMixedNotice: string;
   mergeDraftBtn: string;
+  mergeDraftSavedBadge: string;
+  mergeDiscardConfirmBtn: string;
+  mergeRegenerateConfirmBtn: string;
   mergeSwapBtn: string;
   mergeKeepBadge: string;
   mergeAbsorbBadge: string;

@@ -2522,7 +2522,15 @@
     "brokenLinkSortNoCandidatesFirst": "無候選優先",
     "brokenLinkSortScoreDesc": "依符合度降冪",
     "brokenLinkSortNameAsc": "依名稱排序",
-    "proFrontmatterFillCustomKeyBtn": "填補「{{key}}」欄位"
+    "proFrontmatterFillCustomKeyBtn": "填補「{{key}}」欄位",
+    "mergeBacklinksAutoKeptNotice": "{{count}} 個反向連結檔案使用相同筆記名稱，無需修改即可自動指向保留筆記。",
+    "mergeBacklinksMixedNotice": "將更新 {{migrate}} 個反向連結檔案，另有 {{kept}} 個因同名無需修改即可自動指向保留筆記。",
+    "mergeBacklinkAutoKeptTag": "自動維持",
+    "mergeAppliedAutoKeptNotice": "已合併至 {{path}}（自動維持 {{kept}} 個同名反向連結）。",
+    "mergeAppliedMixedNotice": "已合併至 {{path}}（遷移 {{backlinks}} 個，自動維持 {{kept}} 個反向連結）。",
+    "mergeDraftSavedBadge": "已有草稿",
+    "mergeDiscardConfirmBtn": "確定捨棄",
+    "mergeRegenerateConfirmBtn": "覆蓋並重新產生"
   },
   "sourceCapture": {
     "title": "多源筆記擷取",

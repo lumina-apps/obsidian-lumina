@@ -2522,7 +2522,15 @@
     "brokenLinkSortNoCandidatesFirst": "No candidates first",
     "brokenLinkSortScoreDesc": "Highest match rate",
     "brokenLinkSortNameAsc": "Name (A–Z)",
-    "proFrontmatterFillCustomKeyBtn": "Fill \"{{key}}\" in Batch Studio"
+    "proFrontmatterFillCustomKeyBtn": "Fill \"{{key}}\" in Batch Studio",
+    "mergeBacklinksAutoKeptNotice": "{{count}} backlink file(s) already use the same note name and will automatically link to the kept note without edits.",
+    "mergeBacklinksMixedNotice": "{{migrate}} backlink file(s) will be updated, and {{kept}} will automatically link to the kept note without edits.",
+    "mergeBacklinkAutoKeptTag": "auto-linked",
+    "mergeAppliedAutoKeptNotice": "Merged into {{path}} ({{kept}} same-name backlink(s) kept automatically).",
+    "mergeAppliedMixedNotice": "Merged into {{path}} (migrated {{backlinks}}, kept {{kept}} automatically).",
+    "mergeDraftSavedBadge": "Draft saved",
+    "mergeDiscardConfirmBtn": "Discard draft",
+    "mergeRegenerateConfirmBtn": "Overwrite & regenerate"
   },
   "sourceCapture": {
     "title": "Source to Note",

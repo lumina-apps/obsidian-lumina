@@ -2522,7 +2522,15 @@
     "brokenLinkSortNoCandidatesFirst": "Сначала без кандидатов",
     "brokenLinkSortScoreDesc": "По точности совпадения",
     "brokenLinkSortNameAsc": "По имени (A–Z)",
-    "proFrontmatterFillCustomKeyBtn": "Заполнить «{{key}}» в Batch Studio"
+    "proFrontmatterFillCustomKeyBtn": "Заполнить «{{key}}» в Batch Studio",
+    "mergeBacklinksAutoKeptNotice": "{{count}} файл(ов) с обратными ссылками уже используют то же имя заметки и автоматически будут вести на сохраняемую заметку без правок.",
+    "mergeBacklinksMixedNotice": "Будет обновлено {{migrate}} файл(ов) с обратными ссылками, а {{kept}} автоматически сохранят связь с оставляемой заметкой без правок.",
+    "mergeBacklinkAutoKeptTag": "автосвязь",
+    "mergeAppliedAutoKeptNotice": "Объединено в {{path}} (автоматически сохранено {{kept}} одноимённых обратных ссылок).",
+    "mergeAppliedMixedNotice": "Объединено в {{path}} (перенесено {{backlinks}}, автоматически сохранено {{kept}}).",
+    "mergeDraftSavedBadge": "Черновик сохранён",
+    "mergeDiscardConfirmBtn": "Точно удалить",
+    "mergeRegenerateConfirmBtn": "Перезаписать и создать"
   },
   "sourceCapture": {
     "title": "Источник в заметку",

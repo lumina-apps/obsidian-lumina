@@ -2522,7 +2522,15 @@
     "brokenLinkSortNoCandidatesFirst": "无候选优先",
     "brokenLinkSortScoreDesc": "按匹配度降序",
     "brokenLinkSortNameAsc": "按名称排序",
-    "proFrontmatterFillCustomKeyBtn": "填充 \"{{key}}\" 字段"
+    "proFrontmatterFillCustomKeyBtn": "填充 \"{{key}}\" 字段",
+    "mergeBacklinksAutoKeptNotice": "{{count}} 个反向链接文件使用相同笔记名，无需修改即可自动指向保留笔记。",
+    "mergeBacklinksMixedNotice": "将更新 {{migrate}} 个反向链接文件，另有 {{kept}} 个因同名无需修改即可自动指向保留笔记。",
+    "mergeBacklinkAutoKeptTag": "自动保持",
+    "mergeAppliedAutoKeptNotice": "已合并到 {{path}}（自动保持 {{kept}} 个同名反向链接）。",
+    "mergeAppliedMixedNotice": "已合并到 {{path}}（迁移 {{backlinks}} 个，自动保持 {{kept}} 个反向链接）。",
+    "mergeDraftSavedBadge": "已有草稿",
+    "mergeDiscardConfirmBtn": "确认丢弃",
+    "mergeRegenerateConfirmBtn": "覆盖并重新生成"
   },
   "sourceCapture": {
     "title": "多源笔记捕获",

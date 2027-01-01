@@ -2522,7 +2522,15 @@
     "brokenLinkSortNoCandidatesFirst": "Sem candidatos primeiro",
     "brokenLinkSortScoreDesc": "Maior correspondência",
     "brokenLinkSortNameAsc": "Nome (A–Z)",
-    "proFrontmatterFillCustomKeyBtn": "Preencher \"{{key}}\" no Batch Studio"
+    "proFrontmatterFillCustomKeyBtn": "Preencher \"{{key}}\" no Batch Studio",
+    "mergeBacklinksAutoKeptNotice": "{{count}} arquivo(s) de backlinks já usam o mesmo nome de nota e apontarão automaticamente para a nota mantida sem edições.",
+    "mergeBacklinksMixedNotice": "{{migrate}} arquivo(s) de backlinks serão atualizados e {{kept}} apontarão automaticamente para a nota mantida sem edições.",
+    "mergeBacklinkAutoKeptTag": "vinculado automaticamente",
+    "mergeAppliedAutoKeptNotice": "Mesclado em {{path}} ({{kept}} backlinks com o mesmo nome mantidos automaticamente).",
+    "mergeAppliedMixedNotice": "Mesclado em {{path}} ({{backlinks}} migrados, {{kept}} mantidos automaticamente).",
+    "mergeDraftSavedBadge": "Rascunho salvo",
+    "mergeDiscardConfirmBtn": "Descartar mesmo",
+    "mergeRegenerateConfirmBtn": "Sobrescrever e gerar"
   },
   "sourceCapture": {
     "title": "Fonte para Nota",

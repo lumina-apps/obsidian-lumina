@@ -138,6 +138,7 @@ export const mergeDuplicateNotesHandler = async (
 								movedToPath: result.movedToPath,
 								trashed: result.trashed,
 								migratedBacklinks: result.migratedBacklinks,
+								preservedBacklinks: result.preservedBacklinks ?? 0,
 								skippedStaleBacklinks: result.skippedStaleBacklinks,
 								historyId,
 							},

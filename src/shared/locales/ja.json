@@ -2522,7 +2522,15 @@
     "brokenLinkSortNoCandidatesFirst": "候補なしを先頭に",
     "brokenLinkSortScoreDesc": "一致率が高い順",
     "brokenLinkSortNameAsc": "名前順",
-    "proFrontmatterFillCustomKeyBtn": "「{{key}}」キーを補完"
+    "proFrontmatterFillCustomKeyBtn": "「{{key}}」キーを補完",
+    "mergeBacklinksAutoKeptNotice": "{{count}}件のバックリンクは同じノート名のため、編集なしで自動的に保持ノートへ接続されます。",
+    "mergeBacklinksMixedNotice": "{{migrate}}件のバックリンクを更新し、{{kept}}件は同じノート名のため自動的に保持ノートへ接続されます。",
+    "mergeBacklinkAutoKeptTag": "自動維持",
+    "mergeAppliedAutoKeptNotice": "{{path}}へ統合しました（同名バックリンク{{kept}}件を自動維持）。",
+    "mergeAppliedMixedNotice": "{{path}}へ統合しました（{{backlinks}}件を移行、{{kept}}件を自動維持）。",
+    "mergeDraftSavedBadge": "下書きあり",
+    "mergeDiscardConfirmBtn": "破棄する",
+    "mergeRegenerateConfirmBtn": "上書きして再生成"
   },
   "sourceCapture": {
     "title": "ソースからノート作成",

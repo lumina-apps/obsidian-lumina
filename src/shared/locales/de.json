@@ -2522,7 +2522,15 @@
     "brokenLinkSortNoCandidatesFirst": "Ohne Kandidaten zuerst",
     "brokenLinkSortScoreDesc": "Höchste Übereinstimmung",
     "brokenLinkSortNameAsc": "Name (A–Z)",
-    "proFrontmatterFillCustomKeyBtn": "\"{{key}}\" im Batch Studio füllen"
+    "proFrontmatterFillCustomKeyBtn": "\"{{key}}\" im Batch Studio füllen",
+    "mergeBacklinksAutoKeptNotice": "{{count}} Backlink-Datei(en) verwenden bereits denselben Notiznamen und verweisen ohne Bearbeitung automatisch auf die behaltene Notiz.",
+    "mergeBacklinksMixedNotice": "{{migrate}} Backlink-Datei(en) werden aktualisiert, und {{kept}} verweisen ohne Bearbeitung automatisch auf die behaltene Notiz.",
+    "mergeBacklinkAutoKeptTag": "auto-verknüpft",
+    "mergeAppliedAutoKeptNotice": "In {{path}} zusammengeführt ({{kept}} gleichnamige Backlinks automatisch beibehalten).",
+    "mergeAppliedMixedNotice": "In {{path}} zusammengeführt ({{backlinks}} migriert, {{kept}} automatisch beibehalten).",
+    "mergeDraftSavedBadge": "Entwurf gespeichert",
+    "mergeDiscardConfirmBtn": "Wirklich verwerfen",
+    "mergeRegenerateConfirmBtn": "Überschreiben & neu"
   },
   "sourceCapture": {
     "title": "Quelle zu Notiz",

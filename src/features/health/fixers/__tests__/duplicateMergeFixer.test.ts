@@ -547,6 +547,7 @@ describe('duplicateMergeFixer', () => {
 
 		expect(res.trashed).toBe(true);
 		expect(res.migratedBacklinks).toBe(1);
+		expect(res.preservedBacklinks).toBe(0);
 		expect(fileMap[archiveFile.path]).toBeUndefined();
 		expect(JSON.parse(contents[canvasFile.path]).nodes[0].file).toBe('Notes/Primary.md');
 
@@ -559,6 +560,112 @@ describe('duplicateMergeFixer', () => {
 		expect(contents[archiveFile.path]).toBe(origArchive);
 		expect(contents[canvasFile.path]).toBe(origCanvas);
 		expect(contents[keepFile.path]).toBe(origKeep);
+	});
+
+	it('파일명이 동일한 중복 노트를 아카이브 병합할 때는 아카이브 파일명에 _archived 접미사를 붙여 충돌을 막고 자동 유지 백링크 건수를 반환한다', async () => {
+		const keepFile = makeFile('SharedNote.md');
+		const archiveFile = makeFile('Sub/SharedNote.md');
+		const refFile = makeFile('Sub/Index.md');
+
+		const origKeep = '# SharedNote\nKeep body';
+		const origArchive = '# SharedNote\nExtra body';
+		const origRef = 'See [[SharedNote]] for details.\n';
+
+		const fileMap: Record<string, TFile> = {
+			[keepFile.path]: keepFile,
+			[archiveFile.path]: archiveFile,
+			[refFile.path]: refFile,
+		};
+		const contents: Record<string, string> = {
+			[keepFile.path]: origKeep,
+			[archiveFile.path]: origArchive,
+			[refFile.path]: origRef,
+		};
+
+		const refCache: CachedMetadata = {
+			links: [
+				{
+					link: 'SharedNote',
+					original: '[[SharedNote]]',
+					position: makeRange(origRef, '[[SharedNote]]'),
+				},
+			],
+		};
+
+		const vaultRename = vi.fn(async (f: TFile, nextPath: string) => {
+			const oldPath = f.path;
+			const oldContent = contents[oldPath];
+			delete fileMap[oldPath];
+			delete contents[oldPath];
+			f.path = nextPath;
+			f.name = nextPath.split('/').pop() ?? nextPath;
+			f.basename = f.name.replace(/\.[^.]+$/, '');
+			fileMap[nextPath] = f;
+			contents[nextPath] = oldContent;
+		});
+
+		const app = {
+			vault: {
+				configDir: '.obsidian',
+				getFiles: () => Object.values(fileMap),
+				getMarkdownFiles: () => Object.values(fileMap),
+				getAbstractFileByPath: (p: string) => fileMap[p] ?? null,
+				getFolderByPath: () => ({}),
+				createFolder: vi.fn(async () => undefined),
+				read: vi.fn(async (f: TFile) => contents[f.path] ?? ''),
+				modify: vi.fn(async (f: TFile, next: string) => {
+					contents[f.path] = next;
+				}),
+				rename: vaultRename,
+			},
+			metadataCache: {
+				resolvedLinks: {
+					[refFile.path]: { [archiveFile.path]: 1 },
+				},
+				getFileCache: (f: TFile) => (f.path === refFile.path ? refCache : null),
+				getFirstLinkpathDest: () => archiveFile,
+			},
+			fileManager: {
+				generateMarkdownLink: (f: TFile) => `[[${f.basename}]]`,
+				renameFile: vi.fn(),
+				trashFile: vi.fn(),
+			},
+		} as unknown as App;
+
+		const res = await applyDuplicateMerge(
+			app,
+			{
+				pairId: 'pair-same-name',
+				keepPath: keepFile.path,
+				archivePath: archiveFile.path,
+				archiveFolder: 'Archive/Duplicates',
+				cleanupMode: 'archive',
+				originalKeepContent: origKeep,
+				baselineKeepRaw: origKeep,
+				baselineArchiveRaw: origArchive,
+				mergedContent: '# SharedNote\nMerged body',
+				diffLines: [],
+				backlinkPaths: [refFile.path],
+				tokensUsed: 30,
+			},
+			{ actionLabel: 'Same-name merge' },
+		);
+
+		// 아카이브 파일명에 _archived 접미사가 붙어 볼트 내 동명 파일 충돌을 방지함
+		expect(res.movedToPath).toBe('Archive/Duplicates/SharedNote_archived.md');
+		expect(res.migratedBacklinks).toBe(0);
+		expect(res.preservedBacklinks).toBe(1);
+		expect(contents[refFile.path]).toBe(origRef);
+		expect(fileMap['Archive/Duplicates/SharedNote_archived.md']).toBeDefined();
+
+		// 롤백 시 _archived 경로에서 원래 경로(Sub/SharedNote.md)로 복구되어야 함
+		const hist = getBatchState().history;
+		expect(hist).toHaveLength(1);
+		const restored = await restoreBatchSnapshots(app, hist[0].snapshots, new Set(), vi.fn());
+		expect(restored).toBe(2);
+		expect(fileMap['Sub/SharedNote.md']).toBeDefined();
+		expect(fileMap['Archive/Duplicates/SharedNote_archived.md']).toBeUndefined();
+		expect(contents['SharedNote.md']).toBe(origKeep);
 	});
 
 	it('무료(Free) 상태에서는 recommendKeepSide만 허용되고 proposeDuplicateMerge/applyDuplicateMerge는 차단된다', async () => {

@@ -2,12 +2,17 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import type { HealthScanReport } from '../../shared/types/health.types';
 import {
 	beginHealthScan,
+	clearAllDuplicateMergeSessions,
+	clearDuplicateMergeDraft,
+	closeDuplicateMergeSession,
 	finishHealthScan,
 	getHealthState,
 	healthStore,
 	hydrateHealthReport,
 	isCurrentHealthScan,
+	openDuplicateMergeSession,
 	openVaultHealthAt,
+	patchDuplicateMergeDraft,
 	patchDuplicateMergeOptions,
 	patchDuplicateMergeSession,
 	patchGardenerReportSession,
@@ -342,11 +347,126 @@ describe('healthStore', () => {
 		expect(getHealthState().duplicateMergeSession?.pairId).toBe('dup-1');
 		expect(getHealthState().duplicateMergeSession?.proposal).toBeNull();
 
-		// pair가 목록에서 사라지면 세션만 정리되고 공통 병합 설정은 유지
+		// pair가 목록에서 사라지면 세션과 캐시가 정리되고 공통 병합 설정은 유지
 		setHealthReport({ ...baseReport, duplicates: [] });
 		expect(getHealthState().duplicateMergeSession).toBeNull();
+		expect(getHealthState().duplicateMergeDrafts).toEqual({});
 		expect(getHealthState().duplicateMergeOptions.archiveFolder).toBe('Archive/Custom');
 		expect(getHealthState().duplicateMergeOptions.preserveContextAlias).toBe(true);
+	});
+
+	it('duplicateMergeDrafts는 패널을 닫거나 다른 쌍으로 전환해도 쌍별 초안을 유지하고 옵션 동기화·개별/일괄 정리를 지원한다', () => {
+		const multiReport: HealthScanReport = {
+			scannedAt: 5000,
+			totalMarkdown: 10,
+			score: 80,
+			totalIssues: 2,
+			ragAvailable: true,
+			duplicates: [
+				{
+					id: 'dup-1',
+					pathA: 'Notes/A.md',
+					pathB: 'Notes/B.md',
+					basenameA: 'A',
+					basenameB: 'B',
+					similarity: 0.95,
+					sizeA: 100,
+					sizeB: 90,
+					mtimeA: 1000,
+					mtimeB: 2000,
+				},
+				{
+					id: 'dup-2',
+					pathA: 'Notes/C.md',
+					pathB: 'Notes/D.md',
+					basenameA: 'C',
+					basenameB: 'D',
+					similarity: 0.91,
+					sizeA: 120,
+					sizeB: 110,
+					mtimeA: 3000,
+					mtimeB: 4000,
+				},
+			],
+			orphans: [],
+			brokenLinks: [],
+			tagFragments: [],
+			missingFrontmatter: [],
+			staleTasks: [],
+			breakdown: {
+				duplicates: { count: 2, penalty: 10, maxPenalty: 25 },
+				orphans: { count: 0, penalty: 0, maxPenalty: 20 },
+				brokenLinks: { count: 0, penalty: 0, maxPenalty: 25 },
+				tagHygiene: { count: 0, penalty: 0, maxPenalty: 15 },
+				staleTasks: { count: 0, penalty: 0, maxPenalty: 15 },
+			},
+		};
+		setHealthReport(multiReport);
+
+		// dup-1 열고 초안 작성
+		openDuplicateMergeSession('dup-1', 'A');
+		patchDuplicateMergeSession({
+			keepSide: 'B',
+			proposal: {
+				pairId: 'dup-1',
+				keepPath: 'Notes/B.md',
+				archivePath: 'Notes/A.md',
+				archiveFolder: 'Archive/Duplicates',
+				originalKeepContent: 'b',
+				mergedContent: 'ba',
+				diffLines: [{ type: 'added', text: 'ba' }],
+				backlinkPaths: [],
+				tokensUsed: 10,
+				baselineKeepMtime: 2000,
+				baselineArchiveMtime: 1000,
+			},
+		});
+
+		// 패널을 닫았다가 다시 열어도 dup-1 초안과 keepSide 유지
+		closeDuplicateMergeSession();
+		expect(getHealthState().duplicateMergeSession).toBeNull();
+		expect(getHealthState().duplicateMergeDrafts['dup-1']?.proposal?.mergedContent).toBe('ba');
+
+		openDuplicateMergeSession('dup-1', 'A');
+		expect(getHealthState().duplicateMergeSession?.keepSide).toBe('B');
+		expect(getHealthState().duplicateMergeSession?.proposal?.mergedContent).toBe('ba');
+
+		// dup-2로 전환해 초안 작성 후 공통 옵션 변경 시 두 쌍의 초안 모두 최신 옵션으로 동기화
+		openDuplicateMergeSession('dup-2', 'A');
+		patchDuplicateMergeSession({
+			proposal: {
+				pairId: 'dup-2',
+				keepPath: 'Notes/C.md',
+				archivePath: 'Notes/D.md',
+				archiveFolder: 'Archive/Duplicates',
+				originalKeepContent: 'c',
+				mergedContent: 'cd',
+				diffLines: [{ type: 'added', text: 'cd' }],
+				backlinkPaths: [],
+				tokensUsed: 15,
+				baselineKeepMtime: 3000,
+				baselineArchiveMtime: 4000,
+			},
+		});
+		patchDuplicateMergeOptions({ cleanupMode: 'trash', preserveContextAlias: true });
+		expect(getHealthState().duplicateMergeDrafts['dup-1']?.proposal?.cleanupMode).toBe('trash');
+		expect(getHealthState().duplicateMergeDrafts['dup-2']?.proposal?.preserveContextAlias).toBe(true);
+
+		// dup-1만 개별 정리해도 dup-2 초안은 유지
+		clearDuplicateMergeDraft('dup-1');
+		expect(getHealthState().duplicateMergeDrafts['dup-1']).toBeUndefined();
+		expect(getHealthState().duplicateMergeDrafts['dup-2']?.proposal?.mergedContent).toBe('cd');
+
+		// 패널이 닫혀 있거나 다른 쌍이 열려 있어도 patchDuplicateMergeDraft로 대상 쌍 캐시 갱신 가능
+		closeDuplicateMergeSession();
+		patchDuplicateMergeDraft('dup-2', { showFullDiff: true });
+		expect(getHealthState().duplicateMergeSession).toBeNull();
+		expect(getHealthState().duplicateMergeDrafts['dup-2']?.showFullDiff).toBe(true);
+
+		// 전체 초기화 시 모든 초안 제거
+		clearAllDuplicateMergeSessions();
+		expect(getHealthState().duplicateMergeSession).toBeNull();
+		expect(getHealthState().duplicateMergeDrafts).toEqual({});
 	});
 
 	it('gardenerReportSession은 탭 전환 시 유지되고 생성/저장 중 폴더 변경은 차단되며 완료 후 폴더 변경 시 초안을 유지한 채 경로만 갱신한다', () => {

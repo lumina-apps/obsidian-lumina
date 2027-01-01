@@ -2522,7 +2522,15 @@
     "brokenLinkSortNoCandidatesFirst": "Sans candidat d’abord",
     "brokenLinkSortScoreDesc": "Meilleure correspondance",
     "brokenLinkSortNameAsc": "Nom (A–Z)",
-    "proFrontmatterFillCustomKeyBtn": "Remplir « {{key}} » dans Batch Studio"
+    "proFrontmatterFillCustomKeyBtn": "Remplir « {{key}} » dans Batch Studio",
+    "mergeBacklinksAutoKeptNotice": "{{count}} fichier(s) de rétroliens utilisent déjà le même nom de note et pointeront automatiquement vers la note conservée sans modification.",
+    "mergeBacklinksMixedNotice": "{{migrate}} fichier(s) de rétroliens seront mis à jour et {{kept}} pointeront automatiquement vers la note conservée sans modification.",
+    "mergeBacklinkAutoKeptTag": "lié automatiquement",
+    "mergeAppliedAutoKeptNotice": "Fusionné dans {{path}} ({{kept}} rétroliens homonymes conservés automatiquement).",
+    "mergeAppliedMixedNotice": "Fusionné dans {{path}} ({{backlinks}} migrés, {{kept}} conservés automatiquement).",
+    "mergeDraftSavedBadge": "Brouillon enregistré",
+    "mergeDiscardConfirmBtn": "Supprimer",
+    "mergeRegenerateConfirmBtn": "Écraser et régénérer"
   },
   "sourceCapture": {
     "title": "Source vers Note",

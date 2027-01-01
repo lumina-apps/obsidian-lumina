@@ -648,6 +648,7 @@ describe('Vault Health 안전장치 UI 회귀 테스트', () => {
 			movedToPath: 'Archive/Duplicates/B.md',
 			trashed: false,
 			migratedBacklinks: 1,
+			preservedBacklinks: 0,
 			skippedStaleBacklinks: [],
 			snapshots: [],
 		});
@@ -851,6 +852,357 @@ describe('Vault Health 안전장치 UI 회귀 테스트', () => {
 		expect(proposeSpy.mock.calls[0][3].providerId).toBe('openai-1');
 		expect(proposeSpy.mock.calls[0][3].modelId).toBe('gpt-4.1');
 		expect(proposeSpy.mock.calls[0][3].preserveContextAlias).toBe(true);
+
+		await unmount(comp);
+	});
+
+	it('HealthDuplicatesPane: 병합 버튼의 활성 토글 상태가 표시되고, 패널을 닫거나 다른 쌍으로 이동해도 쌍별 초안과 배지가 유지된다', async () => {
+		vi.spyOn(duplicateMergeFixer, 'proposeDuplicateMerge')
+			.mockResolvedValueOnce({
+				pairId: 'pair-1',
+				keepPath: 'Notes/A.md',
+				archivePath: 'Notes/B.md',
+				archiveFolder: 'Archive/Duplicates',
+				originalKeepContent: 'a',
+				mergedContent: 'merged-pair-1',
+				diffLines: [{ type: 'added', text: 'merged-pair-1' }],
+				backlinkPaths: [],
+				tokensUsed: 10,
+			})
+			.mockResolvedValueOnce({
+				pairId: 'pair-2',
+				keepPath: 'Notes/C.md',
+				archivePath: 'Notes/D.md',
+				archiveFolder: 'Archive/Duplicates',
+				originalKeepContent: 'c',
+				mergedContent: 'merged-pair-2',
+				diffLines: [{ type: 'added', text: 'merged-pair-2' }],
+				backlinkPaths: [],
+				tokensUsed: 10,
+			});
+
+		const pairs: DuplicateNotePair[] = [
+			{
+				id: 'pair-1',
+				pathA: 'Notes/A.md',
+				pathB: 'Notes/B.md',
+				basenameA: 'A',
+				basenameB: 'B',
+				similarity: 0.96,
+				sizeA: 300,
+				sizeB: 280,
+				mtimeA: 1000,
+				mtimeB: 1000,
+			},
+			{
+				id: 'pair-2',
+				pathA: 'Notes/C.md',
+				pathB: 'Notes/D.md',
+				basenameA: 'C',
+				basenameB: 'D',
+				similarity: 0.91,
+				sizeA: 320,
+				sizeB: 290,
+				mtimeA: 1000,
+				mtimeB: 1000,
+			},
+		];
+
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+		const plugin = {
+			app: {
+				vault: {
+					getMarkdownFiles: () => [],
+					getAllLoadedFiles: () => [],
+					getAbstractFileByPath: () => null,
+				},
+				metadataCache: { resolvedLinks: {} },
+				workspace: {},
+			} as unknown as App,
+			settings,
+		} as unknown as LuminaPlugin;
+
+		const comp = mount(HealthDuplicatesPane, {
+			target: container,
+			props: { plugin, ragAvailable: true, pairs },
+		});
+		flushSync();
+
+		const openBtns = Array.from(container.querySelectorAll<HTMLButtonElement>('.is-pro-action'));
+		expect(openBtns[0].classList.contains('is-active')).toBe(false);
+		expect(openBtns[0].getAttribute('aria-expanded')).toBe('false');
+
+		// 첫 번째 쌍 열기 → 버튼 활성 상태 확인 → 초안 생성
+		openBtns[0].click();
+		flushSync();
+		expect(openBtns[0].classList.contains('is-active')).toBe(true);
+		expect(openBtns[0].getAttribute('aria-expanded')).toBe('true');
+
+		const draftBtn1 = Array.from(container.querySelectorAll('button')).find((b) =>
+			b.textContent?.includes(t('vaultHealth.mergeDraftBtn')),
+		) as HTMLButtonElement;
+		draftBtn1.click();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(container.textContent).toContain('merged-pair-1');
+		});
+
+		// 첫 번째 쌍 버튼 재클릭으로 닫아도 초안 배지가 남고, 다시 열면 초안이 그대로 복원됨
+		openBtns[0].click();
+		flushSync();
+		expect(openBtns[0].classList.contains('is-active')).toBe(false);
+		expect(openBtns[0].getAttribute('aria-expanded')).toBe('false');
+		expect(container.querySelector('.lumina-health-draft-badge')?.textContent?.trim()).toBe(
+			t('vaultHealth.mergeDraftSavedBadge'),
+		);
+
+		// 두 번째 쌍 열고 초안 생성
+		openBtns[1].click();
+		flushSync();
+		expect(openBtns[1].classList.contains('is-active')).toBe(true);
+		const draftBtn2 = Array.from(container.querySelectorAll('button')).find((b) =>
+			b.textContent?.includes(t('vaultHealth.mergeDraftBtn')),
+		) as HTMLButtonElement;
+		draftBtn2.click();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(container.textContent).toContain('merged-pair-2');
+		});
+
+		// 다시 첫 번째 쌍을 열면 첫 번째 쌍 초안이 그대로 유지되어 있어야 함
+		openBtns[0].click();
+		flushSync();
+		expect(openBtns[0].classList.contains('is-active')).toBe(true);
+		expect(openBtns[1].classList.contains('is-active')).toBe(false);
+		expect(container.textContent).toContain('merged-pair-1');
+
+		// 하단 '취소' 버튼은 1차 클릭 시 2단계 확인 상태('초안 삭제 확인')로 전환되고, 2차 클릭 시 첫 번째 쌍 초안만 폐기·닫힘 처리됨
+		const footerCancelBtn = container.querySelector<HTMLButtonElement>(
+			'.lumina-health-merge-footer button:not(.mod-cta)',
+		)!;
+		footerCancelBtn.click();
+		flushSync();
+		expect(footerCancelBtn.classList.contains('is-confirming')).toBe(true);
+		expect(footerCancelBtn.textContent?.trim()).toBe(t('vaultHealth.mergeDiscardConfirmBtn'));
+		expect(openBtns[0].classList.contains('is-active')).toBe(true);
+
+		footerCancelBtn.click();
+		flushSync();
+		expect(openBtns[0].classList.contains('is-active')).toBe(false);
+		expect(container.querySelectorAll('.lumina-health-draft-badge')).toHaveLength(1);
+
+		await unmount(comp);
+	});
+
+	it('HealthDuplicatesPane: 동명 중복 노트의 자동 유지 백링크(replacedCount=0)는 (0) 대신 자동 유지 안내·태그로 표시된다', async () => {
+		vi.spyOn(duplicateMergeFixer, 'proposeDuplicateMerge').mockResolvedValue({
+			pairId: 'pair-same-name',
+			keepPath: 'Shared.md',
+			archivePath: 'Sub/Shared.md',
+			archiveFolder: 'Archive/Duplicates',
+			originalKeepContent: 'keep',
+			mergedContent: 'merged',
+			diffLines: [{ type: 'added', text: 'merged' }],
+			backlinkPaths: ['Ref1.md', 'Ref2.md'],
+			affectedBacklinks: [
+				{
+					path: 'Ref1.md',
+					isCanvas: false,
+					replacedCount: 0,
+					hasEmbed: false,
+					lostSubpaths: [],
+					staleCacheSkipped: false,
+				},
+				{
+					path: 'Ref2.md',
+					isCanvas: false,
+					replacedCount: 0,
+					hasEmbed: false,
+					lostSubpaths: [],
+					staleCacheSkipped: false,
+				},
+			],
+			tokensUsed: 12,
+		});
+
+		const pair: DuplicateNotePair = {
+			id: 'pair-same-name',
+			pathA: 'Shared.md',
+			pathB: 'Sub/Shared.md',
+			basenameA: 'Shared',
+			basenameB: 'Shared',
+			similarity: 0.99,
+			sizeA: 100,
+			sizeB: 100,
+			mtimeA: 1000,
+			mtimeB: 1000,
+		};
+
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+		const plugin = {
+			app: {
+				vault: {
+					getMarkdownFiles: () => [],
+					getAllLoadedFiles: () => [],
+					getAbstractFileByPath: () => null,
+				},
+				metadataCache: { resolvedLinks: {} },
+				workspace: {},
+			} as unknown as App,
+			settings,
+		} as unknown as LuminaPlugin;
+
+		const comp = mount(HealthDuplicatesPane, {
+			target: container,
+			props: { plugin, ragAvailable: true, pairs: [pair] },
+		});
+		flushSync();
+
+		(container.querySelector('.is-pro-action') as HTMLButtonElement).click();
+		flushSync();
+
+		const draftBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+			b.textContent?.includes(t('vaultHealth.mergeDraftBtn')),
+		) as HTMLButtonElement;
+		draftBtn.click();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(container.querySelector('.lumina-health-merge-preview')).not.toBeNull();
+		});
+
+		expect(container.querySelector('.lumina-health-backlink-hint')?.textContent?.trim()).toBe(
+			t('vaultHealth.mergeBacklinksAutoKeptNotice', { count: 2 }),
+		);
+		const affectedPaths = Array.from(
+			container.querySelectorAll('.lumina-health-affected-path'),
+		).map((el) => el.textContent?.trim() ?? '');
+		expect(affectedPaths[0]).toContain(t('vaultHealth.mergeBacklinkAutoKeptTag'));
+		expect(affectedPaths[0]).not.toContain('(0)');
+
+		await unmount(comp);
+	});
+
+	it('HealthDuplicatesPane: 초안 생성 중 패널을 닫거나 다른 쌍을 열어도 생성은 계속되고 완료 시 해당 쌍에 초안 있음 배지와 초안이 저장된다', async () => {
+		let resolvePair1Draft!: (val: duplicateMergeFixer.DuplicateMergeProposal) => void;
+		let capturedSignal: AbortSignal | undefined;
+		vi.spyOn(duplicateMergeFixer, 'proposeDuplicateMerge').mockImplementation((_app, _plugin, _pair, opts) => {
+			capturedSignal = opts.signal;
+			return new Promise((resolve) => {
+				resolvePair1Draft = resolve;
+			});
+		});
+
+		const pairs: DuplicateNotePair[] = [
+			{
+				id: 'pair-1',
+				pathA: 'Notes/A.md',
+				pathB: 'Notes/B.md',
+				basenameA: 'A',
+				basenameB: 'B',
+				similarity: 0.96,
+				sizeA: 300,
+				sizeB: 280,
+				mtimeA: 1000,
+				mtimeB: 1000,
+			},
+			{
+				id: 'pair-2',
+				pathA: 'Notes/C.md',
+				pathB: 'Notes/D.md',
+				basenameA: 'C',
+				basenameB: 'D',
+				similarity: 0.91,
+				sizeA: 320,
+				sizeB: 290,
+				mtimeA: 1000,
+				mtimeB: 1000,
+			},
+		];
+
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+		const plugin = {
+			app: {
+				vault: {
+					getMarkdownFiles: () => [],
+					getAllLoadedFiles: () => [],
+					getAbstractFileByPath: () => null,
+				},
+				metadataCache: { resolvedLinks: {} },
+				workspace: {},
+			} as unknown as App,
+			settings,
+		} as unknown as LuminaPlugin;
+
+		const comp = mount(HealthDuplicatesPane, {
+			target: container,
+			props: { plugin, ragAvailable: true, pairs },
+		});
+		flushSync();
+
+		const openBtns = Array.from(container.querySelectorAll<HTMLButtonElement>('.is-pro-action'));
+		openBtns[0].click();
+		flushSync();
+
+		const draftBtn1 = Array.from(container.querySelectorAll('button')).find((b) =>
+			b.textContent?.includes(t('vaultHealth.mergeDraftBtn')),
+		) as HTMLButtonElement;
+		draftBtn1.click();
+		flushSync();
+
+		// 생성 시작 후 첫 번째 패널을 닫아도 abort되지 않고 생성 중 배지가 유지됨
+		openBtns[0].click();
+		flushSync();
+		expect(capturedSignal?.aborted).toBe(false);
+		expect(container.querySelector('.lumina-health-generating-badge')?.textContent?.trim()).toBe(
+			t('vaultHealth.mergeGenerating'),
+		);
+
+		// 두 번째 쌍을 열어도 첫 번째 생성은 유지되고, 두 번째 쌍의 초안 생성 버튼은 동시 실행 방지로 비활성화됨
+		openBtns[1].click();
+		flushSync();
+		expect(capturedSignal?.aborted).toBe(false);
+		const draftBtn2 = container.querySelector<HTMLButtonElement>('.lumina-health-draft-btn')!;
+		expect(draftBtn2.disabled).toBe(true);
+		expect(draftBtn2.textContent).toContain(t('vaultHealth.mergeDraftBtn'));
+
+		// 첫 번째 쌍의 생성이 완료되면 두 번째 패널을 유지한 채 첫 번째 쌍에 '초안 있음' 배지가 표시됨
+		resolvePair1Draft({
+			pairId: 'pair-1',
+			keepPath: 'Notes/A.md',
+			archivePath: 'Notes/B.md',
+			archiveFolder: 'Archive/Duplicates',
+			originalKeepContent: 'a',
+			mergedContent: 'bg-merged-pair-1',
+			diffLines: [{ type: 'added', text: 'bg-merged-pair-1' }],
+			backlinkPaths: [],
+			tokensUsed: 15,
+		});
+		await vi.waitFor(() => {
+			flushSync();
+			expect(container.querySelector('.lumina-health-generating-badge')).toBeNull();
+			expect(container.querySelector('.lumina-health-draft-badge')?.textContent?.trim()).toBe(
+				t('vaultHealth.mergeDraftSavedBadge'),
+			);
+		});
+
+		// 첫 번째 쌍을 다시 열면 완료된 초안 미리보기가 바로 표시됨
+		openBtns[0].click();
+		flushSync();
+		expect(container.textContent).toContain('bg-merged-pair-1');
+
+		// 이미 초안이 있을 때 '병합 초안 생성' 버튼은 1차 클릭 시 확인 상태로 전환되고 2차 클릭 시에만 재생성됨
+		const regenSpy = vi.mocked(duplicateMergeFixer.proposeDuplicateMerge);
+		expect(regenSpy).toHaveBeenCalledTimes(1);
+		const regenBtn = container.querySelector<HTMLButtonElement>('.lumina-health-draft-btn')!;
+		regenBtn.click();
+		flushSync();
+		expect(regenBtn.classList.contains('is-confirming')).toBe(true);
+		expect(regenBtn.textContent).toContain(t('vaultHealth.mergeRegenerateConfirmBtn'));
+		expect(regenSpy).toHaveBeenCalledTimes(1);
+
+		regenBtn.click();
+		flushSync();
+		expect(regenSpy).toHaveBeenCalledTimes(2);
 
 		await unmount(comp);
 	});

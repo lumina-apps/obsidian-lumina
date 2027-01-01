@@ -352,6 +352,20 @@ ${fmMerged.archiveBody}`;
 }
 
 /**
+ * 유지 노트와 흡수 노트의 파일명(basename)이 동일한 경우, 아카이브 폴더 이동 후에도
+ * 볼트 내 동명 파일 공존으로 `[[파일명]]` 백링크가 아카이브본으로 해석되는 충돌을 막기 위해
+ * 아카이브 파일명에 `_archived` 접미사를 부여합니다.
+ */
+function buildArchiveTargetFileName(keepFile: TFile, archiveFile: TFile): string {
+	if (keepFile.basename.toLowerCase() !== archiveFile.basename.toLowerCase()) {
+		return archiveFile.name;
+	}
+	return archiveFile.extension
+		? `${archiveFile.basename}_archived.${archiveFile.extension}`
+		: `${archiveFile.name}_archived`;
+}
+
+/**
  * 검수 승인된 중복 병합 제안을 엄격한 3단계 트랜잭션으로 볼트에 적용합니다.
  * Pre-flight) 아카이브 경로·Stale Check(외부 변경 감지)·대상 파일 원문 메모리 확보
  * Step 1) 유지 노트(A)에 통합본 저장
@@ -371,6 +385,7 @@ export async function applyDuplicateMerge(
 	movedToPath: string;
 	trashed: boolean;
 	migratedBacklinks: number;
+	preservedBacklinks: number;
 	skippedStaleBacklinks: string[];
 	snapshots: BatchSnapshotEntry[];
 }> {
@@ -447,9 +462,12 @@ export async function applyDuplicateMerge(
 
 	const archivePathNoExt = normalizePath(archiveFile.path).replace(/\.md$/i, '');
 	const oldTargets = [archiveFile.basename, archivePathNoExt];
+	const isSameBasename =
+		keepFile.basename.toLowerCase() === archiveFile.basename.toLowerCase();
 
 	const snapshots: BatchSnapshotEntry[] = [];
 	let migratedBacklinks = 0;
+	let preservedBacklinks = 0;
 	const skippedStaleBacklinks: string[] = [];
 	let movedToPath = archiveFile.path;
 	let trashed = false;
@@ -493,6 +511,8 @@ export async function applyDuplicateMerge(
 					originalRawContent: origContent,
 				});
 				migratedBacklinks++;
+			} else if (isSameBasename) {
+				preservedBacklinks++;
 			}
 		}
 
@@ -528,7 +548,8 @@ export async function applyDuplicateMerge(
 				trashed: true,
 			});
 		} else {
-			const targetMovePath = normalizePath(`${normalizedArchiveFolder}/${archiveFile.name}`);
+			const archiveTargetName = buildArchiveTargetFileName(keepFile, archiveFile);
+			const targetMovePath = normalizePath(`${normalizedArchiveFolder}/${archiveTargetName}`);
 			const alreadyAtTarget = normalizePath(archiveFile.path) === targetMovePath;
 			if (!alreadyAtTarget) {
 				// Step 2에서 이미 모든 백링크를 이전했으므로 vault.rename 사용 가능 여부에 따라 자동 링크 레이스 차단
@@ -594,6 +615,7 @@ export async function applyDuplicateMerge(
 		movedToPath,
 		trashed,
 		migratedBacklinks,
+		preservedBacklinks,
 		skippedStaleBacklinks,
 		snapshots,
 	};

@@ -4,12 +4,16 @@
 	import type LuminaPlugin from "../../../main";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
 	import {
+		clearAllDuplicateMergeSessions,
+		clearDuplicateMergeDraft,
+		closeDuplicateMergeSession,
 		getHealthState,
 		healthStore,
+		openDuplicateMergeSession,
+		patchDuplicateMergeDraft,
 		patchDuplicateMergeOptions,
 		patchDuplicateMergeSession,
 		patchHealthState,
-		setDuplicateMergeSession,
 	} from "../../../core/store/healthStore";
 	import { activeProject, activeProjectId } from "../../../core/store/projectStore";
 	import { settingsStore, verifiedProviders } from "../../../core/store/settingsStore";
@@ -19,7 +23,10 @@
 	} from "../../../core/vault/vaultLlmHelper";
 	import { debugLogger } from "../../../shared/debugLogger";
 	import { tStore } from "../../../shared/locales/index";
-	import type { DuplicateNotePair } from "../../../shared/types/health.types";
+	import type {
+		DuplicateMergeProposal,
+		DuplicateNotePair,
+	} from "../../../shared/types/health.types";
 	import { PROVIDER_LABELS } from "../../../shared/types/settings.types";
 	import BatchDiffPreview from "../../../shared/ui/BatchDiffPreview.svelte";
 	import BatchFolderSelect from "../../../shared/ui/BatchFolderSelect.svelte";
@@ -29,6 +36,7 @@
 	import { parseProviderModelValue, toProviderModelValue } from "../../../shared/utils/modelUtils";
 	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
 	import { listVaultFolders } from "../../../shared/utils/vaultQueryUtils";
+	import { useConfirmKey } from "../../../shared/utils/useConfirmState.svelte.ts";
 	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
 	import {
 		DEFAULT_DUPLICATE_ARCHIVE_FOLDER,
@@ -62,6 +70,7 @@
 	const preserveContextAlias = $derived(mergeOptions.preserveContextAlias);
 
 	const mergeSession = $derived($healthStore.duplicateMergeSession);
+	const mergeDrafts = $derived($healthStore.duplicateMergeDrafts);
 	const activeMergePairId = $derived(mergeSession?.pairId ?? null);
 	const activeMergePair = $derived(
 		activeMergePairId ? (pairs.find((p) => p.id === activeMergePairId) ?? null) : null,
@@ -157,7 +166,11 @@
 			});
 		}
 	}
-	let isGenerating = $state(false);
+	const CONFIRM_TIMEOUT_MS = 3500;
+	const discardConfirm = useConfirmKey<string>({ timeoutMs: CONFIRM_TIMEOUT_MS });
+	const regenerateConfirm = useConfirmKey<string>({ timeoutMs: CONFIRM_TIMEOUT_MS });
+	let generatingPairId = $state<string | null>(null);
+	const isGenerating = $derived(generatingPairId !== null);
 	let isApplying = $state(false);
 	let compactBarOpen = $state(false);
 	let paneEl = $state<HTMLDivElement | null>(null);
@@ -180,7 +193,38 @@
 
 	function resetMergeState(): void {
 		cancelDraftGeneration(true);
-		setDuplicateMergeSession(null);
+		discardConfirm.reset();
+		regenerateConfirm.reset();
+		clearAllDuplicateMergeSessions();
+	}
+
+	function closeMergePanel(): void {
+		discardConfirm.reset();
+		regenerateConfirm.reset();
+		closeDuplicateMergeSession();
+	}
+
+	/**
+	 * 초안의 영향받는 백링크 목록에서 실제 링크 텍스트 수정이 필요한 파일 수와
+	 * 동명 파일로 인해 별도 수정 없이 유지 노트에 자동 연결되는 파일 수를 분리 집계합니다.
+	 */
+	function getProposalBacklinkCounts(p: DuplicateMergeProposal): {
+		rewriteCount: number;
+		autoKeptCount: number;
+	} {
+		if (!p.affectedBacklinks) {
+			return { rewriteCount: p.backlinkPaths.length, autoKeptCount: 0 };
+		}
+		let rewriteCount = 0;
+		let autoKeptCount = 0;
+		for (const item of p.affectedBacklinks) {
+			if (item.replacedCount > 0) {
+				rewriteCount++;
+			} else if (!item.staleCacheSkipped) {
+				autoKeptCount++;
+			}
+		}
+		return { rewriteCount, autoKeptCount };
 	}
 
 	$effect(() => {
@@ -196,9 +240,13 @@
 
 	$effect(() => {
 		const pairIds = new Set(pairs.map((p) => p.id));
+		const activeGenId = untrack(() => generatingPairId);
+		if (activeGenId !== null && !pairIds.has(activeGenId)) {
+			cancelDraftGeneration(true);
+		}
 		const currentPairId = untrack(() => getHealthState().duplicateMergeSession?.pairId ?? null);
 		if (currentPairId !== null && !pairIds.has(currentPairId)) {
-			resetMergeState();
+			clearDuplicateMergeDraft(currentPairId);
 		}
 	});
 
@@ -274,26 +322,35 @@
 		}
 		if (isApplying) return;
 		if (activeMergePairId === pair.id) {
-			resetMergeState();
+			closeMergePanel();
 			return;
 		}
-		cancelDraftGeneration(true);
+		discardConfirm.reset();
+		regenerateConfirm.reset();
 		const rec = recommendationsByPairId.get(pair.id) ?? recommendKeepSide(plugin.app, pair);
-		setDuplicateMergeSession({
-			pairId: pair.id,
-			keepSide: rec.recommendedSide,
-			showFullDiff: false,
-			proposal: null,
-		});
+		openDuplicateMergeSession(pair.id, rec.recommendedSide);
 	}
 
 	function handleSwapKeepSide(): void {
 		cancelDraftGeneration(true);
+		discardConfirm.reset();
+		regenerateConfirm.reset();
 		patchDuplicateMergeSession({
 			keepSide: keepSide === "A" ? "B" : "A",
 			proposal: null,
 			showFullDiff: false,
 		});
+	}
+
+	function handleDraftButtonClick(pair: DuplicateNotePair): void {
+		if (isGenerating || isApplying) return;
+		const hasExistingProposal = proposal !== null && proposal.pairId === pair.id;
+		if (!hasExistingProposal) {
+			regenerateConfirm.reset();
+			void handleGenerateDraft(pair);
+			return;
+		}
+		regenerateConfirm.confirmOrArm(pair.id, () => void handleGenerateDraft(pair));
 	}
 
 	async function handleGenerateDraft(pair: DuplicateNotePair): Promise<void> {
@@ -315,8 +372,8 @@
 		const controller = new AbortController();
 		draftAbortController = controller;
 		silentAbort = false;
-		isGenerating = true;
-		patchDuplicateMergeSession({ proposal: null, showFullDiff: false });
+		generatingPairId = pair.id;
+		patchDuplicateMergeDraft(pair.id, { proposal: null, showFullDiff: false });
 		try {
 			const nextProposal = await proposeDuplicateMerge(plugin.app, plugin, pair, {
 				keepSide: currentSession.keepSide,
@@ -330,11 +387,11 @@
 			if (
 				controller.signal.aborted ||
 				isDestroyed ||
-				getHealthState().duplicateMergeSession?.pairId !== pair.id
+				!pairs.some((p) => p.id === pair.id)
 			) {
 				return;
 			}
-			patchDuplicateMergeSession({ proposal: nextProposal });
+			patchDuplicateMergeDraft(pair.id, { proposal: nextProposal });
 		} catch (err) {
 			const isAbort =
 				controller.signal.aborted ||
@@ -350,7 +407,7 @@
 			new Notice(msg);
 		} finally {
 			if (draftAbortController === controller) {
-				isGenerating = false;
+				generatingPairId = null;
 				draftAbortController = null;
 			}
 		}
@@ -369,25 +426,46 @@
 		if (!currentSession || !currentProposal || currentProposal.pairId !== pair.id || isApplying) {
 			return;
 		}
+		discardConfirm.reset();
+		regenerateConfirm.reset();
 		isApplying = true;
 		try {
 			const keepName = currentSession.keepSide === "A" ? pair.basenameA : pair.basenameB;
 			const archiveName = currentSession.keepSide === "A" ? pair.basenameB : pair.basenameA;
+			const backlinkCounts = getProposalBacklinkCounts(currentProposal);
 			const res = await applyDuplicateMerge(plugin.app, currentProposal, {
 				excludedPaths: $activeProject?.ragExcludedPaths ?? [],
 				actionLabel: $tStore("vaultHealth.historyMergeAction", {
 					keep: keepName,
 					archive: archiveName,
-					backlinks: currentProposal.backlinkPaths.length,
+					backlinks: backlinkCounts.rewriteCount,
 				}),
 			});
-			new Notice(
-				$tStore("vaultHealth.mergeAppliedNotice", {
-					path: res.keepPath,
-					backlinks: res.migratedBacklinks,
-				}),
-			);
-			setDuplicateMergeSession(null);
+			const preserved = res.preservedBacklinks ?? 0;
+			if (res.migratedBacklinks === 0 && preserved > 0) {
+				new Notice(
+					$tStore("vaultHealth.mergeAppliedAutoKeptNotice", {
+						path: res.keepPath,
+						kept: preserved,
+					}),
+				);
+			} else if (res.migratedBacklinks > 0 && preserved > 0) {
+				new Notice(
+					$tStore("vaultHealth.mergeAppliedMixedNotice", {
+						path: res.keepPath,
+						backlinks: res.migratedBacklinks,
+						kept: preserved,
+					}),
+				);
+			} else {
+				new Notice(
+					$tStore("vaultHealth.mergeAppliedNotice", {
+						path: res.keepPath,
+						backlinks: res.migratedBacklinks,
+					}),
+				);
+			}
+			clearDuplicateMergeDraft(pair.id);
 			if (focusedPath !== null) {
 				patchHealthState({ focusedDuplicatePath: null });
 			}
@@ -552,18 +630,33 @@
 				{#each pairs as pair (pair.id)}
 				{@const isFocused = focusedPath !== null && (pair.pathA === focusedPath || pair.pathB === focusedPath)}
 				{@const isMergeOpen = activeMergePairId === pair.id}
+				{@const isGeneratingThisPair = generatingPairId === pair.id}
+				{@const isRegenerateConfirming = regenerateConfirm.isConfirming(pair.id)}
+				{@const hasSavedDraft = Boolean(mergeDrafts[pair.id]?.proposal)}
 				{@const rec = recommendationsByPairId.get(pair.id)}
 				<article
 					class="lumina-health-item"
 					class:is-focused={isFocused}
+					class:is-merge-open={isMergeOpen && $isProHealth}
 					data-focused={isFocused ? "true" : undefined}
 				>
 					<div class="lumina-health-item__top">
-						<span class="lumina-health-sim-badge">
-							{$tStore("vaultHealth.similarityLabel", {
-								pct: formatSimilarityPct(pair.similarity),
-							})}
-						</span>
+						<div class="lumina-health-item__badges">
+							<span class="lumina-health-sim-badge">
+								{$tStore("vaultHealth.similarityLabel", {
+									pct: formatSimilarityPct(pair.similarity),
+								})}
+							</span>
+							{#if isGeneratingThisPair && $isProHealth}
+								<span class="lumina-health-generating-badge">
+									{$tStore("vaultHealth.mergeGenerating")}
+								</span>
+							{:else if hasSavedDraft && $isProHealth}
+								<span class="lumina-health-draft-badge">
+									{$tStore("vaultHealth.mergeDraftSavedBadge")}
+								</span>
+							{/if}
+						</div>
 						<div class="lumina-health-item__actions">
 							<button
 								type="button"
@@ -576,6 +669,8 @@
 							<button
 								type="button"
 								class="lumina-health-btn is-pro-action"
+								class:is-active={isMergeOpen && $isProHealth}
+								aria-expanded={$isProHealth ? isMergeOpen : undefined}
 								disabled={isApplying}
 								onclick={() => handleOpenMergePanel(pair)}
 							>
@@ -583,6 +678,11 @@
 								<span>{$tStore("vaultHealth.proMergeBtn")}</span>
 								{#if !$isProHealth}
 									<span>🔒</span>
+								{:else}
+									<span
+										class="lumina-health-btn-icon"
+										use:icon={isMergeOpen ? "chevron-up" : "chevron-down"}
+									></span>
 								{/if}
 							</button>
 						</div>
@@ -669,6 +769,8 @@
 												onchange={(e) => {
 													const nextKeepSide: "A" | "B" = e.currentTarget.value === "B" ? "B" : "A";
 													cancelDraftGeneration(true);
+													discardConfirm.reset();
+													regenerateConfirm.reset();
 													patchDuplicateMergeSession({
 														keepSide: nextKeepSide,
 														proposal: null,
@@ -693,7 +795,7 @@
 									</div>
 
 									<div class="lumina-health-merge-actions">
-										{#if isGenerating}
+										{#if isGeneratingThisPair}
 											<button
 												type="button"
 												class="lumina-health-btn"
@@ -704,15 +806,22 @@
 										{/if}
 										<button
 											type="button"
-											class="mod-cta lumina-health-btn lumina-health-draft-btn"
+											class="lumina-health-btn lumina-health-draft-btn"
+											class:mod-cta={!isRegenerateConfirming}
+											class:is-confirming={isRegenerateConfirming}
 											disabled={isGenerating || isApplying}
-											onclick={() => void handleGenerateDraft(pair)}
+											onclick={() => handleDraftButtonClick(pair)}
 										>
-											<span class="lumina-health-btn-icon" use:icon={"sparkles"}></span>
+											<span
+												class="lumina-health-btn-icon"
+												use:icon={isRegenerateConfirming ? "alert-triangle" : "sparkles"}
+											></span>
 											<span>
-												{isGenerating
+												{isGeneratingThisPair
 													? $tStore("vaultHealth.mergeGenerating")
-													: $tStore("vaultHealth.mergeDraftBtn")}
+													: isRegenerateConfirming
+														? $tStore("vaultHealth.mergeRegenerateConfirmBtn")
+														: $tStore("vaultHealth.mergeDraftBtn")}
 											</span>
 										</button>
 									</div>
@@ -721,11 +830,26 @@
 
 							{#if proposal && proposal.pairId === pair.id}
 								{@const changedLineCount = proposal.diffLines.filter((l) => l.type !== "same").length}
+								{@const backlinkCounts = getProposalBacklinkCounts(proposal)}
+								{@const isDiscardConfirming = discardConfirm.isConfirming(pair.id)}
 								<div class="lumina-health-merge-preview">
-									{#if proposal.backlinkPaths.length > 0}
+									{#if backlinkCounts.rewriteCount > 0 && backlinkCounts.autoKeptCount > 0}
+										<div class="lumina-health-backlink-hint">
+											{$tStore("vaultHealth.mergeBacklinksMixedNotice", {
+												migrate: backlinkCounts.rewriteCount,
+												kept: backlinkCounts.autoKeptCount,
+											})}
+										</div>
+									{:else if backlinkCounts.rewriteCount > 0}
 										<div class="lumina-health-backlink-hint">
 											{$tStore("vaultHealth.mergeBacklinksNotice", {
-												count: proposal.backlinkPaths.length,
+												count: backlinkCounts.rewriteCount,
+											})}
+										</div>
+									{:else if backlinkCounts.autoKeptCount > 0}
+										<div class="lumina-health-backlink-hint">
+											{$tStore("vaultHealth.mergeBacklinksAutoKeptNotice", {
+												count: backlinkCounts.autoKeptCount,
 											})}
 										</div>
 									{/if}
@@ -743,7 +867,13 @@
 														{#if item.isCanvas}
 															<span class="lumina-health-mini-tag">canvas</span>
 														{/if}
-														({item.replacedCount})
+														{#if item.replacedCount > 0}
+															({item.replacedCount})
+														{:else if !item.staleCacheSkipped}
+															<span class="lumina-health-mini-tag">
+																{$tStore("vaultHealth.mergeBacklinkAutoKeptTag")}
+															</span>
+														{/if}
 													</span>
 													{#if item.hasEmbed}
 														<span class="lumina-health-warn-badge">
@@ -790,7 +920,7 @@
 										<button
 											type="button"
 											class="mod-cta lumina-health-btn"
-											disabled={isApplying}
+											disabled={isApplying || isGenerating}
 											onclick={() => void handleApplyMerge(pair)}
 										>
 											<span class="lumina-health-btn-icon" use:icon={"check"}></span>
@@ -803,10 +933,16 @@
 										<button
 											type="button"
 											class="lumina-health-btn"
+											class:is-confirming={isDiscardConfirming}
 											disabled={isApplying}
-											onclick={() => resetMergeState()}
+											onclick={() =>
+												discardConfirm.confirmOrArm(pair.id, () =>
+													clearDuplicateMergeDraft(pair.id),
+												)}
 										>
-											{$tStore("common.cancel")}
+											{isDiscardConfirming
+												? $tStore("vaultHealth.mergeDiscardConfirmBtn")
+												: $tStore("common.cancel")}
 										</button>
 									</div>
 								</div>
@@ -968,12 +1104,27 @@
 		box-shadow: 0 0 0 1px var(--interactive-accent);
 	}
 
+	.lumina-health-item.is-merge-open {
+		border-color: color-mix(
+			in srgb,
+			var(--interactive-accent) 55%,
+			var(--background-modifier-border)
+		);
+	}
+
 	.lumina-health-item__top {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: 8px;
+	}
+
+	.lumina-health-item__badges {
+		display: inline-flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
 	}
 
 	.lumina-health-sim-badge {
@@ -983,6 +1134,24 @@
 		font-weight: 700;
 		background: color-mix(in srgb, var(--color-orange) 16%, transparent);
 		color: var(--color-orange);
+	}
+
+	.lumina-health-draft-badge {
+		padding: 2px 8px;
+		border-radius: 999px;
+		font-size: 11px;
+		font-weight: 600;
+		background: color-mix(in srgb, var(--interactive-accent) 14%, transparent);
+		color: var(--interactive-accent);
+	}
+
+	.lumina-health-generating-badge {
+		padding: 2px 8px;
+		border-radius: 999px;
+		font-size: 11px;
+		font-weight: 600;
+		background: color-mix(in srgb, var(--color-blue) 16%, transparent);
+		color: var(--color-blue);
 	}
 
 	.lumina-health-item__actions {
@@ -1001,9 +1170,37 @@
 		cursor: pointer;
 	}
 
+	.lumina-health-btn:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+
+	.lumina-health-btn.is-confirming {
+		color: var(--text-error);
+		border-color: color-mix(in srgb, var(--text-error) 50%, transparent);
+		background: color-mix(in srgb, var(--text-error) 10%, var(--background-primary));
+		font-weight: 600;
+	}
+
+	.lumina-health-btn.is-confirming:hover:not(:disabled) {
+		background: color-mix(in srgb, var(--text-error) 16%, var(--background-primary));
+	}
+
 	.lumina-health-btn.is-pro-action {
 		border-color: color-mix(in srgb, var(--interactive-accent) 45%, transparent);
 		color: var(--interactive-accent);
+	}
+
+	.lumina-health-btn.is-pro-action.is-active {
+		background: var(--interactive-accent);
+		border-color: var(--interactive-accent);
+		color: var(--text-on-accent);
+		font-weight: 600;
+	}
+
+	.lumina-health-btn.is-pro-action.is-active:hover:not(:disabled) {
+		background: var(--interactive-accent-hover);
+		border-color: var(--interactive-accent-hover);
 	}
 
 	.lumina-health-btn-icon {

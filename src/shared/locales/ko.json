@@ -2522,7 +2522,15 @@
     "brokenLinkSortNoCandidatesFirst": "후보 없는 항목 먼저",
     "brokenLinkSortScoreDesc": "일치율 높은 순",
     "brokenLinkSortNameAsc": "이름순",
-    "proFrontmatterFillCustomKeyBtn": "\"{{key}}\" 키 채우기"
+    "proFrontmatterFillCustomKeyBtn": "\"{{key}}\" 키 채우기",
+    "mergeBacklinksAutoKeptNotice": "백링크 {{count}}개 파일은 파일명이 같아 별도 수정 없이 자동으로 유지 노트에 연결됩니다.",
+    "mergeBacklinksMixedNotice": "백링크 {{migrate}}개 파일의 링크를 수정하고, {{kept}}개는 파일명이 같아 자동으로 유지 노트에 연결됩니다.",
+    "mergeBacklinkAutoKeptTag": "자동 유지",
+    "mergeAppliedAutoKeptNotice": "{{path}}로 병합했습니다 (동명 백링크 {{kept}}개 자동 유지).",
+    "mergeAppliedMixedNotice": "{{path}}로 병합했습니다 (백링크 {{backlinks}}개 이전, {{kept}}개 자동 유지).",
+    "mergeDraftSavedBadge": "초안 있음",
+    "mergeDiscardConfirmBtn": "정말 삭제",
+    "mergeRegenerateConfirmBtn": "덮어쓰고 생성"
   },
   "sourceCapture": {
     "title": "소스 노트화",
