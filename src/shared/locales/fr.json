@@ -258,10 +258,6 @@
         "name": "URL de base",
         "desc": "Entrez l'URL de votre instance de recherche locale. (ex. http://localhost:8080)"
       },
-      "googleSearchEngineId": {
-        "name": "ID du moteur de recherche (CX)",
-        "desc": "Entrez votre identifiant de moteur de recherche personnalisé Google (CX)."
-      },
       "maxResults": {
         "name": "Résultats maximum",
         "desc": "Nombre maximum de résultats de recherche à récupérer. (Défaut : 5)"
@@ -277,8 +273,7 @@
         "perplexity": "Perplexity Search API · Par requête (sans frais de jetons)",
         "serper": "API Google SERP · 2 500 essais gratuits une fois (sans carte)",
         "serpapi": "API SERP multimoteur · 250 recherches/mois gratuites (50/h)",
-        "searxng": "Gratuit auto-hébergé · Sans clé (activer json dans settings.yml du serveur)",
-        "google": "⚠ Fermée aux nouveaux clients (janv. 2026) · Arrêt le 1er janv. 2027 (clés existantes)"
+        "searxng": "Gratuit auto-hébergé · Sans clé (activer json dans settings.yml du serveur)"
       },
       "needsApiKeyBadge": "Clé API requise",
       "needsUrlBadge": "URL requise",
@@ -506,7 +501,11 @@
         "summaryOffAnthropicBetweenTools": "Anthropic Sonnet 5.5 · thinking: between_tools",
         "summaryOffAnthropicUnsupported": "Anthropic Opus 5.5+ ne peut pas désactiver la réflexion (omis)",
         "summaryOffDeepSeek": "DeepSeek · thinking: disabled",
-        "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}"
+        "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}",
+        "summaryXaiEffort": "xAI · reasoning_effort: {{effort}}",
+        "summaryOffXaiNone": "xAI · reasoning_effort: none",
+        "summaryGroqEffort": "Groq · reasoning_effort: {{effort}}",
+        "summaryOffGroqNone": "Groq · reasoning_effort: none"
       },
       "longTermMemory": {
         "enableName": "Activer la mémoire IA",

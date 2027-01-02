@@ -258,10 +258,6 @@
         "name": "Базовый URL",
         "desc": "Введите URL вашего локального экземпляра поиска. (например, http://localhost:8080)"
       },
-      "googleSearchEngineId": {
-        "name": "ID поисковой системы (CX)",
-        "desc": "Введите ваш ID пользовательской поисковой системы Google (CX)."
-      },
       "maxResults": {
         "name": "Макс. количество результатов",
         "desc": "Максимальное количество получаемых результатов поиска. (По умолчанию: 5)"
@@ -277,8 +273,7 @@
         "perplexity": "Perplexity Search API · За запрос (без платы за токены)",
         "serper": "Google SERP API · 2 500 бесплатных пробных запросов (без карты)",
         "serpapi": "Мультипоиск SERP API · 250 запросов/мес бесплатно (50/час)",
-        "searxng": "Бесплатный self-hosted · Без ключа (включите json в settings.yml сервера)",
-        "google": "⚠ Закрыт для новых с янв. 2026 · Отключение 1 янв. 2027 (только старые ключи)"
+        "searxng": "Бесплатный self-hosted · Без ключа (включите json в settings.yml сервера)"
       },
       "needsApiKeyBadge": "Нужен API-ключ",
       "needsUrlBadge": "Нужен URL",
@@ -506,7 +501,11 @@
         "summaryOffAnthropicBetweenTools": "Anthropic Sonnet 5.5 · thinking: between_tools",
         "summaryOffAnthropicUnsupported": "Anthropic Opus 5.5+ не поддерживает отключение thinking (пропущено)",
         "summaryOffDeepSeek": "DeepSeek · thinking: disabled",
-        "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}"
+        "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}",
+        "summaryXaiEffort": "xAI · reasoning_effort: {{effort}}",
+        "summaryOffXaiNone": "xAI · reasoning_effort: none",
+        "summaryGroqEffort": "Groq · reasoning_effort: {{effort}}",
+        "summaryOffGroqNone": "Groq · reasoning_effort: none"
       },
       "longTermMemory": {
         "enableName": "Включить память ИИ",

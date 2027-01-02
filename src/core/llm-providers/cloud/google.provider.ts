@@ -78,27 +78,48 @@ export class GoogleProvider implements ILLMProvider {
 
 	async listModels(): Promise<string[]> {
 		try {
-			const res = await requestUrl({
-				url: `${this.baseUrl}/v1beta/models`,
-				method: 'GET',
-				headers: {
-					'x-goog-api-key': this.apiKey,
-				},
-			});
-			const data = res.json as {
-				models?: { name: string; supportedGenerationMethods?: string[] }[]
-			};
-			const list = Array.isArray(data?.models) ? data.models : [];
-			const apiModels = list
-				.filter(m =>
-					(
-						m.name.startsWith('models/gemini') &&
-						(m.supportedGenerationMethods ?? []).includes('generateContent') &&
-						!isGoogleNonTextModel(m.name.replace('models/', ''))
-					) ||
-					m.name.includes('embedding')
-				)
-				.map(m => m.name.replace('models/', ''));
+			const MAX_PAGES = 5;
+			const seen = new Set<string>();
+			const apiModels: string[] = [];
+			let pageToken: string | undefined;
+
+			for (let page = 0; page < MAX_PAGES; page++) {
+				const query = pageToken
+					? `?pageSize=1000&pageToken=${encodeURIComponent(pageToken)}`
+					: '?pageSize=1000';
+				const res = await requestUrl({
+					url: `${this.baseUrl}/v1beta/models${query}`,
+					method: 'GET',
+					headers: {
+						'x-goog-api-key': this.apiKey,
+					},
+				});
+				const data = res.json as {
+					models?: { name: string; supportedGenerationMethods?: string[] }[];
+					nextPageToken?: string;
+				};
+				const list = Array.isArray(data?.models) ? data.models : [];
+				for (const m of list) {
+					const isEligible =
+						(
+							m.name.startsWith('models/gemini') &&
+							(m.supportedGenerationMethods ?? []).includes('generateContent') &&
+							!isGoogleNonTextModel(m.name.replace('models/', ''))
+						) ||
+						m.name.includes('embedding');
+					if (!isEligible) continue;
+					const id = m.name.replace('models/', '');
+					if (!seen.has(id)) {
+						seen.add(id);
+						apiModels.push(id);
+					}
+				}
+				if (typeof data?.nextPageToken === 'string' && data.nextPageToken.length > 0 && data.nextPageToken !== pageToken) {
+					pageToken = data.nextPageToken;
+					continue;
+				}
+				break;
+			}
 
 			return apiModels.length > 0 ? apiModels : GOOGLE_MODELS;
 		} catch (error) {

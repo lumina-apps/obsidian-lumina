@@ -249,15 +249,26 @@ describe('modelUtils', () => {
 				expect(getModelContextLimit('gpt-4.1-mini')).toBe(1000000);
 				expect(getModelContextLimit('gpt-4.5-preview')).toBe(128000);
 				expect(getModelContextLimit('gpt-5')).toBe(400000);
+				expect(getModelContextLimit('gpt-6-astra')).toBe(1050000);
+				expect(getModelContextLimit('gpt-6.2-sol')).toBe(1050000);
 				expect(getModelContextLimit('o4-mini')).toBe(128000);
 				expect(getModelContextLimit('gpt-4')).toBe(8192);
 				expect(getModelContextLimit('claude-3-5-sonnet-20241022')).toBe(200000);
 				expect(getModelContextLimit('claude-3-7-sonnet')).toBe(200000);
 				expect(getModelContextLimit('claude-sonnet-4-5')).toBe(200000);
+				expect(getModelContextLimit('claude-opus-5-5')).toBe(1000000);
+				expect(getModelContextLimit('claude-sonnet-5-6')).toBe(1000000);
 				expect(getModelContextLimit('gemini-1.5-pro')).toBe(1000000);
 				expect(getModelContextLimit('gemini-2.0-flash')).toBe(1000000);
 				expect(getModelContextLimit('gemini-3')).toBe(1000000);
-				expect(getModelContextLimit('deepseek-chat')).toBe(64000);
+				expect(getModelContextLimit('deepseek-chat')).toBe(128000);
+				expect(getModelContextLimit('deepseek-v4-pro')).toBe(1000000);
+				expect(getModelContextLimit('deepseek-flash')).toBe(1000000);
+				expect(getModelContextLimit('grok-4.3')).toBe(1000000);
+				expect(getModelContextLimit('grok-4.20')).toBe(1000000);
+				expect(getModelContextLimit('grok-4.7')).toBe(500000);
+				expect(getModelContextLimit('grok-4')).toBe(256000);
+				expect(getModelContextLimit('grok-3')).toBe(131072);
 				expect(getModelContextLimit('llama-3.1-70b')).toBe(128000);
 				expect(getModelContextLimit('llama-3-8b')).toBe(8192);
 				expect(getModelContextLimit('unknown-local-model', 'ollama')).toBe(32768);
@@ -378,6 +389,7 @@ describe('modelUtils', () => {
 			expect(isVisionUnsupportedModel('openai', 'gpt-4o')).toBe(false);
 
 			// Groq 비전 모델 허용
+			expect(isVisionUnsupportedModel('groq', 'qwen/qwen3.6-27b')).toBe(false);
 			expect(isVisionUnsupportedModel('groq', 'qwen/qwen3.8-27b')).toBe(false);
 			expect(isVisionUnsupportedModel('groq', 'meta-models/muse-spark-open')).toBe(false);
 			expect(isVisionUnsupportedModel('groq', 'meta-llama/llama-4-scout-17b-16e-instruct')).toBe(false);

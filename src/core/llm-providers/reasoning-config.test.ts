@@ -4,6 +4,8 @@ import {
 	resolveAnthropicThinking,
 	resolveGeminiThinkingConfig,
 	resolveLocalReasoningEffort,
+	resolveXaiReasoningEffort,
+	resolveGroqReasoning,
 	getModelReasoningSupport,
 	isAnyModelReasoningSupported,
 	describeEffectiveReasoning,
@@ -297,6 +299,44 @@ describe('reasoning-config', () => {
 			expect(describeEffectiveReasoning('google', 'gemini-2.5-pro', 'off')).toEqual({
 				key: 'summaryOffGeminiProMin',
 			});
+			expect(describeEffectiveReasoning('xai', 'grok-4.3', 'off')).toEqual({
+				key: 'summaryOffXaiNone',
+			});
+			expect(describeEffectiveReasoning('xai', 'grok-4.3', 'max')).toEqual({
+				key: 'summaryXaiEffort',
+				params: { effort: 'high' },
+			});
+			expect(describeEffectiveReasoning('groq', 'openai/gpt-oss-120b', 'off')).toEqual({
+				key: 'summaryOffGroqNone',
+			});
+			expect(describeEffectiveReasoning('groq', 'qwen/qwen3.6-27b', 'medium')).toEqual({
+				key: 'summaryGroqEffort',
+				params: { effort: 'medium' },
+			});
+		});
+
+		it('xAI 및 Groq 추론 헬퍼가 지원 모델만 매핑하고 비지원 모델은 생략한다', () => {
+			expect(resolveXaiReasoningEffort('grok-4.3', { effort: 'off' })).toBe('none');
+			expect(resolveXaiReasoningEffort('grok-4.3', { effort: 'max' })).toBe('high');
+			expect(resolveXaiReasoningEffort('grok-4.20', { effort: 'high' })).toBeUndefined();
+			expect(resolveXaiReasoningEffort('grok-3', { effort: 'high' })).toBeUndefined();
+			expect(getModelReasoningSupport('xai', 'grok-4.3').supported).toBe(true);
+			expect(getModelReasoningSupport('xai', 'grok-3').supported).toBe(false);
+
+			expect(resolveGroqReasoning('openai/gpt-oss-120b', { effort: 'off' })).toEqual({
+				reasoning_effort: 'none',
+			});
+			expect(resolveGroqReasoning('qwen/qwen3.6-27b', { effort: 'xhigh' })).toEqual({
+				reasoning_effort: 'high',
+				reasoning_format: 'parsed',
+			});
+			expect(resolveGroqReasoning('llama-3.3-70b-versatile', { effort: 'high' })).toBeUndefined();
+			expect(getModelReasoningSupport('groq', 'llama-3.3-70b-versatile').supported).toBe(false);
+			expect(getModelReasoningSupport('groq', 'openai/gpt-oss-120b').supported).toBe(true);
+			expect(formatReasoningForDebugLog('xai', 'grok-4.3', { effort: 'low' })).toBe('reasoning_effort=low');
+			expect(formatReasoningForDebugLog('groq', 'openai/gpt-oss-120b', { effort: 'high' })).toBe(
+				'reasoning_effort=high, reasoning_format=parsed',
+			);
 		});
 
 		it('formatReasoningForDebugLog가 프로바이더별 실효 파라미터 요약 또는 undefined를 반환한다', () => {

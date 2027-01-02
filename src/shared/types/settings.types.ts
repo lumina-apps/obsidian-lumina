@@ -178,8 +178,7 @@ export type WebSearchProviderType =
 	| 'exa'
 	| 'serper'
 	| 'searxng'
-	| 'serpapi'
-	| 'google';
+	| 'serpapi';
 
 export const WEB_SEARCH_PROVIDER_LABELS: Record<WebSearchProviderType, string> = {
 	tavily: 'Tavily Search',
@@ -189,14 +188,12 @@ export const WEB_SEARCH_PROVIDER_LABELS: Record<WebSearchProviderType, string> =
 	serper: 'Serper (Google Search)',
 	searxng: 'SearXNG (Local/Self-hosted)',
 	serpapi: 'SerpApi',
-	google: 'Google Custom Search (Ends 2027-01-01)',
 };
 
 export interface WebSearchProviderConfig {
 	type: WebSearchProviderType;
 	apiKey?: string;
 	baseUrl?: string;
-	googleSearchEngineId?: string; // Only for Google Custom Search (CX)
 }
 
 /** 웹 검색 프로바이더 연결 테스트 결과 */

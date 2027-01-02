@@ -258,10 +258,6 @@
         "name": "기본 URL (Base URL)",
         "desc": "로컬 검색 인스턴스의 URL을 입력합니다. (예: http://localhost:8080)"
       },
-      "googleSearchEngineId": {
-        "name": "검색 엔진 ID (CX)",
-        "desc": "Google Custom Search 설정의 검색 엔진 ID(CX)를 입력합니다."
-      },
       "maxResults": {
         "name": "최대 결과 수",
         "desc": "검색 시 가져올 최대 결과 개수입니다. (기본값: 5)"
@@ -277,8 +273,7 @@
         "perplexity": "Perplexity Search API · 요청당 과금(토큰 과금 없음)",
         "serper": "Google SERP API · 가입 시 1회성 2,500회 무료(카드 불필요)",
         "serpapi": "멀티 엔진 SERP API · 무료 월 250회(시간당 50회)",
-        "searxng": "무료 셀프호스팅 · 키 불필요 (서버 settings.yml에 json 포맷 활성화 필요)",
-        "google": "⚠ 2026년 1월 신규 중단 · 2027년 1월 1일 종료 예정 (기존 키만 사용 가능)"
+        "searxng": "무료 셀프호스팅 · 키 불필요 (서버 settings.yml에 json 포맷 활성화 필요)"
       },
       "needsApiKeyBadge": "API 키 필요",
       "needsUrlBadge": "URL 필요",
@@ -506,7 +501,11 @@
         "summaryOffAnthropicBetweenTools": "Anthropic Sonnet 5.5 · thinking: between_tools",
         "summaryOffAnthropicUnsupported": "Anthropic Opus 5.5+는 사고를 끌 수 없습니다 (파라미터 생략)",
         "summaryOffDeepSeek": "DeepSeek · thinking: disabled",
-        "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}"
+        "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}",
+        "summaryXaiEffort": "xAI · reasoning_effort: {{effort}}",
+        "summaryOffXaiNone": "xAI · reasoning_effort: none",
+        "summaryGroqEffort": "Groq · reasoning_effort: {{effort}}",
+        "summaryOffGroqNone": "Groq · reasoning_effort: none"
       },
       "longTermMemory": {
         "enableName": "AI 메모리 사용",

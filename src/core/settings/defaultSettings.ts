@@ -142,7 +142,6 @@ export const DEFAULT_SETTINGS: LuminaSettings = {
 			{ type: 'serper', apiKey: '' },
 			{ type: 'searxng', baseUrl: 'http://localhost:8080' },
 			{ type: 'serpapi', apiKey: '' },
-			{ type: 'google', apiKey: '', googleSearchEngineId: '' },
 		],
 		activeProviderId: 'tavily',
 		maxResults: 5,

@@ -11,7 +11,8 @@
 import { t } from '../../shared/locales/helpers';
 import type LuminaPlugin from '../../main';
 import { createDefaultProject } from '../../shared/types/project.types';
-import type { WebSearchProviderConfig } from '../../shared/types/settings.types';
+import type { WebSearchProviderConfig, WebSearchProviderType } from '../../shared/types/settings.types';
+import { isWebSearchProviderConfigured } from '../../shared/utils/webSearchConfig';
 
 /** 마이그레이션 대상인 구버전 chat 설정 타입 */
 interface LegacyChatSettings {
@@ -177,13 +178,16 @@ const DEFAULT_WEB_SEARCH_PROVIDERS: WebSearchProviderConfig[] = [
 	{ type: 'serper', apiKey: '' },
 	{ type: 'searxng', baseUrl: 'http://localhost:8080' },
 	{ type: 'serpapi', apiKey: '' },
-	{ type: 'google', apiKey: '', googleSearchEngineId: '' },
 ];
+
+const SUPPORTED_WEB_SEARCH_TYPES: ReadonlySet<string> = new Set(
+	DEFAULT_WEB_SEARCH_PROVIDERS.map((p) => p.type),
+);
 
 /**
  * Web Search 마이그레이션.
  * 기존 사용자 설정에 webSearch 속성이 없으면 기본값을 주입하고,
- * 기존 설정에 누락된 프로바이더가 있으면 보충합니다.
+ * 종료된 레거시 프로바이더('google')를 제거·자동 전환하며 누락된 프로바이더를 보충합니다.
  */
 export function migrateWebSearch(plugin: LuminaPlugin): boolean {
 	if (!plugin.settings.webSearch) {
@@ -202,6 +206,13 @@ export function migrateWebSearch(plugin: LuminaPlugin): boolean {
 		plugin.settings.webSearch.providers = DEFAULT_WEB_SEARCH_PROVIDERS.map((p) => ({ ...p }));
 		modified = true;
 	} else {
+		const filtered = plugin.settings.webSearch.providers.filter(
+			(p) => (p as { type?: string }).type !== 'google',
+		);
+		if (filtered.length !== plugin.settings.webSearch.providers.length) {
+			plugin.settings.webSearch.providers = filtered;
+			modified = true;
+		}
 		for (const defaultProvider of DEFAULT_WEB_SEARCH_PROVIDERS) {
 			const exists = plugin.settings.webSearch.providers.some((p) => p.type === defaultProvider.type);
 			if (!exists) {
@@ -209,6 +220,17 @@ export function migrateWebSearch(plugin: LuminaPlugin): boolean {
 				modified = true;
 			}
 		}
+	}
+
+	// 종료된 Google Custom Search 또는 미지원 activeProviderId를 사용 가능한 프로바이더로 자동 전환
+	// (기본값 localhost URL이 채워지는 searxng는 의도치 않은 자동 전환을 막기 위해 API 키 기반 프로바이더 우선)
+	const currentActiveId = plugin.settings.webSearch.activeProviderId as string;
+	if (!SUPPORTED_WEB_SEARCH_TYPES.has(currentActiveId)) {
+		const configuredFallback = plugin.settings.webSearch.providers.find(
+			(p) => p.type !== 'searxng' && SUPPORTED_WEB_SEARCH_TYPES.has(p.type) && isWebSearchProviderConfigured(p),
+		);
+		plugin.settings.webSearch.activeProviderId = (configuredFallback?.type ?? 'tavily') as WebSearchProviderType;
+		modified = true;
 	}
 
 	return modified;

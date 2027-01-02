@@ -152,9 +152,8 @@ describe('SettingsManager', () => {
 
 			mockPlugin.settings.webSearch.providers = [
 				{
-					type: 'google',
-					apiKey: 'google-api-key-1234',
-					googleSearchEngineId: 'cx-engine-id-5678',
+					type: 'tavily',
+					apiKey: 'tavily-api-key-1234',
 				},
 			];
 
@@ -179,12 +178,8 @@ describe('SettingsManager', () => {
 				'sk-secret-openai-api-key',
 			);
 			expect(mockSecretStorage.setSecret).toHaveBeenCalledWith(
-				'lumina-websearch-apikey-google',
-				'google-api-key-1234',
-			);
-			expect(mockSecretStorage.setSecret).toHaveBeenCalledWith(
-				'lumina-websearch-cx-google',
-				'cx-engine-id-5678',
+				'lumina-websearch-apikey-tavily',
+				'tavily-api-key-1234',
 			);
 			expect(mockSecretStorage.setSecret).toHaveBeenCalledWith(
 				'lumina-mcp-server-auth',
@@ -199,13 +194,12 @@ describe('SettingsManager', () => {
 			expect(savedDataPayload).not.toBeNull();
 			expect(savedDataPayload?.connections.providers[0].credential).toBe('');
 			expect(savedDataPayload?.webSearch.providers[0].apiKey).toBe('');
-			expect(savedDataPayload?.webSearch.providers[0].googleSearchEngineId).toBe('');
 			expect(savedDataPayload?.mcp.serverAuthToken).toBe('');
 			expect(savedDataPayload?.mcp.servers[0].authToken).toBe('');
 
 			// 3. 하지만 런타임 메모리(plugin.settings)에는 원본 자격 증명이 유지되어야 함
 			expect(mockPlugin.settings.connections.providers[0].credential).toBe('sk-secret-openai-api-key');
-			expect(mockPlugin.settings.webSearch.providers[0].apiKey).toBe('google-api-key-1234');
+			expect(mockPlugin.settings.webSearch.providers[0].apiKey).toBe('tavily-api-key-1234');
 		});
 
 		it('secretStorage가 없는 환경에서는 fallback으로 디스크 저장 페이로드에 자격 증명을 보존한다', async () => {
@@ -231,8 +225,7 @@ describe('SettingsManager', () => {
 	describe('loadSecrets - SecretStorage에서 자격 증명 복원', () => {
 		it('SecretStorage에 저장된 자격 증명을 읽어 plugin.settings에 올바르게 복원한다', async () => {
 			mockSecretStore.set('lumina-provider-p1', 'sk-restored-provider-key');
-			mockSecretStore.set('lumina-websearch-apikey-google', 'restored-google-key');
-			mockSecretStore.set('lumina-websearch-cx-google', 'restored-cx-id');
+			mockSecretStore.set('lumina-websearch-apikey-tavily', 'restored-tavily-key');
 			mockSecretStore.set('lumina-mcp-server-auth', 'restored-mcp-server-token');
 			mockSecretStore.set('lumina-mcp-client-s1', 'restored-mcp-client-token');
 
@@ -240,7 +233,7 @@ describe('SettingsManager', () => {
 				{ id: 'p1', type: 'openai', credential: '', availableModels: [], isVerified: true },
 			];
 			mockPlugin.settings.webSearch.providers = [
-				{ type: 'google', apiKey: '', googleSearchEngineId: '' },
+				{ type: 'tavily', apiKey: '' },
 			];
 			mockPlugin.settings.mcp.serverAuthToken = '';
 			mockPlugin.settings.mcp.servers = [
@@ -251,8 +244,7 @@ describe('SettingsManager', () => {
 			await manager.loadSecrets();
 
 			expect(mockPlugin.settings.connections.providers[0].credential).toBe('sk-restored-provider-key');
-			expect(mockPlugin.settings.webSearch.providers[0].apiKey).toBe('restored-google-key');
-			expect(mockPlugin.settings.webSearch.providers[0].googleSearchEngineId).toBe('restored-cx-id');
+			expect(mockPlugin.settings.webSearch.providers[0].apiKey).toBe('restored-tavily-key');
 			expect(mockPlugin.settings.mcp.serverAuthToken).toBe('restored-mcp-server-token');
 			expect(mockPlugin.settings.mcp.servers[0].authToken).toBe('restored-mcp-client-token');
 		});

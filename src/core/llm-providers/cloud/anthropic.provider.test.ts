@@ -100,7 +100,7 @@ describe('AnthropicProvider', () => {
 			await provider.listModels();
 
 			expect(mockRequestUrl).toHaveBeenCalledWith({
-				url: 'https://api.anthropic.com/v1/models',
+				url: 'https://api.anthropic.com/v1/models?limit=1000',
 				method: 'GET',
 				headers: {
 					'x-api-key': 'sk-ant-test-key',
@@ -108,6 +108,52 @@ describe('AnthropicProvider', () => {
 						},
 					});
 					});
+
+		it('should paginate /v1/models using after_id and deduplicate model IDs', async () => {
+			mockRequestUrl
+				.mockResolvedValueOnce({
+					json: {
+						data: [{ id: 'claude-opus-5-6' }, { id: 'claude-sonnet-5-6' }],
+						has_more: true,
+						last_id: 'claude-sonnet-5-6',
+					},
+				} as RequestUrlResponse)
+				.mockResolvedValueOnce({
+					json: {
+						data: [{ id: 'claude-sonnet-5-6' }, { id: 'claude-haiku-5-5' }],
+						has_more: false,
+						last_id: 'claude-haiku-5-5',
+					},
+				} as RequestUrlResponse);
+
+			const models = await provider.listModels();
+
+			expect(mockRequestUrl).toHaveBeenCalledTimes(2);
+			expect(mockRequestUrl).toHaveBeenNthCalledWith(
+				2,
+				expect.objectContaining({
+					url: 'https://api.anthropic.com/v1/models?limit=1000&after_id=claude-sonnet-5-6',
+				}),
+			);
+			expect(models).toEqual(['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5']);
+		});
+
+		it('should cap /v1/models pagination at 5 pages', async () => {
+			for (let i = 0; i < 7; i++) {
+				mockRequestUrl.mockResolvedValueOnce({
+					json: {
+						data: [{ id: `claude-model-${i}` }],
+						has_more: true,
+						last_id: `claude-model-${i}`,
+					},
+				} as RequestUrlResponse);
+			}
+
+			const models = await provider.listModels();
+
+			expect(mockRequestUrl).toHaveBeenCalledTimes(5);
+			expect(models).toHaveLength(5);
+		});
 
 		it('should return fallback models when API returns empty data', async () => {
 			mockRequestUrl.mockResolvedValue({

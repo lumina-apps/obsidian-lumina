@@ -22,7 +22,7 @@ describe('collectWebSearchTool', () => {
 		expect(tool?.name).toBe('lumina_web_search');
 	});
 
-	it('웹 검색이 켜져 있어도 API 키/CX/유효한 SearXNG URL이 미설정이면 null을 반환한다', () => {
+	it('웹 검색이 켜져 있어도 API 키/유효한 SearXNG URL이 미설정이면 null을 반환한다', () => {
 		expect(
 			collectWebSearchTool({
 				webSearch: {
@@ -39,10 +39,10 @@ describe('collectWebSearchTool', () => {
 			collectWebSearchTool({
 				webSearch: {
 					enabled: true,
-					activeProviderId: 'google',
+					activeProviderId: 'brave',
 					maxResults: 5,
 					maxContentLength: 3000,
-					providers: [{ type: 'google', apiKey: 'k', googleSearchEngineId: '' }],
+					providers: [{ type: 'brave', apiKey: '' }],
 				},
 			}),
 		).toBeNull();

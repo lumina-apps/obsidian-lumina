@@ -66,6 +66,7 @@ export interface GeminiResponse {
 export const GOOGLE_MODELS = [
 	'gemini-4-carbon',
 	'gemini-4-neon',
+	'gemini-4-helium',
 	'gemini-4-hydrogen',
 	'gemini-3.8-flash',
 	'gemini-3.7-flash',

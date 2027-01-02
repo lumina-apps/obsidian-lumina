@@ -165,7 +165,7 @@ describe('migrateWebSearch', () => {
 		expect(migrateWebSearch(mockPlugin)).toBe(true);
 		expect(mockPlugin.settings.webSearch).toBeDefined();
 		expect(mockPlugin.settings.webSearch.activeProviderId).toBe('tavily');
-		expect(mockPlugin.settings.webSearch.providers).toHaveLength(8);
+		expect(mockPlugin.settings.webSearch.providers).toHaveLength(7);
 		const providerTypes = mockPlugin.settings.webSearch.providers.map((p: any) => p.type);
 		expect(providerTypes).toEqual([
 			'tavily',
@@ -175,7 +175,6 @@ describe('migrateWebSearch', () => {
 			'serper',
 			'searxng',
 			'serpapi',
-			'google',
 		]);
 	});
 
@@ -196,15 +195,54 @@ describe('migrateWebSearch', () => {
 			},
 		} as any;
 		expect(migrateWebSearch(mockPlugin)).toBe(true);
-		expect(mockPlugin.settings.webSearch.providers).toHaveLength(8);
+		expect(mockPlugin.settings.webSearch.providers).toHaveLength(7);
 		// 기존 키 유지 확인
 		expect(mockPlugin.settings.webSearch.providers.find((p: any) => p.type === 'tavily')?.apiKey).toBe('test-key');
 		// 새로 추가된 프로바이더 확인
 		expect(mockPlugin.settings.webSearch.providers.some((p: any) => p.type === 'perplexity')).toBe(true);
 		expect(mockPlugin.settings.webSearch.providers.some((p: any) => p.type === 'exa')).toBe(true);
 		expect(mockPlugin.settings.webSearch.providers.some((p: any) => p.type === 'serper')).toBe(true);
-		expect(mockPlugin.settings.webSearch.providers.some((p: any) => p.type === 'google')).toBe(true);
 		expect(mockPlugin.settings.webSearch.providers.some((p: any) => p.type === 'serpapi')).toBe(true);
+		expect(mockPlugin.settings.webSearch.providers.some((p: any) => p.type === 'google')).toBe(false);
+	});
+
+	it('removes legacy google provider and switches activeProviderId to configured fallback or tavily', () => {
+		const pluginWithConfiguredFallback = {
+			settings: {
+				webSearch: {
+					enabled: true,
+					providers: [
+						{ type: 'tavily', apiKey: '' },
+						{ type: 'brave', apiKey: 'brave-key' },
+						{ type: 'google', apiKey: 'legacy-key', googleSearchEngineId: 'legacy-cx' },
+					],
+					activeProviderId: 'google',
+					maxResults: 5,
+					maxContentLength: 3000,
+				},
+			},
+		} as any;
+		expect(migrateWebSearch(pluginWithConfiguredFallback)).toBe(true);
+		expect(pluginWithConfiguredFallback.settings.webSearch.providers.some((p: any) => p.type === 'google')).toBe(false);
+		expect(pluginWithConfiguredFallback.settings.webSearch.activeProviderId).toBe('brave');
+
+		const pluginWithoutConfiguredFallback = {
+			settings: {
+				webSearch: {
+					enabled: true,
+					providers: [
+						{ type: 'google', apiKey: 'legacy-key', googleSearchEngineId: 'legacy-cx' },
+						{ type: 'brave', apiKey: '' },
+					],
+					activeProviderId: 'google',
+					maxResults: 5,
+					maxContentLength: 3000,
+				},
+			},
+		} as any;
+		expect(migrateWebSearch(pluginWithoutConfiguredFallback)).toBe(true);
+		expect(pluginWithoutConfiguredFallback.settings.webSearch.providers.some((p: any) => p.type === 'google')).toBe(false);
+		expect(pluginWithoutConfiguredFallback.settings.webSearch.activeProviderId).toBe('tavily');
 	});
 
 	it('does not modify existing webSearch when all providers exist', () => {
@@ -220,7 +258,6 @@ describe('migrateWebSearch', () => {
 						{ type: 'serper', apiKey: '' },
 						{ type: 'searxng', baseUrl: 'http://localhost:8080' },
 						{ type: 'serpapi', apiKey: '' },
-						{ type: 'google', apiKey: '', googleSearchEngineId: '' },
 					],
 					activeProviderId: 'tavily',
 					maxResults: 5,
@@ -342,7 +379,6 @@ describe('runMigrations', () => {
 						{ type: 'serper', apiKey: '' },
 						{ type: 'searxng', baseUrl: 'http://localhost:8080' },
 						{ type: 'serpapi', apiKey: '' },
-						{ type: 'google', apiKey: '', googleSearchEngineId: '' },
 					],
 					activeProviderId: 'tavily',
 					maxResults: 5,

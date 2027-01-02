@@ -258,10 +258,6 @@
         "name": "ベースURL",
         "desc": "ローカル検索インスタンスのURLを入力します。(例: http://localhost:8080)"
       },
-      "googleSearchEngineId": {
-        "name": "検索エンジン ID (CX)",
-        "desc": "Google Custom Searchの検索エンジンID (CX) を入力します。"
-      },
       "maxResults": {
         "name": "最大結果数",
         "desc": "検索時に取得する最大結果数です。(デフォルト: 5)"
@@ -277,8 +273,7 @@
         "perplexity": "Perplexity Search API · リクエスト課金(トークン課金なし)",
         "serper": "Google SERP API · 初回2,500回無料試用(カード不要)",
         "serpapi": "マルチエンジンSERP API · 無料 月250回(50回/時)",
-        "searxng": "無料セルフホスト · キー不要 (サーバー settings.yml で json 有効化が必要)",
-        "google": "⚠ 2026年1月新規終了 · 2027年1月1日完全終了予定 (既存キーのみ)"
+        "searxng": "無料セルフホスト · キー不要 (サーバー settings.yml で json 有効化が必要)"
       },
       "needsApiKeyBadge": "APIキー必要",
       "needsUrlBadge": "URL必要",
@@ -506,7 +501,11 @@
         "summaryOffAnthropicBetweenTools": "Anthropic Sonnet 5.5 · thinking: between_tools",
         "summaryOffAnthropicUnsupported": "Anthropic Opus 5.5+ は思考を無効化できません（パラメータ省略）",
         "summaryOffDeepSeek": "DeepSeek · thinking: disabled",
-        "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}"
+        "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}",
+        "summaryXaiEffort": "xAI · reasoning_effort: {{effort}}",
+        "summaryOffXaiNone": "xAI · reasoning_effort: none",
+        "summaryGroqEffort": "Groq · reasoning_effort: {{effort}}",
+        "summaryOffGroqNone": "Groq · reasoning_effort: none"
       },
       "longTermMemory": {
         "enableName": "AIメモリを有効にする",

@@ -60,7 +60,7 @@ export function resolveDefaultOpenAiSttModel(config: LLMProviderConfig, explicit
 		case 'groq':
 			return 'whisper-large-v3-turbo';
 		case 'openai':
-			return 'whisper-1';
+			return 'gpt-transcribe';
 		default:
 			return 'whisper-1';
 	}
@@ -98,7 +98,7 @@ export class OpenAiSttEngine implements ISttEngine {
 		const offsetSec = options.offsetSec ?? 0;
 		const cleanMime = (blob.type || 'audio/webm').split(';')[0].trim() || 'audio/webm';
 
-		const preferVerbose = !this.model.toLowerCase().includes('gpt-4o');
+		const preferVerbose = !/gpt-(?:4o|transcribe|live-transcribe)/i.test(this.model);
 		const firstFormat = preferVerbose ? 'verbose_json' : 'json';
 
 		try {

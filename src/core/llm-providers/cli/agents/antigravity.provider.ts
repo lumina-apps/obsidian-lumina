@@ -24,6 +24,10 @@ export class AntigravityProvider extends BaseCliAgent {
 	}
 
 	public static readonly FALLBACK_MODELS: string[] = [
+		'gemini-4-neon',
+		'gemini-4-carbon',
+		'gemini-4-helium',
+		'claude-sonnet-5-5',
 		'gemini-3.8-flash-medium',
 		'gemini-3.8-flash-high',
 		'gemini-3.7-flash-medium',

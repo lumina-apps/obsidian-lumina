@@ -6,7 +6,6 @@ import { createPerplexityProvider } from './perplexityProvider';
 import { createSearxngProvider } from './searxngProvider';
 import { createExaProvider } from './exaProvider';
 import { createSerperProvider } from './serperProvider';
-import { createGoogleSearchProvider } from './googleSearchProvider';
 import { createSerpapiProvider } from './serpapiProvider';
 import { extractHttpStatus, formatSearchError, redactSensitiveInfo } from './providerErrors';
 
@@ -263,60 +262,6 @@ describe('web search providers', () => {
 		});
 	});
 
-	describe('google', () => {
-		it('parses items, passes trimmed key/cx/num and slices to maxResults', async () => {
-			respond({
-				items: [
-					{ title: 'A', link: 'https://a.com', snippet: 'sa' },
-					{ title: 'B', link: 'https://b.com', snippet: 'sb' },
-				],
-			});
-			const results = await createGoogleSearchProvider({
-				type: 'google',
-				apiKey: '  k  ',
-				googleSearchEngineId: '  cx  ',
-			}).search('q', 1);
-			expect(results).toEqual([{ title: 'A', url: 'https://a.com', content: 'sa' }]);
-			const url = new URL(lastCall().url);
-			expect(url.searchParams.get('key')).toBe('k');
-			expect(url.searchParams.get('cx')).toBe('cx');
-			expect(url.searchParams.get('num')).toBe('1');
-		});
-
-		it('returns [] when items are missing', async () => {
-			respond({});
-			await expect(
-				createGoogleSearchProvider({ type: 'google', apiKey: 'k', googleSearchEngineId: 'cx' }).search('q', 4),
-			).resolves.toEqual([]);
-		});
-
-		it('throws on a non-object response', async () => {
-			respond(null);
-			await expect(
-				createGoogleSearchProvider({ type: 'google', apiKey: 'k', googleSearchEngineId: 'cx' }).search('q', 4),
-			).rejects.toThrow('Google Custom Search failed: Invalid response from Google Custom Search API');
-		});
-
-		it('requires non-blank key and CX synchronously', () => {
-			expect(() =>
-				createGoogleSearchProvider({ type: 'google', apiKey: 'k', googleSearchEngineId: '  ' }),
-			).toThrow('Google Custom Search requires both an API Key and a Search Engine ID (CX).');
-		});
-
-		it('includes discontinuation hint on 403/410 and redacts query key/cx', async () => {
-			mockRequestUrl.mockRejectedValueOnce(
-				new Error('Request failed, status 410 at https://www.googleapis.com/customsearch/v1?key=secret12345&cx=cxsecret123&q=test'),
-			);
-			await expect(
-				createGoogleSearchProvider({
-					type: 'google',
-					apiKey: 'secret12345',
-					googleSearchEngineId: 'cxsecret123',
-				}).search('test', 4),
-			).rejects.toThrow(/key=\[REDACTED\]&cx=\[REDACTED\].*discontinued on 2027-01-01/);
-		});
-	});
-
 	describe('serpapi', () => {
 		it('parses organic_results, passes trimmed api_key/num and slices to maxResults', async () => {
 			respond({
@@ -358,10 +303,6 @@ describe('web search providers', () => {
 			['Perplexity search', createPerplexityProvider({ type: 'perplexity', apiKey: 'k' })],
 			['Exa search', createExaProvider({ type: 'exa', apiKey: 'k' })],
 			['Serper search', createSerperProvider({ type: 'serper', apiKey: 'k' })],
-			[
-				'Google Custom Search',
-				createGoogleSearchProvider({ type: 'google', apiKey: 'k', googleSearchEngineId: 'cx' }),
-			],
 			['SerpApi search', createSerpapiProvider({ type: 'serpapi', apiKey: 'k' })],
 		])('%s: 401 and 429 produce actionable hints', async (label, provider) => {
 			mockRequestUrl.mockRejectedValueOnce(new Error('Request failed, status 401'));

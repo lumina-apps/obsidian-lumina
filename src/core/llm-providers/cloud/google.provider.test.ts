@@ -108,12 +108,61 @@ describe('GoogleProvider', () => {
 			await provider.listModels();
 
 			expect(mockRequestUrl).toHaveBeenCalledWith({
-				url: 'https://generativelanguage.googleapis.com/v1beta/models',
+				url: 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000',
 				method: 'GET',
 				headers: {
 					'x-goog-api-key': API_KEY,
 				},
 			});
+		});
+
+		it('should paginate /v1beta/models using nextPageToken and deduplicate IDs', async () => {
+			mockRequestUrl
+				.mockResolvedValueOnce({
+					json: {
+						models: [
+							{ name: 'models/gemini-4-neon', supportedGenerationMethods: ['generateContent'] },
+						],
+						nextPageToken: 'tok-page-2',
+					},
+				} as RequestUrlResponse)
+				.mockResolvedValueOnce({
+					json: {
+						models: [
+							{ name: 'models/gemini-4-neon', supportedGenerationMethods: ['generateContent'] },
+							{ name: 'models/gemini-4-helium', supportedGenerationMethods: ['generateContent'] },
+						],
+					},
+				} as RequestUrlResponse);
+
+			const models = await provider.listModels();
+
+			expect(mockRequestUrl).toHaveBeenCalledTimes(2);
+			expect(mockRequestUrl).toHaveBeenNthCalledWith(
+				2,
+				expect.objectContaining({
+					url: 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&pageToken=tok-page-2',
+				}),
+			);
+			expect(models).toEqual(['gemini-4-neon', 'gemini-4-helium']);
+		});
+
+		it('should cap /v1beta/models pagination at 5 pages', async () => {
+			for (let i = 0; i < 7; i++) {
+				mockRequestUrl.mockResolvedValueOnce({
+					json: {
+						models: [
+							{ name: `models/gemini-page-${i}`, supportedGenerationMethods: ['generateContent'] },
+						],
+						nextPageToken: `tok-${i + 1}`,
+					},
+				} as RequestUrlResponse);
+			}
+
+			const models = await provider.listModels();
+
+			expect(mockRequestUrl).toHaveBeenCalledTimes(5);
+			expect(models).toHaveLength(5);
 		});
 
 		it('should strip "models/" prefix from returned model IDs', async () => {

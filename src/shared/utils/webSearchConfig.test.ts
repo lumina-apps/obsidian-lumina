@@ -38,10 +38,4 @@ describe('isWebSearchProviderConfigured', () => {
 		expect(isWebSearchProviderConfigured({ type: 'searxng', baseUrl: 'javascript:alert(1)' })).toBe(false);
 		expect(isWebSearchProviderConfigured({ type: 'searxng', baseUrl: 'localhost:8080' })).toBe(false);
 	});
-
-	it('google은 API 키와 CX가 모두 필요하다', () => {
-		expect(isWebSearchProviderConfigured({ type: 'google', apiKey: 'k', googleSearchEngineId: 'cx' })).toBe(true);
-		expect(isWebSearchProviderConfigured({ type: 'google', apiKey: 'k', googleSearchEngineId: '' })).toBe(false);
-		expect(isWebSearchProviderConfigured({ type: 'google', apiKey: '', googleSearchEngineId: 'cx' })).toBe(false);
-	});
 });

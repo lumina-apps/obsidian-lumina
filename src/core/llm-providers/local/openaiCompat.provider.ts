@@ -7,7 +7,13 @@ import { raiseApiError, requestUrlWithAbort } from '../provider-helpers';
 import { createHttpStatusError, extractHttpStatus, withHttpRetry } from '../retry-helper';
 import { BaseOpenAIProvider } from '../baseOpenAI.provider';
 import { isLocalEndpointUrl } from '../index';
-import { resolveDeepSeekReasoning, resolveLocalReasoningEffort } from '../reasoning-config';
+import {
+	isXaiGrok4PlusModel,
+	resolveDeepSeekReasoning,
+	resolveGroqReasoning,
+	resolveLocalReasoningEffort,
+	resolveXaiReasoningEffort,
+} from '../reasoning-config';
 
 /** 로컬 모델에서 사용하는 기본 stop 시퀀스 */
 const LOCAL_STOP_SEQUENCES: string[] = [
@@ -44,9 +50,19 @@ export class OpenAICompatProvider extends BaseOpenAIProvider {
 		return undefined;
 	}
 
-	/** OpenRouter는 max_completion_tokens를 권장하며, 그 외는 모델 판별식(기본 동작)을 따릅니다. */
+	/** OpenRouter 공식 권장 앱 식별 헤더(HTTP-Referer, X-Title)를 추가합니다. */
+	protected override buildHeaders(): Record<string, string> {
+		const headers = super.buildHeaders();
+		if (this.type === 'openrouter') {
+			headers['HTTP-Referer'] = 'https://github.com/lumina-apps';
+			headers['X-Title'] = 'Lumina';
+		}
+		return headers;
+	}
+
+	/** OpenRouter 및 xAI는 max_completion_tokens를 권장하며, 그 외는 모델 판별식(기본 동작)을 따릅니다. */
 	protected override getDefaultMaxTokensParamName(options: ChatOptions): 'max_tokens' | 'max_completion_tokens' {
-		if (this.type === 'openrouter') return 'max_completion_tokens';
+		if (this.type === 'openrouter' || this.type === 'xai') return 'max_completion_tokens';
 		return super.getDefaultMaxTokensParamName(options);
 	}
 
@@ -55,7 +71,7 @@ export class OpenAICompatProvider extends BaseOpenAIProvider {
 		return this.type === 'deepseek';
 	}
 
-	/** DeepSeek 및 로컬 OpenAI 호환 서버의 추론 파라미터를 페이로드에 주입합니다. */
+	/** DeepSeek, xAI, Groq 및 로컬 OpenAI 호환 서버의 추론 파라미터를 페이로드에 주입합니다. */
 	private applyProviderReasoning(payload: Record<string, unknown>, options: ChatOptions): void {
 		if (this.type === 'deepseek') {
 			const resolved = resolveDeepSeekReasoning(options.model, options.reasoning);
@@ -64,6 +80,19 @@ export class OpenAICompatProvider extends BaseOpenAIProvider {
 			}
 			if (resolved?.reasoning_effort) {
 				payload.reasoning_effort = resolved.reasoning_effort;
+			}
+		} else if (this.type === 'xai') {
+			const xaiEffort = resolveXaiReasoningEffort(options.model, options.reasoning);
+			if (xaiEffort) {
+				payload.reasoning_effort = xaiEffort;
+			}
+		} else if (this.type === 'groq') {
+			const groqResolved = resolveGroqReasoning(options.model, options.reasoning);
+			if (groqResolved) {
+				payload.reasoning_effort = groqResolved.reasoning_effort;
+				if (groqResolved.reasoning_format) {
+					payload.reasoning_format = groqResolved.reasoning_format;
+				}
 			}
 		} else if (this.isLocalTarget()) {
 			const localEffort = resolveLocalReasoningEffort(options.reasoning);
@@ -112,6 +141,10 @@ export class OpenAICompatProvider extends BaseOpenAIProvider {
 	}
 
 	protected getStopSequences(options: ChatOptions): string[] | undefined {
+		// xAI Grok 4+ 계열은 stop 시퀀스를 지원하지 않으므로 선제 생략
+		if (this.type === 'xai' && isXaiGrok4PlusModel(options.model)) {
+			return undefined;
+		}
 		if (options.stop && options.stop.length > 0) {
 			return options.stop;
 		}

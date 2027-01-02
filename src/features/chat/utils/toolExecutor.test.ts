@@ -98,7 +98,7 @@ describe('toolExecutor - executeToolCall', () => {
 		const dummyWebSearchSettings: WebSearchSettings = {
 			enabled: true,
 			providers: [],
-			activeProviderId: 'google',
+			activeProviderId: 'tavily',
 			maxResults: 5,
 			maxContentLength: 4000,
 		};

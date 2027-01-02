@@ -75,7 +75,7 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 	 * - max_tokens ↔ max_completion_tokens: 반대 파라미터로 전환
 	 * - temperature/reasoning_effort/stop/top_p: 이후 요청에서 제거
 	 */
-	private tryAdaptRejectedParam(err: unknown, options: ChatOptions): boolean {
+	protected tryAdaptRejectedParam(err: unknown, options: ChatOptions): boolean {
 		const param = extractRejectedParam(err);
 		if (!param) return false;
 

@@ -44,7 +44,7 @@ export function renderWebSearchSection(tab: LuminaSettingTab, el: HTMLElement): 
 		summary: buildWebSearchSummary(),
 		badge: initialBadge.text,
 		badgeActive: initialBadge.active,
-		searchKeywords: 'web search tavily brave google searxng perplexity exa serper serpapi test connection',
+		searchKeywords: 'web search tavily brave searxng perplexity exa serper serpapi test connection',
 	});
 
 	new Setting(body)
@@ -83,16 +83,12 @@ export function renderWebSearchSection(tab: LuminaSettingTab, el: HTMLElement): 
 	// 선택한 프로바이더명을 앞에 명시해 '현재 선택된 프로바이더'의 안내임을 분명히 표시
 	const providerLabel =
 		WEB_SEARCH_PROVIDER_LABELS[webSearch.activeProviderId] ?? webSearch.activeProviderId;
-	const isGoogle = webSearch.activeProviderId === 'google';
 	const providerHintEl = providerSetting.descEl.createDiv();
 	providerHintEl.setCssStyles({
 		marginTop: '6px',
 		paddingLeft: '8px',
-		borderLeft: isGoogle
-			? '2px solid var(--text-warning)'
-			: '2px solid var(--background-modifier-border)',
+		borderLeft: '2px solid var(--background-modifier-border)',
 		fontSize: '0.92em',
-		...(isGoogle ? { color: 'var(--text-warning)' } : {}),
 	});
 	providerHintEl.createEl('strong', { text: `${providerLabel}: ` });
 	providerHintEl.createSpan({
@@ -247,23 +243,6 @@ export function renderWebSearchSection(tab: LuminaSettingTab, el: HTMLElement): 
 							await tab.saveAndSync(false);
 						});
 				});
-
-			if (webSearch.activeProviderId === 'google') {
-				new Setting(body)
-					.setName(t('settings.webSearch.googleSearchEngineId.name'))
-					.setDesc(t('settings.webSearch.googleSearchEngineId.desc'))
-					.addText((text) => {
-						text.inputEl.type = 'password';
-						text
-							.setPlaceholder('Enter CX ID')
-							.setValue(activeConfig.googleSearchEngineId || '')
-							.onChange(async (value) => {
-								activeConfig.googleSearchEngineId = value;
-								syncNotConfiguredWarning();
-								await tab.saveAndSync(false);
-							});
-					});
-			}
 		}
 	}
 

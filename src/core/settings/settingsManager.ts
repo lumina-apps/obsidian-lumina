@@ -155,14 +155,6 @@ export class SettingsManager {
 				if (apiKey !== null && apiKey !== '') {
 					provider.apiKey = apiKey;
 				}
-				if (provider.type === 'google') {
-					const cx = this.app.secretStorage.getSecret(
-						buildSecretStorageKey('lumina-websearch-cx', provider.type),
-					);
-					if (cx !== null && cx !== '') {
-						provider.googleSearchEngineId = cx;
-					}
-				}
 			} catch (e) {
 				debugLogger.logWarn('settings', `Failed to get websearch secret for ${provider.type}: ${e}`);
 			}
@@ -219,7 +211,6 @@ export class SettingsManager {
 		for (const provider of settingsToSave.webSearch.providers) {
 			const originalProvider = this.plugin.settings.webSearch.providers.find((p) => p.type === provider.type);
 			const apiKey = originalProvider?.apiKey || '';
-			const cx = (originalProvider?.type === 'google' ? originalProvider.googleSearchEngineId : '') || '';
 
 			if (hasSecretStorage) {
 				try {
@@ -233,27 +224,9 @@ export class SettingsManager {
 					provider.apiKey = apiKey;
 					markFallback('error', apiKey);
 				}
-
-				if (provider.type === 'google') {
-					try {
-						this.app.secretStorage.setSecret(
-							buildSecretStorageKey('lumina-websearch-cx', provider.type),
-							cx,
-						);
-						provider.googleSearchEngineId = '';
-					} catch (e) {
-						debugLogger.logWarn('settings', `Failed to save websearch cx for google: ${e}`);
-						provider.googleSearchEngineId = cx;
-						markFallback('error', cx);
-					}
-				}
 			} else {
 				provider.apiKey = apiKey;
 				markFallback('unsupported', apiKey);
-				if (provider.type === 'google') {
-					provider.googleSearchEngineId = cx;
-					markFallback('unsupported', cx);
-				}
 			}
 		}
 
@@ -337,10 +310,10 @@ export class SettingsManager {
 		]);
 		for (const type of webSearchTypes) {
 			keysToClear.add(buildSecretStorageKey('lumina-websearch-apikey', type));
-			if (type === 'google') {
-				keysToClear.add(buildSecretStorageKey('lumina-websearch-cx', type));
-			}
 		}
+		// 종료된 Google Custom Search의 레거시 SecretStorage 키도 초기화 시 함께 삭제
+		keysToClear.add(buildSecretStorageKey('lumina-websearch-apikey', 'google'));
+		keysToClear.add(buildSecretStorageKey('lumina-websearch-cx', 'google'));
 
 		const storageWithList = this.app.secretStorage as {
 			setSecret: (key: string, val: string) => void;

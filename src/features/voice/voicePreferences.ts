@@ -492,7 +492,13 @@ export function resolveGeminiSttModel(
 
 	const flashModels = models.filter((m) => m.toLowerCase().includes('flash'));
 	// 안정적인 최신 Flash 모델을 우선 선택 (preview/exp/lite보다 정식 flash 우선)
-	const preferredExact = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite'];
+	const preferredExact = [
+		'gemini-3.8-flash',
+		'gemini-3.7-flash',
+		'gemini-2.5-flash',
+		'gemini-2.0-flash',
+		'gemini-2.5-flash-lite',
+	];
 	for (const candidate of preferredExact) {
 		const exact = flashModels.find((m) => m.toLowerCase() === candidate);
 		if (exact) return exact;
@@ -511,6 +517,7 @@ function resolveSttModelLabel(config: LLMProviderConfig, explicitModel?: string)
 		return resolveGeminiSttModel(config);
 	}
 	if (config.type === 'groq') return 'whisper-large-v3-turbo';
+	if (config.type === 'openai') return 'gpt-transcribe';
 	return 'whisper-1';
 }
 

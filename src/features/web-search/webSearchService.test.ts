@@ -6,7 +6,6 @@ import { createPerplexityProvider } from './providers/perplexityProvider';
 import { createSearxngProvider } from './providers/searxngProvider';
 import { createExaProvider } from './providers/exaProvider';
 import { createSerperProvider } from './providers/serperProvider';
-import { createGoogleSearchProvider } from './providers/googleSearchProvider';
 import { createSerpapiProvider } from './providers/serpapiProvider';
 import type { WebSearchProviderConfig } from '../../shared/types/settings.types';
 
@@ -16,7 +15,6 @@ vi.mock('./providers/perplexityProvider', () => ({ createPerplexityProvider: vi.
 vi.mock('./providers/searxngProvider', () => ({ createSearxngProvider: vi.fn(() => ({ search: vi.fn() })) }));
 vi.mock('./providers/exaProvider', () => ({ createExaProvider: vi.fn(() => ({ search: vi.fn() })) }));
 vi.mock('./providers/serperProvider', () => ({ createSerperProvider: vi.fn(() => ({ search: vi.fn() })) }));
-vi.mock('./providers/googleSearchProvider', () => ({ createGoogleSearchProvider: vi.fn(() => ({ search: vi.fn() })) }));
 vi.mock('./providers/serpapiProvider', () => ({ createSerpapiProvider: vi.fn(() => ({ search: vi.fn() })) }));
 
 describe('webSearchService', () => {
@@ -35,7 +33,6 @@ describe('webSearchService', () => {
 		{ type: 'searxng', factory: vi.mocked(createSearxngProvider), config: { type: 'searxng', baseUrl: 'https://searx.example' } },
 		{ type: 'exa', factory: vi.mocked(createExaProvider), config: { type: 'exa', apiKey: 'k' } },
 		{ type: 'serper', factory: vi.mocked(createSerperProvider), config: { type: 'serper', apiKey: 'k' } },
-		{ type: 'google', factory: vi.mocked(createGoogleSearchProvider), config: { type: 'google', apiKey: 'k', googleSearchEngineId: 'cx-id' } },
 		{ type: 'serpapi', factory: vi.mocked(createSerpapiProvider), config: { type: 'serpapi', apiKey: 'k' } },
 	];
 

@@ -1133,18 +1133,45 @@ claude-3-5-haiku
 				expect(ClaudeCodeProvider.FALLBACK_MODELS.length).toBeGreaterThan(0);
 				expect(CodexProvider.FALLBACK_MODELS.length).toBeGreaterThan(0);
 
+				expect(AntigravityProvider.FALLBACK_MODELS).toContain('gemini-4-neon');
+				expect(AntigravityProvider.FALLBACK_MODELS).toContain('gemini-4-carbon');
+				expect(AntigravityProvider.FALLBACK_MODELS).toContain('gemini-4-helium');
+				expect(AntigravityProvider.FALLBACK_MODELS).toContain('claude-sonnet-5-5');
 				expect(AntigravityProvider.FALLBACK_MODELS).toContain('gemini-3.8-flash-medium');
 				expect(OpenCodeProvider.FALLBACK_MODELS).toContain('opencode/big-pickle');
 				expect(ClaudeCodeProvider.FALLBACK_MODELS).toEqual([
 					'sonnet',
 					'opus',
 					'haiku',
+					'claude-opus-5-6',
+					'claude-sonnet-5-6',
 					'claude-sonnet-5-5',
 					'claude-opus-5-5',
 					'claude-haiku-5-5',
 				]);
+				expect(CodexProvider.FALLBACK_MODELS).toContain('gpt-6.3-astra');
 				expect(CodexProvider.FALLBACK_MODELS).toContain('gpt-6.2-sol');
+				expect(CodexProvider.FALLBACK_MODELS).toContain('gpt-6.1-terra');
+				expect(CodexProvider.FALLBACK_MODELS).toContain('gpt-6-luna');
 				expect(CodexProvider.FALLBACK_MODELS).toContain('gpt-6.1-sol');
+			});
+
+			it('CodexProvider.listModels()는 미지원 codex models 프로세스를 스폰하지 않고 폴백 목록을 즉시 반환한다', async () => {
+				const spawnSpy = vi.spyOn(ProcessManager, 'spawn');
+				try {
+					const codex = new CodexProvider({
+						id: 'test-codex-list',
+						type: 'codex',
+						binaryPath: 'codex',
+						autoApprove: true,
+						isVerified: true,
+					});
+					const models = await codex.listModels();
+					expect(spawnSpy).not.toHaveBeenCalled();
+					expect(models).toEqual([...CodexProvider.FALLBACK_MODELS]);
+				} finally {
+					spawnSpy.mockRestore();
+				}
 			});
 		});
 

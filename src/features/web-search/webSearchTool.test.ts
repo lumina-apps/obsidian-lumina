@@ -12,7 +12,6 @@ import { createPerplexityProvider } from './providers/perplexityProvider';
 import { createSearxngProvider } from './providers/searxngProvider';
 import { createExaProvider } from './providers/exaProvider';
 import { createSerperProvider } from './providers/serperProvider';
-import { createGoogleSearchProvider } from './providers/googleSearchProvider';
 import { createSerpapiProvider } from './providers/serpapiProvider';
 
 describe('webSearchTool', () => {
@@ -36,7 +35,6 @@ describe('webSearchTool', () => {
 			{ type: 'searxng', baseUrl: 'http://localhost:8080' },
 			{ type: 'exa', apiKey: 'exa-test' },
 			{ type: 'serper', apiKey: 'serper-test' },
-			{ type: 'google', apiKey: 'google-test', googleSearchEngineId: 'cx-test' },
 			{ type: 'serpapi', apiKey: 'serp-test' },
 		],
 		...overrides,
@@ -81,11 +79,11 @@ describe('webSearchTool', () => {
 
 		it('throws error when active provider configuration is not found', async () => {
 			const settings = createMockSettings({
-				activeProviderId: 'google',
+				activeProviderId: 'brave',
 				providers: [{ type: 'tavily', apiKey: 'tvly-test' }],
 			});
 			await expect(executeWebSearch({ query: 'test' }, settings)).rejects.toThrow(
-				'Configuration for provider google not found.',
+				'Configuration for provider brave not found.',
 			);
 		});
 	});
@@ -466,18 +464,6 @@ describe('webSearchTool', () => {
 			mockRequestUrl.mockRejectedValueOnce(new Error('Unauthorized'));
 			const provider = createExaProvider({ type: 'exa', apiKey: 'test' });
 			await expect(provider.search('test', 5)).rejects.toThrow('Exa search failed: Unauthorized');
-		});
-
-		it('googleSearchProvider preserves error message and throws descriptive error', async () => {
-			mockRequestUrl.mockRejectedValueOnce(new Error('Daily quota exceeded'));
-			const provider = createGoogleSearchProvider({
-				type: 'google',
-				apiKey: 'test',
-				googleSearchEngineId: 'cx',
-			});
-			await expect(provider.search('test', 5)).rejects.toThrow(
-				'Google Custom Search failed: Daily quota exceeded',
-			);
 		});
 
 		it('serpapiProvider preserves error message and throws descriptive error', async () => {

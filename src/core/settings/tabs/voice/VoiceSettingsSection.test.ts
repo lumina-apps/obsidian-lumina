@@ -608,7 +608,7 @@ describe('VoiceSettingsSection', () => {
 
 		const summaryEl = container.querySelector('.lumina-voice-accordion .lumina-accordion-card__summary');
 		expect(summaryEl?.textContent).toBe(
-			`${t('voiceNote.settings.defaultTemplate.clean')} · ${t('voiceNote.settings.audioStorage.discard')} · / · whisper-1`,
+			`${t('voiceNote.settings.defaultTemplate.clean')} · ${t('voiceNote.settings.audioStorage.discard')} · / · gpt-transcribe`,
 		);
 
 		const templateDd = dropdowns.find((d) =>
@@ -616,7 +616,7 @@ describe('VoiceSettingsSection', () => {
 		);
 		await templateDd?.onChangeCb?.('meeting');
 		expect(summaryEl?.textContent).toBe(
-			`${t('voiceNote.settings.defaultTemplate.meeting')} · ${t('voiceNote.settings.audioStorage.discard')} · / · whisper-1`,
+			`${t('voiceNote.settings.defaultTemplate.meeting')} · ${t('voiceNote.settings.audioStorage.discard')} · / · gpt-transcribe`,
 		);
 
 		const noteFolderInput = textInputs.find((i) =>
@@ -624,7 +624,7 @@ describe('VoiceSettingsSection', () => {
 		);
 		await noteFolderInput?.onChangeCb?.('VoiceNotes');
 		expect(summaryEl?.textContent).toBe(
-			`${t('voiceNote.settings.defaultTemplate.meeting')} · ${t('voiceNote.settings.audioStorage.discard')} · VoiceNotes · whisper-1`,
+			`${t('voiceNote.settings.defaultTemplate.meeting')} · ${t('voiceNote.settings.audioStorage.discard')} · VoiceNotes · gpt-transcribe`,
 		);
 
 		const outputTargetDd = dropdowns.find((d) =>
@@ -632,7 +632,7 @@ describe('VoiceSettingsSection', () => {
 		);
 		await outputTargetDd?.onChangeCb?.('daily-note');
 		expect(summaryEl?.textContent).toBe(
-			`${t('voiceNote.settings.defaultTemplate.meeting')} · ${t('voiceNote.settings.audioStorage.discard')} · ${t('voiceNote.settings.outputTarget.dailyNote')} · whisper-1`,
+			`${t('voiceNote.settings.defaultTemplate.meeting')} · ${t('voiceNote.settings.audioStorage.discard')} · ${t('voiceNote.settings.outputTarget.dailyNote')} · gpt-transcribe`,
 		);
 		expect(tab.refreshDisplay).not.toHaveBeenCalled();
 
@@ -776,7 +776,7 @@ describe('VoiceSettingsSection', () => {
 		renderVoiceSettingsSection(provSetup.tab, provContainer);
 		const provSummary = provContainer.querySelector('.lumina-voice-accordion .lumina-accordion-card__summary');
 		expect(provSummary?.textContent).toBe(
-			`${t('voiceNote.settings.defaultTemplate.clean')} · ${t('voiceNote.settings.audioStorage.vault')} · / · whisper-1`,
+			`${t('voiceNote.settings.defaultTemplate.clean')} · ${t('voiceNote.settings.audioStorage.vault')} · / · gpt-transcribe`,
 		);
 
 		const sttProvDd = dropdowns.find((d) =>

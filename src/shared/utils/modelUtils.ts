@@ -351,8 +351,11 @@ export function getModelContextLimit(modelId?: string, providerType?: ProviderTy
 		return 32768;
 	}
 
-	// 2. Anthropic Claude (200k)
+	// 2. Anthropic Claude (5+: 1M, 3~4/2.1: 200k, legacy: 100k)
 	if (lower.includes('claude')) {
+		if (/claude-(?:(?:opus|sonnet|haiku)-)?[5-9](?:[-._]|$)/i.test(lower)) {
+			return 1000000;
+		}
 		if (lower.includes('4') || lower.includes('3') || lower.includes('2.1')) {
 			return 200000;
 		}
@@ -360,6 +363,9 @@ export function getModelContextLimit(modelId?: string, providerType?: ProviderTy
 	}
 
 	// 3. OpenAI GPT / Reasoning
+	if (/gpt-(?:[6-9]|[1-9]\d)(?:[-._]|$)/i.test(lower)) {
+		return 1050000;
+	}
 	if (lower.includes('gpt-4.1')) {
 		return 1000000;
 	}
@@ -379,9 +385,28 @@ export function getModelContextLimit(modelId?: string, providerType?: ProviderTy
 	if (lower.includes('gpt-3.5-turbo-16k')) return 16385;
 	if (lower.includes('gpt-3.5')) return 16385;
 
-	// 4. DeepSeek (64k ~ 128k)
+	// 4. DeepSeek (V4/Flash: 1M, 기타: 128k)
 	if (lower.includes('deepseek')) {
-		return 64000;
+		if (/deepseek-(?:v4|flash)(?:[-._]|$)/i.test(lower)) {
+			return 1000000;
+		}
+		return 128000;
+	}
+
+	// 4.5. xAI Grok
+	if (lower.includes('grok')) {
+		if (/grok-4[.-](?:20|3)(?:[-._]|$)/i.test(lower)) {
+			return 1000000;
+		}
+		if (/grok-4[.-][5-9](?:[-._]|$)/i.test(lower)) {
+			return 500000;
+		}
+		if (/grok-(?:[4-9]|\d{2})(?:[-._]|$)/i.test(lower)) {
+			return 256000;
+		}
+		if (/grok-3(?:[-._]|$)/i.test(lower)) {
+			return 131072;
+		}
 	}
 
 	// 5. Meta Llama
@@ -412,7 +437,7 @@ export function getModelContextLimit(modelId?: string, providerType?: ProviderTy
 	return 128000;
 }
 
-const GROQ_VISION_MODEL_REGEX = /(?:^|\/)(?:qwen\/)?qwen3\.8|muse-spark|llama-4|maverick|scout|vision/i;
+const GROQ_VISION_MODEL_REGEX = /(?:^|\/)(?:qwen\/)?qwen3\.(?:[6-9]|\d{2})|muse-spark|llama-4|maverick|scout|vision/i;
 
 /**
  * 프로바이더 타입과 모델 ID 조합이 멀티모달 이미지(vision) 입력을 지원하지 않는지 판별합니다.

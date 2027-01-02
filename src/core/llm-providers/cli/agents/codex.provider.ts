@@ -3,14 +3,12 @@ import type {
 	CliEvent,
 } from '../../../../shared/types/cliAgent.types';
 import { BaseCliAgent, type CliAgentConfig } from '../base-cli-agent';
-import { ProcessManager, getDefaultCwd } from '../process-manager';
 import {
 	extractTextFromUnknown,
 	stripAnsiCodes,
 	parseRawCliLine,
 	inferFileEditEventsFromToolCall,
 } from '../ndjson-parser';
-import { debugLogger } from '../../../../shared/debugLogger';
 
 export class CodexProvider extends BaseCliAgent {
 	readonly displayName = 'Codex (OpenAI)';
@@ -25,7 +23,10 @@ export class CodexProvider extends BaseCliAgent {
 
 	/** Codex CLI 최신 지원 모델 폴백 목록 */
 	public static readonly FALLBACK_MODELS: string[] = [
+		'gpt-6.3-astra',
 		'gpt-6.2-sol',
+		'gpt-6.1-terra',
+		'gpt-6-luna',
 		'gpt-6.1-sol',
 		'gpt-6-astra',
 		'gpt-5.3-codex',
@@ -33,34 +34,9 @@ export class CodexProvider extends BaseCliAgent {
 	];
 
 	/**
-	 * codex models 또는 help를 실행하여 CLI에서 지원하는 실제 모델 목록을 동적으로 가져옵니다.
+	 * 공식 Codex CLI에는 모델 목록 조회 서브커맨드가 없으므로 최신 지원 모델 목록을 즉시 반환합니다.
 	 */
 	public override async listModels(): Promise<string[]> {
-		const binary = this.config.binaryPath || this.getDefaultBinary();
-		try {
-			const proc = ProcessManager.spawn({
-				command: binary,
-				args: ['models'],
-				cwd: getDefaultCwd(),
-				env: this.config.env,
-				timeoutMs: 15000,
-			});
-
-			let output = '';
-			proc.onStdout((data) => {
-				output += data;
-			});
-
-			const exit = await proc.waitForExit();
-			if (exit.exitCode === 0 && output.trim()) {
-				const models = this.parseModelsOutput(output);
-				if (models.length > 0) {
-					return models;
-				}
-			}
-		} catch (err) {
-			debugLogger.logWarn('cli-agent', `Failed to dynamically list Codex models: ${err instanceof Error ? err.message : String(err)}`);
-		}
 		return [...CodexProvider.FALLBACK_MODELS];
 	}
 

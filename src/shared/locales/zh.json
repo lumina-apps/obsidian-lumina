@@ -258,10 +258,6 @@
         "name": "基础 URL",
         "desc": "请输入本地搜索实例的URL。(例如: http://localhost:8080)"
       },
-      "googleSearchEngineId": {
-        "name": "搜索引擎 ID (CX)",
-        "desc": "请输入您的 Google 自定义搜索引擎 ID (CX)。"
-      },
       "maxResults": {
         "name": "最大结果数",
         "desc": "搜索时获取的最大结果数量。(默认值: 5)"
@@ -277,8 +273,7 @@
         "perplexity": "Perplexity Search API · 按请求计费(无 Token 费)",
         "serper": "Google SERP API · 注册赠一次性 2,500 次试用(免卡)",
         "serpapi": "多引擎 SERP API · 免费 250 次/月(50 次/小时)",
-        "searxng": "免费自托管 · 无需密钥 (需在服务端 settings.yml 启用 json)",
-        "google": "⚠ 2026年1月停止新用户 · 2027年1月1日停服 (仅限旧密钥)"
+        "searxng": "免费自托管 · 无需密钥 (需在服务端 settings.yml 启用 json)"
       },
       "needsApiKeyBadge": "需要 API 密钥",
       "needsUrlBadge": "需要 URL",
@@ -506,7 +501,11 @@
         "summaryOffAnthropicBetweenTools": "Anthropic Sonnet 5.5 · thinking: between_tools",
         "summaryOffAnthropicUnsupported": "Anthropic Opus 5.5+ 不支持关闭思考（已省略参数）",
         "summaryOffDeepSeek": "DeepSeek · thinking: disabled",
-        "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}"
+        "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}",
+        "summaryXaiEffort": "xAI · reasoning_effort: {{effort}}",
+        "summaryOffXaiNone": "xAI · reasoning_effort: none",
+        "summaryGroqEffort": "Groq · reasoning_effort: {{effort}}",
+        "summaryOffGroqNone": "Groq · reasoning_effort: none"
       },
       "longTermMemory": {
         "enableName": "启用 AI 记忆",

@@ -12,7 +12,7 @@ export function isValidHttpUrl(rawUrl: string | undefined): boolean {
 	}
 }
 
-/** 웹 검색 provider에 필요한 설정(키/URL/CX)이 채워져 있는지 판별합니다. */
+/** 웹 검색 provider에 필요한 설정(키/URL)이 채워져 있는지 판별합니다. */
 export function isWebSearchProviderConfigured(config: WebSearchProviderConfig | undefined): boolean {
 	if (!config) return false;
 	const apiKey = config.apiKey?.trim();
@@ -20,8 +20,6 @@ export function isWebSearchProviderConfigured(config: WebSearchProviderConfig | 
 	switch (config.type) {
 		case 'searxng':
 			return isValidHttpUrl(config.baseUrl);
-		case 'google':
-			return !!apiKey && !!config.googleSearchEngineId?.trim();
 		default:
 			return !!apiKey;
 	}

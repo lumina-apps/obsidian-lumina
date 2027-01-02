@@ -182,6 +182,16 @@ describe('voicePreferences', () => {
 			isLocal: false,
 		});
 
+		const openaiProviders: LLMProviderConfig[] = [
+			{ id: 'oai1', type: 'openai', credential: 'sk', availableModels: ['gpt-4o-mini'], isVerified: true },
+		];
+		expect(getResolvedVoiceSttInfo(openaiProviders, DEFAULT_VOICE_PREFERENCES)).toEqual({
+			mode: 'provider',
+			providerLabel: 'OpenAI',
+			modelLabel: 'gpt-transcribe',
+			isLocal: false,
+		});
+
 		// 클라우드 STT가 없을 때 데스크톱은 Local Whisper, 모바일은 null 반환
 		expect(getResolvedVoiceSttInfo([], DEFAULT_VOICE_PREFERENCES)).toEqual({
 			mode: 'local-whisper',

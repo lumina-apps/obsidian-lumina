@@ -67,18 +67,41 @@ export class AnthropicProvider implements ILLMProvider {
 
 	async listModels(): Promise<string[]> {
 		try {
-			const res = await requestUrl({
-				url: `${this.baseUrl}/v1/models`,
-				method: 'GET',
-				headers: {
-					'x-api-key': this.apiKey,
-					'anthropic-version': '2023-06-01',
-				},
-			});
-			const data = res.json as { data?: { id: string; type?: string }[] };
-			const apiModels = data.data
-				?.map(m => m.id)
-				.filter(id => id.startsWith('claude-')) ?? [];
+			const MAX_PAGES = 5;
+			const seen = new Set<string>();
+			const apiModels: string[] = [];
+			let afterId: string | undefined;
+
+			for (let page = 0; page < MAX_PAGES; page++) {
+				const query = afterId
+					? `?limit=1000&after_id=${encodeURIComponent(afterId)}`
+					: '?limit=1000';
+				const res = await requestUrl({
+					url: `${this.baseUrl}/v1/models${query}`,
+					method: 'GET',
+					headers: {
+						'x-api-key': this.apiKey,
+						'anthropic-version': '2023-06-01',
+					},
+				});
+				const data = res.json as {
+					data?: { id: string; type?: string }[];
+					has_more?: boolean;
+					last_id?: string;
+				};
+				const pageModels = Array.isArray(data?.data) ? data.data : [];
+				for (const m of pageModels) {
+					if (m?.id && m.id.startsWith('claude-') && !seen.has(m.id)) {
+						seen.add(m.id);
+						apiModels.push(m.id);
+					}
+				}
+				if (data?.has_more === true && typeof data.last_id === 'string' && data.last_id.length > 0 && data.last_id !== afterId) {
+					afterId = data.last_id;
+					continue;
+				}
+				break;
+			}
 
 			return apiModels.length > 0 ? apiModels : [...ANTHROPIC_MODELS];
 		} catch (error) {

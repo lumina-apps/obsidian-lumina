@@ -516,6 +516,10 @@ export interface TranslationSettingsChatReasoning {
   summaryGeminiBudget: string;
   summaryGeminiLevel: string;
   summaryDeepSeekEffort: string;
+  summaryXaiEffort: string;
+  summaryOffXaiNone: string;
+  summaryGroqEffort: string;
+  summaryOffGroqNone: string;
   summarySplitMulti: string;
   manualBudgetIgnoredHint: string;
 }
@@ -835,11 +839,9 @@ export interface TranslationSettingsWebSearch {
     serper: string;
     searxng: string;
     serpapi: string;
-    google: string;
   };
   apiKey: { desc: string; };
   baseUrl: { name: string; desc: string; };
-  googleSearchEngineId: { name: string; desc: string; };
   maxResults: { name: string; desc: string; };
   maxContentLength: { name: string; desc: string; };
   testConnection: {

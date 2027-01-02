@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { requestUrl } from 'obsidian';
 import type { LLMProviderConfig } from '../../../shared/types/settings.types';
-import { OpenAiSttEngine, resolveOpenAiTranscriptionUrl } from '../stt/openaiSttEngine';
+import { OpenAiSttEngine, resolveDefaultOpenAiSttModel, resolveOpenAiTranscriptionUrl } from '../stt/openaiSttEngine';
 
 describe('openaiSttEngine', () => {
 	const mockRequestUrl = requestUrl as unknown as ReturnType<typeof vi.fn>;
@@ -92,6 +92,78 @@ describe('openaiSttEngine', () => {
 		]);
 	});
 
+	it('기본 STT 모델은 OpenAI는 gpt-transcribe, Groq은 whisper-large-v3-turbo, custom은 whisper-1을 반환한다', () => {
+		expect(
+			resolveDefaultOpenAiSttModel({
+				id: 'o1',
+				type: 'openai',
+				credential: 'sk',
+				availableModels: [],
+				isVerified: true,
+			}),
+		).toBe('gpt-transcribe');
+		expect(
+			resolveDefaultOpenAiSttModel({
+				id: 'g1',
+				type: 'groq',
+				credential: 'gsk',
+				availableModels: [],
+				isVerified: true,
+			}),
+		).toBe('whisper-large-v3-turbo');
+		expect(
+			resolveDefaultOpenAiSttModel({
+				id: 'c1',
+				type: 'custom',
+				credential: '',
+				baseUrl: 'http://localhost:8000',
+				availableModels: [],
+				isVerified: true,
+			}),
+		).toBe('whisper-1');
+		expect(
+			resolveDefaultOpenAiSttModel(
+				{
+					id: 'o1',
+					type: 'openai',
+					credential: 'sk',
+					availableModels: [],
+					isVerified: true,
+				},
+				'whisper-1',
+			),
+		).toBe('whisper-1');
+	});
+
+	it('OpenAI 기본 모델(gpt-transcribe)은 verbose_json을 건너뛰고 json 포맷으로 직접 요청한다', async () => {
+		const config: LLMProviderConfig = {
+			id: 'o1',
+			type: 'openai',
+			credential: 'sk-oai',
+			availableModels: ['gpt-transcribe'],
+			isVerified: true,
+		};
+
+		mockRequestUrl.mockResolvedValue({
+			status: 200,
+			text: '',
+			json: { text: '최신 모델 전사 결과' },
+		});
+
+		const engine = new OpenAiSttEngine(config);
+		const blob = new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/webm' });
+		const res = await engine.transcribe(blob, 'audio.webm', { offsetSec: 5 });
+
+		expect(mockRequestUrl).toHaveBeenCalledTimes(1);
+		const callArg = mockRequestUrl.mock.calls[0][0] as { body: ArrayBuffer };
+		const bodyText = new TextDecoder().decode(callArg.body);
+		expect(bodyText).toContain('gpt-transcribe');
+		expect(bodyText).toContain('name="response_format"\r\n\r\njson');
+		expect(bodyText).not.toContain('verbose_json');
+		expect(res.text).toBe('최신 모델 전사 결과');
+		expect(res.segments).toEqual([{ startSec: 5, endSec: 5, text: '최신 모델 전사 결과' }]);
+	});
+
 	it('verbose_json이 400으로 거부되면 json 포맷으로 1회 자동 폴백한다', async () => {
 		const config: LLMProviderConfig = {
 			id: 'o1',
@@ -109,7 +181,7 @@ describe('openaiSttEngine', () => {
 				json: { text: '폴백 전사 결과' },
 			});
 
-		const engine = new OpenAiSttEngine(config);
+		const engine = new OpenAiSttEngine(config, 'whisper-1');
 		const blob = new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/webm' });
 		const res = await engine.transcribe(blob, 'audio.webm', { offsetSec: 10 });
 

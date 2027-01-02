@@ -1,13 +1,23 @@
 import type { ChatMessage, ChatOptions } from '../../../shared/types/llm.types';
 import { requestUrl } from 'obsidian';
+import { debugLogger } from '../../../shared/debugLogger';
 import { raiseApiError } from '../provider-helpers';
 import { BaseOpenAIProvider } from '../baseOpenAI.provider';
+import { extractRejectedParam } from '../param-rejection';
 import { resolveOpenAIReasoningEffort } from '../reasoning-config';
 
 export class OpenAIProvider extends BaseOpenAIProvider {
 	readonly providerId: string;
 	protected readonly type = 'OpenAI';
 	protected readonly baseUrl = 'https://api.openai.com';
+
+	/** Chat Completions에서 reasoning_effort: 'max'가 거부된 모델 캐시 ('max' → 'xhigh' 단계 하향) */
+	private static readonly downgradedMaxEffortModels = new Set<string>();
+
+	/** 테스트용 'max' → 'xhigh' 하향 캐시 초기화 */
+	static clearDowngradedEffortCache(): void {
+		OpenAIProvider.downgradedMaxEffortModels.clear();
+	}
 
 	constructor(providerId: string, apiKey: string) {
 		super(apiKey?.trim() ?? '');
@@ -25,6 +35,39 @@ export class OpenAIProvider extends BaseOpenAIProvider {
 		return 'max_completion_tokens';
 	}
 
+	/** 'max' → 'xhigh' 하향 캐시를 반영한 실효 reasoning_effort 값을 반환합니다. */
+	private resolveEffectiveReasoningEffort(options: ChatOptions) {
+		const resolved = resolveOpenAIReasoningEffort(options.model, options.reasoning);
+		if (
+			resolved === 'max' &&
+			OpenAIProvider.downgradedMaxEffortModels.has(`${this.providerId}::${options.model}`)
+		) {
+			return 'xhigh' as const;
+		}
+		return resolved;
+	}
+
+	/**
+	 * reasoning_effort: 'max' 거부 400 오류 발생 시 파라미터 전체를 제거하지 않고
+	 * 'xhigh'로 1단계 하향 재시도 및 모델별 캐시를 기록합니다.
+	 */
+	protected override tryAdaptRejectedParam(err: unknown, options: ChatOptions): boolean {
+		const param = extractRejectedParam(err);
+		if (param === 'reasoning_effort') {
+			const cacheKey = `${this.providerId}::${options.model}`;
+			const rawEffort = resolveOpenAIReasoningEffort(options.model, options.reasoning);
+			if (rawEffort === 'max' && !OpenAIProvider.downgradedMaxEffortModels.has(cacheKey)) {
+				OpenAIProvider.downgradedMaxEffortModels.add(cacheKey);
+				debugLogger.logWarn(
+					'llm',
+					`OpenAI rejected reasoning_effort='max' (${options.model}); retrying with 'xhigh'`,
+				);
+				return true;
+			}
+		}
+		return super.tryAdaptRejectedParam(err, options);
+	}
+
 	/** OpenAI 공식 API 프롬프트 캐시 키 및 추론 강도(reasoning_effort)를 주입합니다. */
 	protected override buildPayload(
 		options: ChatOptions,
@@ -35,7 +78,7 @@ export class OpenAIProvider extends BaseOpenAIProvider {
 		if (options.promptCaching?.enabled && options.promptCaching.cacheKey) {
 			payload.prompt_cache_key = options.promptCaching.cacheKey;
 		}
-		const reasoningEffort = resolveOpenAIReasoningEffort(options.model, options.reasoning);
+		const reasoningEffort = this.resolveEffectiveReasoningEffort(options);
 		if (reasoningEffort) {
 			payload.reasoning_effort = reasoningEffort;
 		}
@@ -51,7 +94,7 @@ export class OpenAIProvider extends BaseOpenAIProvider {
 		if (options.promptCaching?.enabled && options.promptCaching.cacheKey) {
 			payload.prompt_cache_key = options.promptCaching.cacheKey;
 		}
-		const reasoningEffort = resolveOpenAIReasoningEffort(options.model, options.reasoning);
+		const reasoningEffort = this.resolveEffectiveReasoningEffort(options);
 		if (reasoningEffort) {
 			payload.reasoning_effort = reasoningEffort;
 		}

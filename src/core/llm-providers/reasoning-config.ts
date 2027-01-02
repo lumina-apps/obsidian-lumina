@@ -40,11 +40,13 @@ export type ReasoningSupportMode =
 	| 'anthropic_adaptive_47'
 	| 'gemini_budget'
 	| 'gemini_level'
-	| 'deepseek_effort';
+	| 'deepseek_effort'
+	| 'xai_effort'
+	| 'groq_effort';
 
 export interface ModelReasoningSupport {
 	supported: boolean;
-	provider?: 'openai' | 'anthropic' | 'google' | 'deepseek';
+	provider?: 'openai' | 'anthropic' | 'google' | 'deepseek' | 'xai' | 'groq';
 	mode?: ReasoningSupportMode;
 	/** 사용자가 수동 budgetTokens를 지정했을 때 실제 적용되는 모델인지 여부 */
 	supportsCustomBudget: boolean;
@@ -67,7 +69,11 @@ export type EffectiveReasoningSummaryKey =
 	| 'summaryAnthropicAdaptive'
 	| 'summaryGeminiBudget'
 	| 'summaryGeminiLevel'
-	| 'summaryDeepSeekEffort';
+	| 'summaryDeepSeekEffort'
+	| 'summaryXaiEffort'
+	| 'summaryOffXaiNone'
+	| 'summaryGroqEffort'
+	| 'summaryOffGroqNone';
 
 export interface EffectiveReasoningDescription {
 	key: EffectiveReasoningSummaryKey;
@@ -469,6 +475,60 @@ export function resolveDeepSeekReasoning(
 	}
 }
 
+// ─── xAI (Grok) 모델 분류 및 매핑 ──────────────────────────────────────────────
+
+/** xAI Grok 4+ 세대(`stop` 파라미터 미지원)인지 판별합니다. */
+export function isXaiGrok4PlusModel(model: string): boolean {
+	return /(?:^|\/)grok-(?:[4-9]|\d{2})(?:[-._]|$)/i.test(model.trim());
+}
+
+/** xAI `reasoning_effort` (`none`/`low`/`medium`/`high`) 지원 모델(Grok 4.3+ / 5+)인지 판별합니다. */
+export function isXaiReasoningModel(model: string): boolean {
+	return /(?:^|\/)grok-(?:4[.-][3-9]|[5-9])(?:[-._]|$)/i.test(model.trim());
+}
+
+/**
+ * xAI Chat Completions API용 `reasoning_effort` 값을 결정합니다.
+ */
+export function resolveXaiReasoningEffort(
+	model: string,
+	reasoning?: ReasoningOptions,
+): 'none' | 'low' | 'medium' | 'high' | undefined {
+	if (!reasoning || reasoning.effort === 'auto') return undefined;
+	if (!isXaiReasoningModel(model)) return undefined;
+	if (reasoning.effort === 'off') return 'none';
+	if (reasoning.effort === 'xhigh' || reasoning.effort === 'max') return 'high';
+	return reasoning.effort;
+}
+
+// ─── Groq 모델 분류 및 매핑 ────────────────────────────────────────────────────
+
+const GROQ_NON_REASONING_REGEX = /whisper|tts|embed|guard/i;
+
+/** Groq 공식 추론 파라미터 지원 모델(`gpt-oss`, `qwen3`, `deepseek-r1`, `qwq`)인지 판별합니다. */
+export function isGroqReasoningModel(model: string): boolean {
+	const trimmed = model.trim();
+	if (!trimmed || GROQ_NON_REASONING_REGEX.test(trimmed)) return false;
+	return /(?:^|\/)(?:gpt-oss|qwen3|deepseek-r1|qwq)/i.test(trimmed);
+}
+
+/**
+ * Groq API용 `reasoning_effort` 및 `reasoning_format` 파라미터를 결정합니다.
+ */
+export function resolveGroqReasoning(
+	model: string,
+	reasoning?: ReasoningOptions,
+): { reasoning_effort: 'none' | 'low' | 'medium' | 'high'; reasoning_format?: 'parsed' } | undefined {
+	if (!reasoning || reasoning.effort === 'auto') return undefined;
+	if (!isGroqReasoningModel(model)) return undefined;
+	if (reasoning.effort === 'off') {
+		return { reasoning_effort: 'none' };
+	}
+	const effort: 'low' | 'medium' | 'high' =
+		reasoning.effort === 'xhigh' || reasoning.effort === 'max' ? 'high' : reasoning.effort;
+	return { reasoning_effort: effort, reasoning_format: 'parsed' };
+}
+
 // ─── 로컬 OpenAI 호환 서버 매핑 ───────────────────────────────────────────────
 
 /**
@@ -503,6 +563,30 @@ export function getModelReasoningSupport(
 			supported: true,
 			provider: 'deepseek',
 			mode: 'deepseek_effort',
+			supportsCustomBudget: false,
+		};
+	}
+
+	if (providerType === 'xai') {
+		if (!isXaiReasoningModel(modelId)) {
+			return { supported: false, supportsCustomBudget: false };
+		}
+		return {
+			supported: true,
+			provider: 'xai',
+			mode: 'xai_effort',
+			supportsCustomBudget: false,
+		};
+	}
+
+	if (providerType === 'groq') {
+		if (!isGroqReasoningModel(modelId)) {
+			return { supported: false, supportsCustomBudget: false };
+		}
+		return {
+			supported: true,
+			provider: 'groq',
+			mode: 'groq_effort',
 			supportsCustomBudget: false,
 		};
 	}
@@ -643,6 +727,26 @@ export function describeEffectiveReasoning(
 		};
 	}
 
+	if (support.provider === 'xai') {
+		const resolved = resolveXaiReasoningEffort(modelId, reasoning);
+		if (!resolved) return { key: 'summaryAuto' };
+		if (resolved === 'none') return { key: 'summaryOffXaiNone' };
+		return {
+			key: 'summaryXaiEffort',
+			params: { effort: resolved },
+		};
+	}
+
+	if (support.provider === 'groq') {
+		const resolved = resolveGroqReasoning(modelId, reasoning);
+		if (!resolved) return { key: 'summaryAuto' };
+		if (resolved.reasoning_effort === 'none') return { key: 'summaryOffGroqNone' };
+		return {
+			key: 'summaryGroqEffort',
+			params: { effort: resolved.reasoning_effort },
+		};
+	}
+
 	if (support.provider === 'google') {
 		const resolved = resolveGeminiThinkingConfig(modelId, reasoning);
 		if (!resolved) return { key: 'summaryAuto' };
@@ -748,6 +852,22 @@ export function formatReasoningForDebugLog(
 		const parts: string[] = [];
 		if (resolved.thinking) parts.push(`thinking=${JSON.stringify(resolved.thinking)}`);
 		if (resolved.reasoning_effort) parts.push(`reasoning_effort=${resolved.reasoning_effort}`);
+		return parts.join(', ');
+	}
+
+	if (providerType === 'xai') {
+		const resolved = resolveXaiReasoningEffort(modelId, reasoning);
+		if (!resolved) return undefined;
+		return `reasoning_effort=${resolved}`;
+	}
+
+	if (providerType === 'groq') {
+		const resolved = resolveGroqReasoning(modelId, reasoning);
+		if (!resolved) return undefined;
+		const parts = [`reasoning_effort=${resolved.reasoning_effort}`];
+		if (resolved.reasoning_format) {
+			parts.push(`reasoning_format=${resolved.reasoning_format}`);
+		}
 		return parts.join(', ');
 	}
 
