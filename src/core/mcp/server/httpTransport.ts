@@ -1,5 +1,5 @@
 import { Platform } from 'obsidian';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { debugLogger } from '../../../shared/debugLogger';
 import { normalizeError } from '../../../shared/utils/errorUtils';
@@ -53,8 +53,8 @@ function loadHttpModule(): HttpModuleLike | null {
  */
 export const MAX_MCP_BODY_BYTES = 80 * 1024 * 1024;
 
-/** McpServer 인스턴스 또는 새 인스턴스를 생성하는 팩토리 함수 */
-export type McpServerOrFactory = McpServer | (() => McpServer);
+/** Server 인스턴스 또는 새 인스턴스를 생성하는 팩토리 함수 */
+export type McpServerOrFactory = Pick<Server, 'connect'> | (() => Pick<Server, 'connect'>);
 
 class PayloadTooLargeError extends Error {
 	constructor() {

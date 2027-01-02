@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { EventEmitter } from 'events';
 import * as http from 'http';
 import * as net from 'net';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { HttpTransport, MAX_MCP_BODY_BYTES, isAllowedCorsOrigin, isAllowedHostHeader, type McpServerOrFactory } from './httpTransport';
 import { authenticateRequest } from './auth';
 
@@ -111,9 +111,9 @@ describe('HttpTransport security & lifecycle', () => {
 	const activeTransports: HttpTransport[] = [];
 	const activeBlockers: net.Server[] = [];
 
-	const mockMcpServer = {
+	const mockMcpServer: Pick<Server, 'connect'> = {
 		connect: async () => {},
-	} as unknown as McpServer;
+	};
 
 	afterEach(async () => {
 		for (const t of activeTransports.splice(0)) {

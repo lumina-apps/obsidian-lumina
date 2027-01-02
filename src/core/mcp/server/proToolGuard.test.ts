@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import {
 	ALL_PRO_FEATURES,
 	PRODUCTION_RELEASED_FEATURES,
@@ -228,7 +228,7 @@ describe('Pro MCP Tool Access Control & Guard', () => {
 		const mcpServer = new LuminaMcpServer(ctx.plugin, 0, 'test-token');
 
 		const transportStub = (mcpServer as unknown as {
-			httpTransport: { start: (f: () => McpServer) => Promise<void>; stop: () => Promise<void>; port: number };
+			httpTransport: { start: (f: () => Server) => Promise<void>; stop: () => Promise<void>; port: number };
 		}).httpTransport;
 		vi.spyOn(transportStub, 'start').mockResolvedValue(undefined);
 		vi.spyOn(transportStub, 'stop').mockResolvedValue(undefined);
@@ -236,9 +236,9 @@ describe('Pro MCP Tool Access Control & Guard', () => {
 		await mcpServer.start();
 
 		const sessionServer = mcpServer.createMcpServer();
-		vi.spyOn(sessionServer, 'isConnected').mockReturnValue(true);
+		vi.spyOn(sessionServer, 'transport', 'get').mockReturnValue({} as NonNullable<Server['transport']>);
 		const listChangedSpy = vi
-			.spyOn(sessionServer.server, 'sendToolListChanged')
+			.spyOn(sessionServer, 'sendToolListChanged')
 			.mockResolvedValue(undefined);
 
 		// Free -> Pro 전환 시 알림 1회 발송
