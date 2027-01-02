@@ -11,6 +11,7 @@
 		isUpdating,
 		stagedItems,
 		alreadyLinkedPaths,
+		hasActiveFilter = false,
 		onInsertTag,
 		onOpenFile,
 		onInsertLink,
@@ -23,6 +24,7 @@
 		isUpdating: boolean;
 		stagedItems: StagedNote[];
 		alreadyLinkedPaths?: ReadonlySet<string>;
+		hasActiveFilter?: boolean;
 		onInsertTag: (tag: string) => void;
 		onOpenFile: (path: string, e?: MouseEvent) => void;
 		onInsertLink: (path: string) => void;
@@ -144,86 +146,107 @@
 		</div>
 	{/if}
 
+	<!-- 빈 노트/MOC 일괄 삽입 도구 패널 (목록과 분리된 독립 섹션) -->
+	{#if isAutoFillMode}
+		<div class="lumina-discovery__autofill-bar">
+			<div class="lumina-discovery__autofill-header">
+				<span class="lumina-discovery__autofill-title-group">
+					<span class="lumina-discovery__autofill-icon-tile" use:iconAction={"list-plus"}></span>
+					<span class="lumina-discovery__autofill-badge">
+						{discoveryState.contextMode === 'moc'
+							? $tStore('discovery.mocAutoFillBadge')
+							: $tStore('discovery.emptyNoteTitleBadge')}
+					</span>
+				</span>
+				<div
+					class="lumina-discovery__format-segment"
+					role="group"
+					aria-label={$tStore('discovery.insertFormatLabel')}
+				>
+					<button
+						type="button"
+						class="lumina-discovery__format-btn"
+						class:is-active={!asChecklist}
+						aria-pressed={!asChecklist}
+						title={$tStore('discovery.insertAsListTooltip')}
+						onclick={() => { asChecklist = false; }}
+					>
+						<span class="lumina-discovery__format-icon" use:iconAction={"list"}></span>
+						<span>{$tStore('discovery.insertAsList')}</span>
+					</button>
+					<button
+						type="button"
+						class="lumina-discovery__format-btn"
+						class:is-active={asChecklist}
+						aria-pressed={asChecklist}
+						title={$tStore('discovery.insertAsChecklistTooltip')}
+						onclick={() => { asChecklist = true; }}
+					>
+						<span class="lumina-discovery__format-icon" use:iconAction={"list-checks"}></span>
+						<span>{$tStore('discovery.insertAsChecklist')}</span>
+					</button>
+				</div>
+			</div>
+			<p class="lumina-discovery__autofill-hint">
+				{discoveryState.contextMode === 'moc'
+					? $tStore('discovery.mocAutoFillHint')
+					: $tStore('discovery.emptyNoteAutoFillHint')}
+			</p>
+			<div class="lumina-discovery__autofill-controls">
+				<label
+					class="lumina-discovery__select-all-check"
+					title={allSelected ? $tStore('discovery.deselectAll') : $tStore('discovery.selectAll')}
+				>
+					<input
+						type="checkbox"
+						class="lumina-discovery__select-all-input"
+						checked={allSelected}
+						indeterminate={someSelected}
+						onchange={toggleSelectAll}
+					/>
+					<span>
+						{$tStore('discovery.selectedCount', {
+							selected: selectedPaths.length,
+							total: discoveryState.similarNotes.length,
+						})}
+					</span>
+				</label>
+				{#if onInsertLinksAsList}
+					<button
+						type="button"
+						class="lumina-discovery__autofill-insert-btn"
+						disabled={selectedPaths.length === 0}
+						title={asChecklist
+							? $tStore('discovery.insertAsChecklistTooltip')
+							: $tStore('discovery.insertAsListTooltip')}
+						onclick={handleBulkInsert}
+					>
+						<span class="lumina-discovery__autofill-insert-icon" use:iconAction={"plus"}></span>
+						<span>
+							{asChecklist
+								? $tStore('discovery.insertSelectedChecklist', { count: selectedPaths.length })
+								: $tStore('discovery.insertSelectedLinks', { count: selectedPaths.length })}
+						</span>
+					</button>
+				{/if}
+			</div>
+		</div>
+	{/if}
+
 	<!-- 유사 문서 목록 -->
 	{#if discoveryState.similarNotes.length > 0}
 		<div class="lumina-discovery__section">
 			<div class="lumina-discovery__section-title">
-				<span use:iconAction={"network"}></span> {$tStore('discovery.relatedNotes')}
+				<span class="lumina-discovery__section-title-main">
+					<span use:iconAction={"network"}></span>
+					<span>{$tStore('discovery.relatedNotes')}</span>
+				</span>
+				{#if hasActiveFilter}
+					<span class="lumina-discovery__filter-badge">
+						{$tStore('discovery.filterAppliedBadge')}
+					</span>
+				{/if}
 			</div>
-			{#if isAutoFillMode}
-				<div class="lumina-discovery__autofill-bar">
-					<div class="lumina-discovery__autofill-header">
-						<span class="lumina-discovery__autofill-badge">
-							{discoveryState.contextMode === 'moc'
-								? $tStore('discovery.mocAutoFillBadge')
-								: $tStore('discovery.emptyNoteTitleBadge')}
-						</span>
-						<div
-							class="lumina-discovery__format-segment"
-							role="group"
-							aria-label={$tStore('discovery.insertFormatLabel')}
-						>
-							<button
-								type="button"
-								class="lumina-discovery__format-btn"
-								class:is-active={!asChecklist}
-								aria-pressed={!asChecklist}
-								title={$tStore('discovery.insertAsListTooltip')}
-								onclick={() => { asChecklist = false; }}
-							>
-								<span class="lumina-discovery__format-icon" use:iconAction={"list"}></span>
-								<span>{$tStore('discovery.insertAsList')}</span>
-							</button>
-							<button
-								type="button"
-								class="lumina-discovery__format-btn"
-								class:is-active={asChecklist}
-								aria-pressed={asChecklist}
-								title={$tStore('discovery.insertAsChecklistTooltip')}
-								onclick={() => { asChecklist = true; }}
-							>
-								<span class="lumina-discovery__format-icon" use:iconAction={"list-checks"}></span>
-								<span>{$tStore('discovery.insertAsChecklist')}</span>
-							</button>
-						</div>
-					</div>
-					<div class="lumina-discovery__autofill-actions">
-						<label
-							class="lumina-discovery__select-all-check"
-							title={allSelected ? $tStore('discovery.deselectAll') : $tStore('discovery.selectAll')}
-						>
-							<input
-								type="checkbox"
-								class="lumina-discovery__select-all-input"
-								checked={allSelected}
-								indeterminate={someSelected}
-								onchange={toggleSelectAll}
-							/>
-							<span>
-								{$tStore('discovery.selectedCount', {
-									selected: selectedPaths.length,
-									total: discoveryState.similarNotes.length,
-								})}
-							</span>
-						</label>
-						{#if onInsertLinksAsList}
-							<button
-								type="button"
-								class="lumina-discovery__autofill-insert-btn"
-								disabled={selectedPaths.length === 0}
-								title={asChecklist
-									? $tStore('discovery.insertAsChecklistTooltip')
-									: $tStore('discovery.insertAsListTooltip')}
-								onclick={handleBulkInsert}
-							>
-								{asChecklist
-									? $tStore('discovery.insertSelectedChecklist', { count: selectedPaths.length })
-									: $tStore('discovery.insertSelectedLinks', { count: selectedPaths.length })}
-							</button>
-						{/if}
-					</div>
-				</div>
-			{/if}
 			<div class="lumina-discovery__results-list">
 				{#each discoveryState.similarNotes as result (result.chunk.id)}
 					<DiscoveryCard
@@ -260,7 +283,7 @@
 	.lumina-discovery__context-view {
 		display: flex;
 		flex-direction: column;
-		gap: 20px;
+		gap: 14px;
 	}
 
 	.lumina-discovery__warning-box {
@@ -309,12 +332,34 @@
 	.lumina-discovery__section-title {
 		display: flex;
 		align-items: center;
+		justify-content: space-between;
 		gap: 6px;
 		font-size: 12px;
 		font-weight: 700;
 		color: var(--text-muted);
 		text-transform: uppercase;
 		letter-spacing: 0.5px;
+	}
+
+	.lumina-discovery__section-title-main {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		min-width: 0;
+	}
+
+	.lumina-discovery__filter-badge {
+		font-size: 10px;
+		font-weight: 600;
+		text-transform: none;
+		letter-spacing: 0;
+		color: var(--text-accent);
+		background: color-mix(in srgb, var(--interactive-accent) 12%, transparent);
+		border: 1px solid color-mix(in srgb, var(--interactive-accent) 28%, transparent);
+		padding: 1px 6px;
+		border-radius: 999px;
+		white-space: nowrap;
+		flex-shrink: 0;
 	}
 
 	.lumina-discovery__tags {
@@ -357,11 +402,12 @@
 	.lumina-discovery__autofill-bar {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: 6px;
 		padding: 8px 10px;
-		border-radius: 6px;
-		background: var(--background-secondary);
+		border-radius: 7px;
+		background: var(--background-primary);
 		border: 1px solid var(--background-modifier-border);
+		box-shadow: var(--shadow-s, 0 1px 2px rgba(0, 0, 0, 0.06));
 	}
 
 	.lumina-discovery__autofill-header {
@@ -372,10 +418,52 @@
 		gap: 6px;
 	}
 
+	.lumina-discovery__autofill-title-group {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		min-width: 0;
+	}
+
+	.lumina-discovery__autofill-icon-tile {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		width: 20px;
+		height: 20px;
+		border-radius: 5px;
+		background: var(--interactive-accent);
+		color: var(--text-on-accent);
+	}
+
+	.lumina-discovery__autofill-icon-tile :global(svg) {
+		width: 12px;
+		height: 12px;
+	}
+
 	.lumina-discovery__autofill-badge {
-		font-size: 11px;
-		font-weight: 600;
-		color: var(--text-accent);
+		font-size: 12px;
+		font-weight: 700;
+		color: var(--text-normal);
+		line-height: 1.2;
+	}
+
+	.lumina-discovery__autofill-hint {
+		margin: 0;
+		font-size: 10.5px;
+		line-height: 1.3;
+		color: var(--text-muted);
+	}
+
+	.lumina-discovery__autofill-controls {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 6px;
+		padding-top: 6px;
+		border-top: 1px solid var(--background-modifier-border);
 	}
 
 	.lumina-discovery__format-segment {
@@ -384,7 +472,7 @@
 		gap: 2px;
 		padding: 2px;
 		border-radius: 6px;
-		background: var(--background-primary);
+		background: var(--background-secondary);
 		border: 1px solid var(--background-modifier-border);
 	}
 
@@ -428,16 +516,6 @@
 		height: 12px;
 	}
 
-	.lumina-discovery__autofill-actions {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 8px;
-		padding-top: 7px;
-		border-top: 1px solid var(--background-modifier-border);
-	}
-
 	.lumina-discovery__select-all-check {
 		display: inline-flex;
 		align-items: center;
@@ -459,7 +537,12 @@
 	}
 
 	.lumina-discovery__autofill-insert-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
 		margin-left: auto;
+		width: auto;
 		padding: 4px 10px;
 		font-size: 11px;
 		font-weight: 600;
@@ -471,6 +554,18 @@
 		cursor: pointer;
 		white-space: nowrap;
 		box-shadow: none;
+		transition: background-color 0.15s ease, opacity 0.15s ease;
+	}
+
+	.lumina-discovery__autofill-insert-icon {
+		display: inline-flex;
+		align-items: center;
+		flex-shrink: 0;
+	}
+
+	.lumina-discovery__autofill-insert-icon :global(svg) {
+		width: 12px;
+		height: 12px;
 	}
 
 	.lumina-discovery__autofill-insert-btn:hover:not(:disabled) {

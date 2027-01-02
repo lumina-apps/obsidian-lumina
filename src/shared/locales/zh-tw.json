@@ -946,13 +946,13 @@
   "discovery": {
     "tabName": "智能探索",
     "chatTabName": "AI 聊天",
-    "searchPlaceholder": "基於語意進行提問/搜尋...",
+    "searchPlaceholder": "依語意搜尋整個儲存庫...",
     "duplicateWarning": "⚠️ 存在高度相似的筆記：",
     "recommendedTags": "推薦標籤",
     "relatedNotes": "相關筆記",
     "insertLink": "插入連結",
     "openInSplit": "分割畫面查看",
-    "filterPlaceholder": "過濾器（資料夾路徑或 #標籤）",
+    "filterPlaceholder": "依資料夾或 #標籤篩選...",
     "emptyStateText": "RAG 搜尋功能已關閉。",
     "emptyStateSub": "請在設定中開啟嵌入（RAG）引擎。",
     "noResults": "未找到相關的筆記。",
@@ -984,7 +984,16 @@
     "selectAll": "全選",
     "deselectAll": "取消全選",
     "linksInsertedCount": "已插入 {{count}} 個筆記連結。",
-    "allLinksAlreadyPresent": "所選筆記已全部連結。"
+    "allLinksAlreadyPresent": "所選筆記已全部連結。",
+    "searchResultsHeader": "全儲存庫搜尋結果 · {{count}} 筆",
+    "backToRelated": "關聯筆記清單",
+    "filterAppliedBadge": "已篩選",
+    "filterFoldersSection": "資料夾",
+    "filterTagsSection": "標籤",
+    "filterNoMatches": "沒有符合的資料夾或標籤。",
+    "filterToggleList": "瀏覽資料夾與標籤",
+    "emptyNoteAutoFillHint": "選擇依標題推薦的筆記並插入到目前筆記中。",
+    "mocAutoFillHint": "選擇相關筆記以一次填入此 MOC。"
   },
   "uiMessages": {
     "toolExecuting": "⚙️ 正在執行 {{name}}...",

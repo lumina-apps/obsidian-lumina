@@ -946,13 +946,13 @@
   "discovery": {
     "tabName": "Smart Discovery",
     "chatTabName": "AI Chat",
-    "searchPlaceholder": "Search by meaning...",
+    "searchPlaceholder": "Search entire vault by meaning...",
     "duplicateWarning": "⚠️ Highly similar note found:",
     "recommendedTags": "Recommended Tags",
     "relatedNotes": "Related Notes",
     "insertLink": "Insert Link",
     "openInSplit": "Split View",
-    "filterPlaceholder": "Filter (Path or #tag)",
+    "filterPlaceholder": "Filter by folder or #tag...",
     "emptyStateText": "RAG engine is disabled.",
     "emptyStateSub": "Enable it in settings to use Smart Discovery.",
     "noResults": "No related notes found.",
@@ -984,7 +984,16 @@
     "selectAll": "Select All",
     "deselectAll": "Deselect All",
     "linksInsertedCount": "Inserted {{count}} note links.",
-    "allLinksAlreadyPresent": "All selected notes are already linked."
+    "allLinksAlreadyPresent": "All selected notes are already linked.",
+    "searchResultsHeader": "Full vault search · {{count}}",
+    "backToRelated": "Related notes",
+    "filterAppliedBadge": "Filtered",
+    "filterFoldersSection": "Folders",
+    "filterTagsSection": "Tags",
+    "filterNoMatches": "No matching folders or tags.",
+    "filterToggleList": "Browse folders & tags",
+    "emptyNoteAutoFillHint": "Select title-matched notes to insert into this note.",
+    "mocAutoFillHint": "Select related notes to populate this MOC at once."
   },
   "uiMessages": {
     "toolExecuting": "⚙️ Executing {{name}}...",

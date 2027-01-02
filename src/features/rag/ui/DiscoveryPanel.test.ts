@@ -156,6 +156,7 @@ describe('DiscoveryPanel 검색 빈 상태 및 오류 처리', () => {
 
 		expect(target.querySelectorAll('.lumina-discovery__card')).toHaveLength(0);
 		expect(target.querySelector('.lumina-discovery__empty')).not.toBeNull();
+		expect(target.querySelector('.lumina-discovery__empty')?.textContent).toContain('common.noResults');
 	});
 
 	it('후속 검색이 실패하면 이전 검색 결과 카드를 남기지 않고 초기화한다', async () => {
@@ -199,6 +200,7 @@ describe('DiscoveryPanel 검색 빈 상태 및 오류 처리', () => {
 
 		expect(target.querySelectorAll('.lumina-discovery__card')).toHaveLength(0);
 		expect(target.querySelector('.lumina-discovery__empty')).not.toBeNull();
+		expect(target.querySelector('.lumina-discovery__empty')?.textContent).toContain('common.noResults');
 	});
 
 	it('임계값 설정이 변경되면 동일 노트에 대해서도 연관 노트 컨텍스트를 즉시 재조회한다', async () => {
@@ -738,5 +740,157 @@ describe('DiscoveryPanel 검색 빈 상태 및 오류 처리', () => {
 			resetHealthStore();
 			resetEntitlementState();
 		}
+	});
+
+	it('검색 모드에서 볼트 검색 헤더를 표시하고 연관 노트로 돌아가기 버튼 클릭 시 컨텍스트 모드로 복귀한다', async () => {
+		mockSearchVault.mockResolvedValueOnce([
+			{
+				chunk: { id: 'chunk-1', path: 'notes/world.md', text: '세계관 설명 노트', chunkIndex: 0 },
+				score: 0.9,
+				rawVectorScore: 0.85,
+			},
+		]);
+
+		comp = mount(DiscoveryPanel, {
+			target,
+			props: { plugin: createMockPlugin(), isActive: true },
+		});
+
+		const searchInput = target.querySelector<HTMLInputElement>('.lumina-discovery__search-input');
+		expect(searchInput).not.toBeNull();
+
+		searchInput!.value = '세계관';
+		searchInput!.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+		await vi.advanceTimersByTimeAsync(500);
+		flushSync();
+
+		const modeBar = target.querySelector('.lumina-discovery__mode-bar');
+		expect(modeBar).not.toBeNull();
+		expect(modeBar?.textContent).toContain('discovery.searchResultsHeader');
+
+		const backBtn = target.querySelector<HTMLButtonElement>('.lumina-discovery__mode-back-btn');
+		expect(backBtn).not.toBeNull();
+		backBtn?.click();
+		flushSync();
+
+		// 검색어 초기화 후 컨텍스트 뷰로 즉시 복귀
+		expect(searchInput?.value).toBe('');
+		expect(target.querySelector('.lumina-discovery__mode-bar')).toBeNull();
+		expect(target.querySelector('.lumina-discovery__context-view')).not.toBeNull();
+	});
+
+	it('필터 입력창 포커스 시 볼트 폴더·태그 자동 목록 팝오버를 열고 선택 시 칩 및 필터 쿼리에 반영한다', async () => {
+		const activeNote = { path: 'notes/active.md', extension: 'md', stat: { mtime: 800 } } as unknown as TFile;
+		discoveryState.set({
+			activeFile: activeNote,
+			isSearching: false,
+			similarNotes: [
+				{
+					chunk: { id: 'p1', path: '01 Projects/guide.md', text: 'Guide', chunkIndex: 0 },
+					score: 0.8,
+					rawVectorScore: 0.8,
+				},
+			] as SearchResult[],
+			duplicateNote: null,
+			recommendedTags: [],
+			lastSearchedFilePath: activeNote.path,
+			stagedItems: [],
+		});
+
+		const plugin = createMockPlugin();
+		(plugin.app as unknown as Record<string, unknown>).vault = {
+			getAllLoadedFiles: () => [
+				{ path: '01 Projects', children: [] },
+				{ path: 'Areas', children: [] },
+			],
+			getMarkdownFiles: () => [],
+		};
+		(plugin.app.metadataCache as unknown as Record<string, unknown>).getTags = () => ({
+			'#rag': 4,
+			'#obsidian': 2,
+		});
+
+		comp = mount(DiscoveryPanel, {
+			target,
+			props: { plugin, isActive: true },
+		});
+		flushSync();
+		await vi.advanceTimersByTimeAsync(700);
+		flushSync();
+		vi.mocked(buildContextFromActiveFile).mockClear();
+
+		const filterInput = target.querySelector<HTMLInputElement>('.lumina-discovery__filter-input');
+		expect(filterInput).not.toBeNull();
+
+		// 포커스 시 body 포털 팝오버에 폴더·태그 옵션 렌더링
+		filterInput!.dispatchEvent(new FocusEvent('focus'));
+		flushSync();
+
+		const popover = document.body.querySelector('.lumina-discovery__filter-popover');
+		expect(popover).not.toBeNull();
+		const options = Array.from(popover!.querySelectorAll<HTMLButtonElement>('.lumina-discovery__filter-option'));
+		expect(options.some(opt => opt.textContent?.includes('01 Projects'))).toBe(true);
+		expect(options.some(opt => opt.textContent?.includes('rag'))).toBe(true);
+
+		// 폴더 선택 -> 칩 생성 및 팝오버 닫힘 -> 컨텍스트 재조회 시 folder:"01 Projects" 전달
+		const folderOption = options.find(opt => opt.textContent?.includes('01 Projects'));
+		folderOption?.click();
+		flushSync();
+
+		expect(document.body.querySelector('.lumina-discovery__filter-popover')).toBeNull();
+		const chips = target.querySelectorAll('.lumina-discovery__filter-chip');
+		expect(chips).toHaveLength(1);
+		expect(chips[0].textContent).toContain('01 Projects');
+		expect(target.querySelector('.lumina-discovery__filter-badge')).not.toBeNull();
+
+		await vi.advanceTimersByTimeAsync(700);
+		flushSync();
+		expect(buildContextFromActiveFile).toHaveBeenCalledWith(
+			plugin,
+			activeNote,
+			'folder:"01 Projects"',
+			expect.any(AbortSignal),
+		);
+
+		// 칩 제거 버튼 클릭 시 필터가 비워지고 필터 적용 뱃지가 사라짐
+		const removeChipBtn = target.querySelector<HTMLButtonElement>('.lumina-discovery__filter-chip-remove');
+		removeChipBtn?.click();
+		flushSync();
+		expect(target.querySelectorAll('.lumina-discovery__filter-chip')).toHaveLength(0);
+		expect(target.querySelector('.lumina-discovery__filter-badge')).toBeNull();
+	});
+
+	it('empty-note 모드에서는 제목 기반 추천 배지와 보조 안내 문구를 함께 렌더링한다', () => {
+		const emptyNote = { path: 'notes/새 주제.md', extension: 'md', stat: { mtime: 900 } } as unknown as TFile;
+		discoveryState.set({
+			activeFile: emptyNote,
+			isSearching: false,
+			contextMode: 'empty-note',
+			similarNotes: [
+				{
+					chunk: { id: 'p1', path: 'notes/related.md', text: 'Related content', chunkIndex: 0 },
+					score: 0.82,
+					rawVectorScore: 0.82,
+				},
+			] as SearchResult[],
+			duplicateNote: null,
+			recommendedTags: [],
+			lastSearchedFilePath: emptyNote.path,
+			stagedItems: [],
+		});
+
+		comp = mount(DiscoveryPanel, {
+			target,
+			props: { plugin: createMockPlugin(), isActive: true },
+		});
+		flushSync();
+
+		expect(target.querySelector('.lumina-discovery__autofill-badge')?.textContent).toContain(
+			'discovery.emptyNoteTitleBadge',
+		);
+		expect(target.querySelector('.lumina-discovery__autofill-hint')?.textContent).toContain(
+			'discovery.emptyNoteAutoFillHint',
+		);
 	});
 });

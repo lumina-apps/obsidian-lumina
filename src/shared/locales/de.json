@@ -946,13 +946,13 @@
   "discovery": {
     "tabName": "Smart Discovery",
     "chatTabName": "KI-Chat",
-    "searchPlaceholder": "Nach Bedeutung suchen...",
+    "searchPlaceholder": "Gesamten Vault semantisch durchsuchen...",
     "duplicateWarning": "⚠️ Sehr ähnliche Notiz gefunden:",
     "recommendedTags": "Empfohlene Tags",
     "relatedNotes": "Verwandte Notizen",
     "insertLink": "Link einfügen",
     "openInSplit": "Geteilte Ansicht",
-    "filterPlaceholder": "Filtern (Pfad oder #Tag)",
+    "filterPlaceholder": "Nach Ordner oder #Tag filtern...",
     "emptyStateText": "Die RAG-Engine ist deaktiviert.",
     "emptyStateSub": "Aktivieren Sie sie in den Einstellungen, um Smart Discovery zu nutzen.",
     "noResults": "Keine verwandten Notizen gefunden.",
@@ -984,7 +984,16 @@
     "selectAll": "Alle auswählen",
     "deselectAll": "Auswahl aufheben",
     "linksInsertedCount": "{{count}} Notizlinks eingefügt.",
-    "allLinksAlreadyPresent": "Alle ausgewählten Notizen sind bereits verlinkt."
+    "allLinksAlreadyPresent": "Alle ausgewählten Notizen sind bereits verlinkt.",
+    "searchResultsHeader": "Gesamte Vault-Suche · {{count}}",
+    "backToRelated": "Verwandte Notizen",
+    "filterAppliedBadge": "Gefiltert",
+    "filterFoldersSection": "Ordner",
+    "filterTagsSection": "Tags",
+    "filterNoMatches": "Keine passenden Ordner oder Tags.",
+    "filterToggleList": "Ordner & Tags anzeigen",
+    "emptyNoteAutoFillHint": "Wählen Sie titelbasierte Vorschläge zum Einfügen in diese Notiz.",
+    "mocAutoFillHint": "Wählen Sie verwandte Notizen aus, um dieses MOC direkt zu füllen."
   },
   "uiMessages": {
     "toolExecuting": "⚙️ Führe {{name}} aus...",

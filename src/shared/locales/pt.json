@@ -946,13 +946,13 @@
   "discovery": {
     "tabName": "Descoberta Inteligente",
     "chatTabName": "Chat IA",
-    "searchPlaceholder": "Pesquisar por significado...",
+    "searchPlaceholder": "Pesquisar por significado em todo o cofre...",
     "duplicateWarning": "⚠️ Nota altamente semelhante encontrada:",
     "recommendedTags": "Tags Recomendadas",
     "relatedNotes": "Notas Relacionadas",
     "insertLink": "Inserir Link",
     "openInSplit": "Visão Dividida",
-    "filterPlaceholder": "Filtrar (Caminho ou #tag)",
+    "filterPlaceholder": "Filtrar por pasta ou #tag...",
     "emptyStateText": "O motor RAG está desativado.",
     "emptyStateSub": "Ative-o nas configurações para usar a Descoberta Inteligente.",
     "noResults": "Nenhuma nota relacionada encontrada.",
@@ -984,7 +984,16 @@
     "selectAll": "Selecionar tudo",
     "deselectAll": "Desmarcar tudo",
     "linksInsertedCount": "{{count}} links de notas inseridos.",
-    "allLinksAlreadyPresent": "Todas as notas selecionadas já estão vinculadas."
+    "allLinksAlreadyPresent": "Todas as notas selecionadas já estão vinculadas.",
+    "searchResultsHeader": "Busca em todo o cofre · {{count}}",
+    "backToRelated": "Lista de relacionadas",
+    "filterAppliedBadge": "Filtrado",
+    "filterFoldersSection": "Pastas",
+    "filterTagsSection": "Tags",
+    "filterNoMatches": "Nenhuma pasta ou tag correspondente.",
+    "filterToggleList": "Explorar pastas e tags",
+    "emptyNoteAutoFillHint": "Selecione notas sugeridas pelo título para inserir nesta nota.",
+    "mocAutoFillHint": "Selecione notas relacionadas para preencher este MOC de uma vez."
   },
   "uiMessages": {
     "toolExecuting": "⚙️ Executando {{name}}...",

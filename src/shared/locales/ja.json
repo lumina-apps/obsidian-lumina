@@ -946,13 +946,13 @@
   "discovery": {
     "tabName": "スマートディスカバリー",
     "chatTabName": "AIチャット",
-    "searchPlaceholder": "意味ベースで質問/検索...",
+    "searchPlaceholder": "ボールト全体を意味で検索...",
     "duplicateWarning": "⚠️ 非常に類似したノートがあります:",
     "recommendedTags": "推奨タグ",
     "relatedNotes": "関連ノート",
     "insertLink": "リンクを挿入",
     "openInSplit": "スプリットビュー",
-    "filterPlaceholder": "フィルター (フォルダパス または #タグ)",
+    "filterPlaceholder": "フォルダまたは #タグを選択...",
     "emptyStateText": "RAG検索機能がオフになっています。",
     "emptyStateSub": "設定で埋め込み(RAG)エンジンをオンにしてください。",
     "noResults": "関連するノートは見つかりませんでした。",
@@ -984,7 +984,16 @@
     "selectAll": "すべて選択",
     "deselectAll": "選択解除",
     "linksInsertedCount": "{{count}}件のノートリンクを挿入しました。",
-    "allLinksAlreadyPresent": "選択したノートはすでにすべてリンクされています。"
+    "allLinksAlreadyPresent": "選択したノートはすでにすべてリンクされています。",
+    "searchResultsHeader": "ボールト全体の検索結果 · {{count}}件",
+    "backToRelated": "関連ノート一覧",
+    "filterAppliedBadge": "フィルター適用中",
+    "filterFoldersSection": "フォルダ",
+    "filterTagsSection": "タグ",
+    "filterNoMatches": "一致するフォルダやタグがありません。",
+    "filterToggleList": "フォルダ・タグ一覧を開く",
+    "emptyNoteAutoFillHint": "タイトルに基づくおすすめノートを選択して現在のノートに挿入します。",
+    "mocAutoFillHint": "選択した関連ノートをこのMOCに一括追加します。"
   },
   "uiMessages": {
     "toolExecuting": "⚙️ {{name}} を実行中...",

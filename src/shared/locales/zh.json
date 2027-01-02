@@ -946,13 +946,13 @@
   "discovery": {
     "tabName": "智能发现",
     "chatTabName": "AI 聊天",
-    "searchPlaceholder": "基于语义进行提问/搜索...",
+    "searchPlaceholder": "按语义搜索整个仓库...",
     "duplicateWarning": "⚠️ 存在高度相似的笔记：",
     "recommendedTags": "推荐标签",
     "relatedNotes": "相关笔记",
     "insertLink": "插入链接",
     "openInSplit": "分屏查看",
-    "filterPlaceholder": "过滤器（文件夹路径或 #标签）",
+    "filterPlaceholder": "按文件夹或 #标签筛选...",
     "emptyStateText": "RAG 搜索功能已关闭。",
     "emptyStateSub": "请在设置中开启嵌入（RAG）引擎。",
     "noResults": "未找到相关的笔记。",
@@ -984,7 +984,16 @@
     "selectAll": "全选",
     "deselectAll": "取消全选",
     "linksInsertedCount": "已插入 {{count}} 个笔记链接。",
-    "allLinksAlreadyPresent": "所选笔记已全部链接。"
+    "allLinksAlreadyPresent": "所选笔记已全部链接。",
+    "searchResultsHeader": "全仓库搜索结果 · {{count}} 项",
+    "backToRelated": "关联笔记列表",
+    "filterAppliedBadge": "已筛选",
+    "filterFoldersSection": "文件夹",
+    "filterTagsSection": "标签",
+    "filterNoMatches": "没有匹配的文件夹或标签。",
+    "filterToggleList": "浏览文件夹和标签",
+    "emptyNoteAutoFillHint": "选择基于标题推荐的笔记并插入到当前笔记中。",
+    "mocAutoFillHint": "选择相关笔记以一次性填充此 MOC。"
   },
   "uiMessages": {
     "toolExecuting": "⚙️ 正在执行 {{name}}...",

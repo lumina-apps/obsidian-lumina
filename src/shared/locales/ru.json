@@ -946,13 +946,13 @@
   "discovery": {
     "tabName": "Умный поиск (Smart Discovery)",
     "chatTabName": "AI Чат",
-    "searchPlaceholder": "Поиск по смыслу...",
+    "searchPlaceholder": "Семантический поиск по всему хранилищу...",
     "duplicateWarning": "⚠️ Найдена очень похожая заметка:",
     "recommendedTags": "Рекомендованные теги",
     "relatedNotes": "Связанные заметки",
     "insertLink": "Вставить ссылку",
     "openInSplit": "Разделенный экран",
-    "filterPlaceholder": "Фильтр (Путь или #тег)",
+    "filterPlaceholder": "Фильтр по папке или #тегу...",
     "emptyStateText": "RAG поиск отключен.",
     "emptyStateSub": "Включите его в настройках, чтобы использовать Умный поиск.",
     "noResults": "Связанных заметок не найдено.",
@@ -984,7 +984,16 @@
     "selectAll": "Выбрать все",
     "deselectAll": "Снять выделение",
     "linksInsertedCount": "Вставлено ссылок на заметки: {{count}}.",
-    "allLinksAlreadyPresent": "Все выбранные заметки уже связаны."
+    "allLinksAlreadyPresent": "Все выбранные заметки уже связаны.",
+    "searchResultsHeader": "Поиск по всему хранилищу · {{count}}",
+    "backToRelated": "Список связанных",
+    "filterAppliedBadge": "Фильтр",
+    "filterFoldersSection": "Папки",
+    "filterTagsSection": "Теги",
+    "filterNoMatches": "Подходящие папки или теги не найдены.",
+    "filterToggleList": "Список папок и тегов",
+    "emptyNoteAutoFillHint": "Выберите заметки по заголовку для вставки в текущую заметку.",
+    "mocAutoFillHint": "Выберите связанные заметки, чтобы сразу наполнить этот MOC."
   },
   "uiMessages": {
     "toolExecuting": "⚙️ Выполнение {{name}}...",

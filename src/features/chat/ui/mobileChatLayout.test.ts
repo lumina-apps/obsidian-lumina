@@ -292,7 +292,7 @@ describe('Mobile Chat View Layout CSS Isolation & Completeness', () => {
 			},
 			{
 				relPath: 'src/features/rag/ui/components/DiscoverySearchBar.svelte',
-				expectedSelectors: [':global(body.is-mobile) .lumina-discovery__search-bar', ':global(body.is-mobile) .lumina-discovery__clear-btn'],
+				expectedSelectors: [':global(body.is-mobile) .lumina-discovery__field', ':global(body.is-mobile) .lumina-discovery__clear-btn'],
 			},
 			{
 				relPath: 'src/features/rag/ui/DiscoveryStagingArea.svelte',

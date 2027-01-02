@@ -1,5 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
-import { filterParentChunks, getAdaptiveMinSimilarity, getDuplicateThreshold, computeCentroidEmbedding } from './searchUtils';
+import {
+	filterParentChunks,
+	buildDiscoveryFilterQuery,
+	getAdaptiveMinSimilarity,
+	getDuplicateThreshold,
+	computeCentroidEmbedding,
+} from './searchUtils';
 import type { App } from 'obsidian';
 import type { ParentChunk, ChildChunk } from '../../../shared/types/rag.types';
 
@@ -47,6 +53,41 @@ describe('searchUtils - filterParentChunks', () => {
 		const matchedFrontend = filterParentChunks(mockApp, chunks, '#FRONTEND');
 		expect(matchedFrontend).toHaveLength(1);
 		expect(matchedFrontend[0].id).toBe('2');
+	});
+
+	it('구조화 folder:"..." 토큰은 공백 포함 폴더와 경로 경계를 정확히 매칭하고 다중 폴더는 OR로 결합한다', () => {
+		const extendedChunks: ParentChunk[] = [
+			{ id: '1', path: 'notes/a.md', text: 'chunk 1', chunkIndex: 0 },
+			{ id: '2', path: 'footnotes/b.md', text: 'chunk 2', chunkIndex: 0 },
+			{ id: '3', path: '01 Projects/My Notes/c.md', text: 'chunk 3', chunkIndex: 0 },
+			{ id: '4', path: 'archive/d.md', text: 'chunk 4', chunkIndex: 0 },
+		];
+		const mockApp = {
+			metadataCache: {
+				getCache: vi.fn((path: string) => {
+					if (path === 'notes/a.md') return { tags: [{ tag: '#rag' }] };
+					if (path === '01 Projects/My Notes/c.md') return { tags: [{ tag: '#rag/search' }] };
+					return null;
+				}),
+			},
+		} as unknown as App;
+
+		// notes 폴더 선택 시 footnotes가 오매칭되지 않아야 함
+		const onlyNotes = filterParentChunks(mockApp, extendedChunks, 'folder:"notes"');
+		expect(onlyNotes.map(c => c.id)).toEqual(['1']);
+
+		// 공백 포함 폴더 + 다중 폴더(OR) + 태그(AND)
+		const combinedQuery = buildDiscoveryFilterQuery(['notes', '01 Projects/My Notes'], ['rag']);
+		expect(combinedQuery).toBe('folder:"notes" folder:"01 Projects/My Notes" #rag');
+		const matched = filterParentChunks(mockApp, extendedChunks, combinedQuery);
+		expect(matched.map(c => c.id)).toEqual(['1', '3']);
+	});
+
+	it('buildDiscoveryFilterQuery는 중복을 제거하고 빈 입력이면 빈 문자열을 반환한다', () => {
+		expect(buildDiscoveryFilterQuery([], [], '')).toBe('');
+		expect(
+			buildDiscoveryFilterQuery(['Notes/', 'notes'], ['#AI', 'ai', 'dev'], '  extra  '),
+		).toBe('folder:"Notes" #AI #dev extra');
 	});
 });
 

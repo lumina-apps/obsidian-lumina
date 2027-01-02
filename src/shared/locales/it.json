@@ -946,13 +946,13 @@
   "discovery": {
     "tabName": "Scoperta intelligente",
     "chatTabName": "Chat IA",
-    "searchPlaceholder": "Ricerca per significato...",
+    "searchPlaceholder": "Cerca per significato in tutto il vault...",
     "duplicateWarning": "⚠️ Nota altamente simile trovata:",
     "recommendedTags": "Tag Consigliati",
     "relatedNotes": "Note Correlate",
     "insertLink": "Inserisci Link",
     "openInSplit": "Vista Divisa",
-    "filterPlaceholder": "Filtra (Percorso o #tag)",
+    "filterPlaceholder": "Filtra per cartella o #tag...",
     "emptyStateText": "Motore RAG disabilitato.",
     "emptyStateSub": "Abilitalo nelle impostazioni per usare Scoperta intelligente.",
     "noResults": "Nessuna nota correlata trovata.",
@@ -984,7 +984,16 @@
     "selectAll": "Seleziona tutto",
     "deselectAll": "Deseleziona tutto",
     "linksInsertedCount": "Inseriti {{count}} link alle note.",
-    "allLinksAlreadyPresent": "Tutte le note selezionate sono già collegate."
+    "allLinksAlreadyPresent": "Tutte le note selezionate sono già collegate.",
+    "searchResultsHeader": "Ricerca in tutto il vault · {{count}}",
+    "backToRelated": "Elenco correlate",
+    "filterAppliedBadge": "Filtrato",
+    "filterFoldersSection": "Cartelle",
+    "filterTagsSection": "Tag",
+    "filterNoMatches": "Nessuna cartella o tag corrispondente.",
+    "filterToggleList": "Sfoglia cartelle e tag",
+    "emptyNoteAutoFillHint": "Seleziona le note suggerite dal titolo da inserire in questa nota.",
+    "mocAutoFillHint": "Seleziona le note correlate per popolare subito questo MOC."
   },
   "uiMessages": {
     "toolExecuting": "⚙️ Esecuzione di {{name}}...",

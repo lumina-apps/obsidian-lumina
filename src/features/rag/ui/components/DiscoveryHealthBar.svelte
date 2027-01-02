@@ -203,20 +203,23 @@
 		justify-content: space-between;
 		gap: 8px;
 		width: 100%;
-		min-height: 28px;
-		padding: 4px 10px;
+		min-height: 30px;
+		padding: 5px 10px;
 		border: none;
 		border-bottom: 1px solid var(--background-modifier-border);
 		border-radius: 0;
-		background: var(--background-secondary);
+		background: var(--background-secondary-alt, var(--background-secondary));
 		color: var(--text-muted);
 		font-size: 11.5px;
 		cursor: pointer;
 		flex-shrink: 0;
 		text-align: left;
+		box-shadow: none;
+		transition: background-color 0.15s ease;
 	}
 
 	.lumina-discovery__orphan-bar.has-orphans {
+		background: color-mix(in srgb, var(--color-orange, var(--interactive-accent)) 8%, var(--background-secondary));
 		color: var(--text-normal);
 	}
 
@@ -224,10 +227,14 @@
 		background: var(--background-modifier-hover);
 	}
 
+	.lumina-discovery__orphan-bar.has-orphans:hover {
+		background: color-mix(in srgb, var(--color-orange, var(--interactive-accent)) 14%, var(--background-secondary));
+	}
+
 	.lumina-discovery__orphan-bar-left {
 		display: inline-flex;
 		align-items: center;
-		gap: 5px;
+		gap: 6px;
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -239,6 +246,11 @@
 		align-items: center;
 		justify-content: center;
 		flex-shrink: 0;
+		color: var(--text-muted);
+	}
+
+	.lumina-discovery__orphan-bar.has-orphans .lumina-discovery__orphan-icon {
+		color: var(--text-warning, var(--text-accent));
 	}
 
 	.lumina-discovery__orphan-icon :global(svg) {
@@ -247,14 +259,24 @@
 	}
 
 	.lumina-discovery__orphan-cta {
+		font-size: 11px;
 		font-weight: 600;
 		color: var(--text-accent);
+		background: color-mix(in srgb, var(--interactive-accent) 12%, transparent);
+		padding: 1px 7px;
+		border-radius: 999px;
 		white-space: nowrap;
+		flex-shrink: 0;
 	}
 
 	:global(body.is-mobile) .lumina-discovery__orphan-bar {
-		min-height: 34px;
+		min-height: 36px;
 		padding: 6px 12px;
 		font-size: 12.5px;
+	}
+
+	:global(body.is-mobile) .lumina-discovery__orphan-cta {
+		font-size: 11.5px;
+		padding: 2px 8px;
 	}
 </style>

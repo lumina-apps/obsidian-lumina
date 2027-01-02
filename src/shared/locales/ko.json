@@ -946,13 +946,13 @@
   "discovery": {
     "tabName": "스마트 탐색",
     "chatTabName": "AI 채팅",
-    "searchPlaceholder": "의미 기반으로 질문/검색...",
+    "searchPlaceholder": "볼트 전체 의미 검색...",
     "duplicateWarning": "⚠️ 매우 유사한 노트가 있습니다:",
     "recommendedTags": "추천 태그",
     "relatedNotes": "연관된 노트",
     "insertLink": "링크 삽입",
     "openInSplit": "스플릿뷰",
-    "filterPlaceholder": "필터 (폴더 경로 또는 #태그)",
+    "filterPlaceholder": "폴더 또는 #태그 선택...",
     "emptyStateText": "RAG 검색 기능이 꺼져 있습니다.",
     "emptyStateSub": "설정에서 임베딩(RAG) 엔진을 켜주세요.",
     "noResults": "연관된 노트를 찾을 수 없습니다.",
@@ -984,7 +984,16 @@
     "selectAll": "전체 선택",
     "deselectAll": "선택 해제",
     "linksInsertedCount": "{{count}}개 노트 링크를 삽입했습니다.",
-    "allLinksAlreadyPresent": "선택한 노트가 이미 모두 연결되어 있습니다."
+    "allLinksAlreadyPresent": "선택한 노트가 이미 모두 연결되어 있습니다.",
+    "searchResultsHeader": "볼트 전체 검색 결과 · {{count}}건",
+    "backToRelated": "연관 노트 목록",
+    "filterAppliedBadge": "필터 적용",
+    "filterFoldersSection": "폴더",
+    "filterTagsSection": "태그",
+    "filterNoMatches": "일치하는 폴더나 태그가 없습니다.",
+    "filterToggleList": "폴더·태그 목록 열기",
+    "emptyNoteAutoFillHint": "제목 기반 추천 노트를 선택해 현재 노트에 삽입합니다.",
+    "mocAutoFillHint": "선택한 연관 노트를 MOC 목록으로 한 번에 추가합니다."
   },
   "uiMessages": {
     "toolExecuting": "⚙️ {{name}} 실행 중...",

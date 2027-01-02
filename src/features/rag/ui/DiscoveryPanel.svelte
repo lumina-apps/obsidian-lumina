@@ -43,6 +43,7 @@
 	import { filterParentChunks, getAdaptiveMinSimilarity } from '../utils/searchUtils';
 	import { insertLinkToActiveEditor, insertLinksAsListToActiveEditor } from '../../../shared/utils/editorUtils';
 	import { openLinkTextSafely, resolveActiveMarkdownFile } from '../../../shared/utils/workspaceNavUtils';
+	import { listVaultFolders, listVaultTags } from '../../../shared/utils/vaultQueryUtils';
 	import { Notice, Keymap, Platform, normalizePath, type TFile } from 'obsidian';
 	import { debugLogger } from '../../../shared/debugLogger';
 	import { normalizeError } from '../../../shared/utils/errorUtils';
@@ -57,6 +58,8 @@
 	let searchResults = $state<SearchResult[]>([]);
 	let isSearching = $state(false);
 	let hasBeenReady = $state(false);
+	let availableFolders = $state<string[]>([]);
+	let availableTags = $state<string[]>([]);
 	let contextTimer: number | null = null;
 	let searchTimer: number | null = null;
 	let contextAbortController: AbortController | null = null;
@@ -64,6 +67,35 @@
 	let lastContextKey = $state<string | null>(null);
 	let contextSeq = 0;
 	let searchSeq = 0;
+
+	const hasActiveFilter = $derived(filterQuery.trim().length > 0);
+
+	/** 볼트 및 인덱스에서 필터 팝오버용 폴더·태그 목록을 안전하게 갱신합니다. */
+	function refreshFilterSuggestions(): void {
+		let nextFolders: string[] = [];
+		if (plugin.app?.vault) {
+			nextFolders = listVaultFolders(plugin.app);
+		}
+		if (nextFolders.length === 0 && plugin.indexer?.indexedParentChunks?.length) {
+			const folderSet = new Set<string>();
+			for (const chunk of plugin.indexer.indexedParentChunks) {
+				if (!chunk.path) continue;
+				const parts = normalizePath(chunk.path).split('/');
+				for (let i = 1; i < parts.length; i++) {
+					const folder = parts.slice(0, i).join('/');
+					if (folder) folderSet.add(folder);
+				}
+			}
+			nextFolders = Array.from(folderSet).sort((a, b) => a.localeCompare(b));
+		}
+		availableFolders = nextFolders;
+
+		if (plugin.app?.metadataCache || plugin.app?.vault) {
+			availableTags = listVaultTags(plugin.app);
+		} else {
+			availableTags = [];
+		}
+	}
 
 	// ── Derived ──
 	let stagedTokenCount = $derived(
@@ -133,7 +165,7 @@
 		}
 	});
 
-	// 탭 활성화 시 activeFile이 비어 있으면 열린 마크다운 노트를 보완 조회
+	// 탭 활성화 시 activeFile이 비어 있으면 열린 마크다운 노트를 보완 조회하고 필터 후보 갱신
 	$effect(() => {
 		if (!isActive) return;
 		untrack(() => {
@@ -143,6 +175,7 @@
 					updateDiscoveryState({ activeFile: active });
 				}
 			}
+			refreshFilterSuggestions();
 		});
 	});
 
@@ -410,7 +443,13 @@
 		<DiscoveryEmptyState app={plugin.app} />
 	{:else}
 		<!-- Search Bar -->
-		<DiscoverySearchBar bind:searchQuery bind:filterQuery />
+		<DiscoverySearchBar
+			bind:searchQuery
+			bind:filterQuery
+			folders={availableFolders}
+			tags={availableTags}
+			onRefreshSuggestions={refreshFilterSuggestions}
+		/>
 
 		<!-- RAG Progress Banner -->
 		{#if $showIndexingIndicator}
@@ -432,21 +471,18 @@
 					<!-- 검색 모드 -->
 					{#if isSearching && searchResults.length === 0}
 						<div class="lumina-discovery__loading"><div class="spinner"></div></div>
-					{:else if searchResults.length === 0}
-						<div class="lumina-discovery__no-results lumina-discovery__empty">
-							<span>{$tStore('discovery.noResults')}</span>
-						</div>
 					{:else}
 						<DiscoverySearchResults
 							{searchResults}
 							{searchQuery}
 							{isSearching}
 							stagedItems={$discoveryState.stagedItems}
+							{hasActiveFilter}
 							onOpenFile={handleOpenFile}
 							onInsertLink={handleInsertLink}
 							onOpenInSplit={handleOpenInSplit}
 							onToggleStage={handleToggleStage}
-							onOpenDuplicateHealth={$canAccessHealth ? openDuplicateInHealth : undefined}
+							onClearSearch={() => { searchQuery = ''; }}
 						/>
 					{/if}
 				{:else}
@@ -459,6 +495,7 @@
 							isUpdating={$discoveryState.isSearching}
 							stagedItems={$discoveryState.stagedItems}
 							{alreadyLinkedPaths}
+							{hasActiveFilter}
 							onInsertTag={handleInsertTag}
 							onOpenFile={handleOpenFile}
 							onInsertLink={handleInsertLink}
@@ -514,8 +551,7 @@
 		border-radius: 3px;
 	}
 
-	.lumina-discovery__loading,
-	.lumina-discovery__no-results {
+	.lumina-discovery__loading {
 		display: flex;
 		align-items: center;
 		justify-content: center;

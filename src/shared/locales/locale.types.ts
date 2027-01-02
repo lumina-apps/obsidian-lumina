@@ -1091,6 +1091,15 @@ export interface TranslationDiscovery {
   deselectAll: string;
   linksInsertedCount: string;
   allLinksAlreadyPresent: string;
+  searchResultsHeader: string;
+  backToRelated: string;
+  filterAppliedBadge: string;
+  filterFoldersSection: string;
+  filterTagsSection: string;
+  filterNoMatches: string;
+  filterToggleList: string;
+  emptyNoteAutoFillHint: string;
+  mocAutoFillHint: string;
 }
 
 // uiMessages
