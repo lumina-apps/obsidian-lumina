@@ -310,11 +310,10 @@ export class EventManager {
 		if (typeof this.plugin.app?.vault?.on === 'function') {
 			this.plugin.registerEvent(
 				this.plugin.app.vault.on('rename', (file, oldPath) => {
-					if ('extension' in file && (file as TFile).extension === 'md') {
-						const mdFile = file as TFile;
+					if (file instanceof TFile && file.extension === 'md') {
 						const current = get(discoveryState).activeFile;
-						if (current && (current.path === oldPath || current.path === mdFile.path)) {
-							updateDiscoveryState({ activeFile: mdFile });
+						if (current && (current.path === oldPath || current.path === file.path)) {
+							updateDiscoveryState({ activeFile: file });
 						}
 					}
 				}),

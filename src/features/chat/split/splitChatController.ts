@@ -52,6 +52,9 @@ import { buildSlotHistory, shuffleSlotIds } from './splitTurnProjection';
  * 재시도, 히스토리 저장/복원, 단일 채팅 승격을 담당합니다.
  */
 import { generateUUID } from '../../../shared/utils/uuid';
+/** 턴별 공유 컨텍스트 인메모리 LRU 캐시 최대 보관 턴 수 */
+const MAX_TURN_SHARED_CONTEXT_CACHE = 8;
+
 export class SplitChatController {
 	private app: App;
 	private plugin: LuminaPlugin;
@@ -79,6 +82,28 @@ export class SplitChatController {
 		return sessionId ? `split:${sessionId}` : `split:${this.attachmentCacheKey}`;
 	}
 
+	/** 공유 컨텍스트 캐시를 LRU 순서로 조회합니다. */
+	private getTurnSharedContext(turnId: string): SharedTurnContext | undefined {
+		const cached = this.turnSharedContextCache.get(turnId);
+		if (!cached) return undefined;
+		// 최근 접근 턴을 뒤로 이동시켜 단순 LRU 순서 유지
+		this.turnSharedContextCache.delete(turnId);
+		this.turnSharedContextCache.set(turnId, cached);
+		return cached;
+	}
+
+	/** 공유 컨텍스트 캐시에 저장하고 상한 초과 시 가장 오래된 턴을 퇴거합니다. */
+	private setTurnSharedContext(turnId: string, ctx: SharedTurnContext): void {
+		this.turnSharedContextCache.delete(turnId);
+		this.turnSharedContextCache.set(turnId, ctx);
+		if (this.turnSharedContextCache.size > MAX_TURN_SHARED_CONTEXT_CACHE) {
+			const oldestTurnId = this.turnSharedContextCache.keys().next().value;
+			if (oldestTurnId !== undefined) {
+				this.turnSharedContextCache.delete(oldestTurnId);
+			}
+		}
+	}
+
 	/** 턴당 1회 공유 컨텍스트(첨부·RAG)를 준비하고 턴 캐시에 저장합니다. */
 	private async prepareTurnContext(params: {
 		turnId: string;
@@ -91,8 +116,10 @@ export class SplitChatController {
 		signal?: AbortSignal;
 	}): Promise<SharedTurnContext> {
 		const { chat, rag, connections } = this.plugin.settings;
+		// Split 모드는 자동 요약을 실행하지 않으므로 auto_summary 설정 시 contextWindowTurns 폴백 적용
 		const windowedPriorTurns =
-			chat.memoryMethod === 'turns' && chat.contextWindowTurns > 0
+			(chat.memoryMethod === 'turns' || chat.memoryMethod === 'auto_summary') &&
+			chat.contextWindowTurns > 0
 				? params.priorTurns.slice(-chat.contextWindowTurns)
 				: params.priorTurns;
 		const attachmentHistory = windowedPriorTurns.map((tItem) => tItem.userMessage);
@@ -111,7 +138,7 @@ export class SplitChatController {
 			cacheSessionKey: this.getAttachmentCacheSessionKey(params.sessionId),
 			currentUserMessageId: params.currentUserMessageId,
 		});
-		this.turnSharedContextCache.set(params.turnId, sharedContext);
+		this.setTurnSharedContext(params.turnId, sharedContext);
 		return sharedContext;
 	}
 
@@ -306,7 +333,7 @@ export class SplitChatController {
 		}
 
 		const priorTurns = state.turns.slice(0, turnIndex);
-		let sharedContext = this.turnSharedContextCache.get(turnId);
+		let sharedContext = this.getTurnSharedContext(turnId);
 
 		if (!sharedContext) {
 			sharedContext = await this.prepareTurnContext({

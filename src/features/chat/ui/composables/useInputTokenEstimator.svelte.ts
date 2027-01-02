@@ -22,6 +22,8 @@ export interface UseInputTokenEstimatorDeps {
 	getActiveFileInfo: () => ActiveFileInfo | null;
 	getSystemPrompt: () => string | undefined;
 	getSelectedProviderType: () => ProviderType | undefined;
+	/** 현재 선택된 모델 ID (모델 세대별 토큰 추정용) */
+	getSelectedModelId?: () => string | undefined;
 	getMemoryEnabled: () => boolean;
 	getMemoryVersion: () => number;
 	getMemoryPrefs: () => unknown;
@@ -76,6 +78,7 @@ export function useInputTokenEstimator(deps: UseInputTokenEstimatorDeps) {
 			activeFileInfo: deps.getActiveFileInfo(),
 			systemPrompt: deps.getSystemPrompt(),
 			providerType: deps.getSelectedProviderType(),
+			modelId: deps.getSelectedModelId?.(),
 			extraSystemTokens: memoryEstimatedTokens,
 			getFileSize: (path) => {
 				const file = plugin.app.vault.getAbstractFileByPath(path);

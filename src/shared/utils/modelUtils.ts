@@ -365,6 +365,8 @@ export function warnIfReasoningModel(modelId?: string): void {
 	}
 }
 
+const GEMINI_4_CODENAME_REGEX = /(?:^|\/)gemini-(?:helium|carbon|neon|hydrogen)(?:[-._]|$)/i;
+
 /**
  * 알려진 모델명 패턴을 기반으로 물리적 컨텍스트 윈도우(토큰 한도)를 추정합니다.
  * 미확인 모델의 경우 안전 기본값 128,000을 반환합니다.
@@ -382,7 +384,8 @@ export function getModelContextLimit(modelId?: string, providerType?: ProviderTy
 			lower.includes('3') ||
 			lower.includes('4') ||
 			lower.includes('pro') ||
-			lower.includes('flash')
+			lower.includes('flash') ||
+			GEMINI_4_CODENAME_REGEX.test(lower)
 		) {
 			return 1000000;
 		}
@@ -459,7 +462,7 @@ export function getModelContextLimit(modelId?: string, providerType?: ProviderTy
 	if (lower.includes('mistral-large') || lower.includes('codestral')) {
 		return 128000;
 	}
-	if (lower.includes('qwen-2.5') || lower.includes('qwen2.5')) {
+	if (lower.includes('qwen-2.5') || lower.includes('qwen2.5') || /qwen[-._]?3(?:[-._]|$)/.test(lower)) {
 		return 128000;
 	}
 	if (lower.includes('qwen')) {
@@ -476,6 +479,7 @@ export function getModelContextLimit(modelId?: string, providerType?: ProviderTy
 }
 
 const GROQ_VISION_MODEL_REGEX = /(?:^|\/)(?:qwen\/)?qwen3\.(?:[6-9]|\d{2})|muse-spark|llama-4|maverick|scout|vision/i;
+const DEEPSEEK_VISION_MODEL_REGEX = /(?:^|\/)deepseek-(?:(?:v\d+(?:\.\d+)?-)?flash|vl)(?:[-._]|$)/i;
 
 /**
  * 프로바이더 타입과 모델 ID 조합이 멀티모달 이미지(vision) 입력을 지원하지 않는지 판별합니다.
@@ -487,6 +491,10 @@ export function isVisionUnsupportedModel(providerType: ProviderType, modelId?: s
 	if (providerType === 'groq') {
 		if (!modelId) return true;
 		return !GROQ_VISION_MODEL_REGEX.test(modelId.trim());
+	}
+	if (providerType === 'deepseek') {
+		if (!modelId) return true;
+		return !DEEPSEEK_VISION_MODEL_REGEX.test(modelId.trim());
 	}
 	return false;
 }

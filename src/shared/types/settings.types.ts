@@ -52,10 +52,8 @@ export const PROVIDER_CATEGORIES: Record<ProviderType, ProviderCategory> = {
 	'cli-antigravity': 'cli',
 };
 
-/** vision/image_url 미지원 provider 목록 (Groq 등은 modelUtils.isVisionUnsupportedModel에서 모델 단위로 판별) */
-export const VISION_UNSUPPORTED_PROVIDERS: ReadonlySet<ProviderType> = new Set<ProviderType>([
-	'deepseek',
-]);
+/** 프로바이더 전역 vision/image_url 미지원 목록 (Groq·DeepSeek 등은 modelUtils.isVisionUnsupportedModel에서 모델 단위로 판별) */
+export const VISION_UNSUPPORTED_PROVIDERS: ReadonlySet<ProviderType> = new Set<ProviderType>();
 
 export const PROVIDER_BASE_URLS: Partial<Record<ProviderType, string>> = {
 	xai: 'https://api.x.ai',

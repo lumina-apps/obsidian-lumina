@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import type { ChatMessage } from '../../../shared/types/llm.types';
 import {
+	ANTHROPIC_TOOL_SYSTEM_OVERHEAD_TOKENS,
 	ESTIMATED_TOKENS_PER_IMAGE,
 	MAX_LOOP_INPUT_TOKEN_BUDGET,
+	applyAgentLoopTokenBudget,
 	applyNonToolTokenBudget,
 	calculateHardInputTokenLimit,
 	calculateLoopInputTokenBudget,
@@ -70,9 +72,25 @@ describe('agentContextPruner', () => {
 			},
 		];
 
-		const estimated = estimateMessagesTokens(msgs, 'openai');
-		expect(estimated).toBeGreaterThanOrEqual(ESTIMATED_TOKENS_PER_IMAGE);
-		expect(estimated).toBeLessThan(ESTIMATED_TOKENS_PER_IMAGE + 200);
+		const estimatedOpenAi = estimateMessagesTokens(msgs, 'openai');
+		expect(estimatedOpenAi).toBeGreaterThanOrEqual(765);
+		expect(estimatedOpenAi).toBeLessThan(765 + 200);
+
+		const estimatedGoogle = estimateMessagesTokens(msgs, 'google');
+		expect(estimatedGoogle).toBeGreaterThanOrEqual(1120);
+		expect(estimatedGoogle).toBeLessThan(1120 + 200);
+
+		const estimatedClaude55 = estimateMessagesTokens(msgs, 'anthropic', undefined, false, 'claude-opus-5-5');
+		expect(estimatedClaude55).toBeGreaterThanOrEqual(3000);
+		expect(estimatedClaude55).toBeLessThan(3000 + 200);
+
+		const estimatedGpt6 = estimateMessagesTokens(msgs, 'openai', undefined, false, 'gpt-6-astra');
+		expect(estimatedGpt6).toBeGreaterThanOrEqual(2500);
+		expect(estimatedGpt6).toBeLessThan(2500 + 200);
+
+		const estimatedAnthropic = estimateMessagesTokens(msgs, 'anthropic');
+		expect(estimatedAnthropic).toBeGreaterThanOrEqual(ESTIMATED_TOKENS_PER_IMAGE);
+		expect(estimatedAnthropic).toBeLessThan(ESTIMATED_TOKENS_PER_IMAGE + 200);
 
 		const res = pruneNonToolMessagesToTokenBudget(msgs, 19_000, 'ollama');
 		expect(res.pruned).toBe(false);
@@ -225,6 +243,41 @@ describe('agentContextPruner', () => {
 		const reasoningTokens = estimateMessagesTokens(withReasoning, 'anthropic');
 		expect(reasoningTokens).toBeGreaterThan(estimateMessagesTokens(base, 'anthropic') + 1000);
 		expect(reasoningTokens).toBeLessThan(estimateMessagesTokens(base, 'anthropic') + 1800);
+
+		// 초대형 redacted_thinking.data는 상한(4,000토큰)으로 캡핑
+		const withHugeRedacted: ChatMessage[] = [
+			...base,
+			{
+				role: 'assistant',
+				content: 'ok',
+				thinkingBlocks: [
+					{ type: 'redacted_thinking', data: 'D'.repeat(40_000) },
+				],
+			},
+		];
+		const redactedDiff = estimateMessagesTokens(withHugeRedacted, 'anthropic') - estimateMessagesTokens(base, 'anthropic');
+		expect(redactedDiff).toBeLessThan(4100);
+		expect(redactedDiff).toBeGreaterThanOrEqual(4000);
+	});
+
+	it('estimateMessagesTokens()는 Anthropic 네이티브 도구 사용 시 고정 시스템 오버헤드(+500)를 가산한다', () => {
+		const msgs: ChatMessage[] = [{ role: 'user', content: 'hello' }];
+		const tools = [{ name: 'read_note', description: 'Read a note', inputSchema: { type: 'object' as const, properties: {} } }];
+
+		const baseAnthropic = estimateMessagesTokens(msgs, 'anthropic');
+		const withNativeTools = estimateMessagesTokens(msgs, 'anthropic', tools, false);
+		const withTextTools = estimateMessagesTokens(msgs, 'anthropic', tools, true);
+		expect(withNativeTools - baseAnthropic).toBeGreaterThan(ANTHROPIC_TOOL_SYSTEM_OVERHEAD_TOKENS);
+		expect(withTextTools).toBe(baseAnthropic);
+
+		const baseOpenAi = estimateMessagesTokens(msgs, 'openai');
+		const withOpenAiTools = estimateMessagesTokens(msgs, 'openai', tools, false);
+		expect(withOpenAiTools - baseOpenAi).toBeLessThan(ANTHROPIC_TOOL_SYSTEM_OVERHEAD_TOKENS);
+
+		// OpenRouter 경유 Claude도 동일하게 고정 오버헤드 적용
+		const baseOrClaude = estimateMessagesTokens(msgs, 'openrouter', undefined, false, 'anthropic/claude-opus-5-5');
+		const withOrClaudeTools = estimateMessagesTokens(msgs, 'openrouter', tools, false, 'anthropic/claude-opus-5-5');
+		expect(withOrClaudeTools - baseOrClaude).toBeGreaterThan(ANTHROPIC_TOOL_SYSTEM_OVERHEAD_TOKENS);
 	});
 
 	it('2단계: 과거 히스토리 제거 시 단독 user만 지우지 않고 user+assistant 쌍으로 삭제한다', () => {
@@ -423,5 +476,99 @@ describe('agentContextPruner', () => {
 		expect(largeRes.hardInputLimit).toBeGreaterThan(800_000);
 		expect(largeRes.stillOverBudget).toBe(true);
 		expect(largeRes.hardTruncated).toBe(false);
+	});
+
+	it('truncateOversizedCurrentContext()는 첨부·질문·시스템 본문 내 </context> 오탐 없이 실제 래퍼 경계만 절단한다', () => {
+		// 1) 첨부 본문 안에 \n</context>가 포함되어 있어도 User Question과 <instruction>을 보존
+		const docWithTag = `intro\n</context>\n${'X'.repeat(20_000)}`;
+		const userMsgWithTag: ChatMessage[] = [
+			{ role: 'system', content: 'sys' },
+			{
+				role: 'user',
+				content: `<context>\n${docWithTag}\n</context>\n\nUser Question: 진짜 질문입니다\n\n<instruction>\nStay grounded.\n</instruction>`,
+			},
+		];
+		const cut1 = truncateOversizedCurrentContext({
+			messages: userMsgWithTag,
+			hardLimitTokens: 500,
+			providerType: 'openai',
+		});
+		expect(cut1.truncated).toBe(true);
+		const out1 = String(cut1.messages[1].content);
+		expect(out1).toContain('User Question: 진짜 질문입니다');
+		expect(out1).toContain('<instruction>\nStay grounded.\n</instruction>');
+		expect(out1).toContain('[... truncated to fit model context limit ...]');
+
+		// 2) 질문 본문 안에 \n</context>가 포함되어 있어도 질문 영역을 침범하지 않음
+		const questionWithTag = '이 예시 확인해줘\n```xml\n<context>\nfoo\n</context>\n```';
+		const msgQuestionTag: ChatMessage[] = [
+			{ role: 'system', content: 'sys' },
+			{
+				role: 'user',
+				content: `<context>\n${'Y'.repeat(20_000)}\n</context>\n\nUser Question: ${questionWithTag}\n\n<instruction>\nStay grounded.\n</instruction>`,
+			},
+		];
+		const cut2 = truncateOversizedCurrentContext({
+			messages: msgQuestionTag,
+			hardLimitTokens: 500,
+			providerType: 'openai',
+		});
+		expect(cut2.truncated).toBe(true);
+		expect(String(cut2.messages[1].content)).toContain(questionWithTag);
+
+		// 3) system 메시지 <context> 내부에 \n</context>가 있어도 뒤의 <instruction>을 보존
+		const sysMsgWithTag: ChatMessage[] = [
+			{
+				role: 'system',
+				content: `System\n\n<context>\npart1\n</context>\n${'Z'.repeat(20_000)}\n</context>\n\n<instruction>\nUse context.\n</instruction>`,
+			},
+			{ role: 'user', content: '질문' },
+		];
+		const cut3 = truncateOversizedCurrentContext({
+			messages: sysMsgWithTag,
+			hardLimitTokens: 500,
+			providerType: 'openai',
+		});
+		expect(cut3.truncated).toBe(true);
+		expect(String(cut3.messages[0].content)).toContain('<instruction>\nUse context.\n</instruction>');
+	});
+
+	it('applyAgentLoopTokenBudget()은 다회전 복구-재프루닝으로 연쇄 탈락한 첨부를 모두 복구하고 loopStartIdx를 갱신한다', () => {
+		const messages: ChatMessage[] = [
+			{ role: 'system', content: 'sys' },
+			{ role: 'user', content: makeBigText('A_BODY', 4000) },
+			{ role: 'assistant', content: 'a-ack' },
+			{ role: 'user', content: makeBigText('B_BODY', 3000) },
+			{ role: 'assistant', content: 'b-ack' },
+			{ role: 'user', content: 'current question' },
+			{ role: 'assistant', content: '', tool_calls: [{ id: 'c1', name: 'read_note', arguments: {} }] },
+			{ role: 'tool', name: 'read_note', tool_call_id: 'c1', content: 'tool result' },
+		];
+		// 1차 프루닝: A만 제거하면 들어오지만, A 복구(2200자) 후 예산 초과 -> 2차 프루닝으로 B 제거 -> B 복구
+		const budget =
+			estimateMessagesTokens(
+				[messages[0], messages[3], messages[4], messages[5], messages[6], messages[7]],
+				'openai',
+			) + 50;
+		const fallbackA = makeBigText('FALLBACK_A', 2200);
+		const fallbackB = 'FALLBACK_B_TEXT';
+
+		const res = applyAgentLoopTokenBudget({
+			messages,
+			initialMessageCount: 6,
+			budgetTokens: budget,
+			providerType: 'openai',
+			dedupedFallbacks: [
+				{ sourceTurnId: 'tA', text: fallbackA },
+				{ sourceTurnId: 'tB', text: fallbackB },
+			],
+		});
+
+		expect(res.pruned).toBe(true);
+		expect(res.loopStartIdx).toBe(2);
+		expect(String(res.messages[1].content)).toContain('FALLBACK_A');
+		expect(String(res.messages[1].content)).toContain('FALLBACK_B_TEXT');
+		expect(res.messages[2].role).toBe('assistant');
+		expect(res.messages[3].role).toBe('tool');
 	});
 });

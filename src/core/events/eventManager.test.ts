@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { get } from 'svelte/store';
-import type { TFile, WorkspaceLeaf } from 'obsidian';
+import { TFile, type WorkspaceLeaf } from 'obsidian';
 import { EventManager } from './eventManager';
 import { DEFAULT_SETTINGS } from '../settings/defaultSettings';
 import { discoveryState, resetDiscoveryState, updateDiscoveryState } from '../store/discoveryStore';
@@ -160,8 +160,8 @@ describe('EventManager 스마트 탐색 활성 문서 동기화', () => {
 		const renameCb = vaultHandlers.get('rename');
 		expect(renameCb).toBeDefined();
 
-		const renamedA = { path: 'Notes/AI MOC.md', extension: 'md' } as unknown as TFile;
-		const otherNote = { path: 'Notes/Other.md', extension: 'md' } as unknown as TFile;
+		const renamedA = Object.assign(new TFile(), { path: 'Notes/AI MOC.md', extension: 'md' });
+		const otherNote = Object.assign(new TFile(), { path: 'Notes/Other.md', extension: 'md' });
 
 		// 비활성 파일 rename은 무시
 		renameCb?.(otherNote, 'Notes/OldOther.md');

@@ -12,6 +12,8 @@ import type { ResolvedContext } from './contextBuilder';
 import type { LLMProviderConfig } from '../../../shared/types/settings.types';
 import type { CliEvent, CliExecution } from '../../../shared/types/cliAgent.types';
 import type LuminaPlugin from '../../../main';
+import { debugLogger } from '../../../shared/debugLogger';
+import { estimateTokens } from '../../../shared/utils/tokenEstimator';
 import {
 	backfillCliFileEditContents,
 	backupCliEditedFile,
@@ -268,5 +270,46 @@ describe('cliAgentExecutor', () => {
 		expect(res.fullResponse).toBe('');
 		expect(getMessages()[0].content).toBe('');
 		expect(get(activeCliExecution)).toBeNull();
+	});
+
+	it('컨텍스트 예산 초과 히스토리를 프루닝하고 폴백 첨부를 복구하며 최종 prompt 기준으로 estimatedInputTokens를 기록한다', async () => {
+		const exec = createFakeExecution([{ type: 'text', content: 'ok' }]);
+		const spyExec = vi.spyOn(CliAgentProvider.prototype, 'executeRaw').mockReturnValue(exec);
+		const logReqSpy = vi.spyOn(debugLogger, 'logRequest');
+
+		const ctx: ResolvedContext = {
+			llmMessages: [
+				{ role: 'system', content: 'System instruction' },
+				{ role: 'user', content: `OLD_HUGE_TURN ${'x'.repeat(550_000)}` },
+				{ role: 'assistant', content: 'old reply' },
+				{ role: 'user', content: 'Current question' },
+			],
+			attachments: [{ type: 'file', name: 'doc.md', path: 'Notes/doc.md' }],
+			dedupedCurrentAttachmentFallbacks: [{ sourceTurnId: 'u1', text: 'RECOVERED_CLI_DOC' }],
+			ragChunksForLog: undefined,
+			useTextTools: false,
+			mcpTools: [],
+			toolServerMap: {},
+		};
+
+		await executeCliAgentCall(
+			mockPlugin,
+			ctx,
+			cliConfig,
+			'sonnet',
+			mockPlugin.settings.chat,
+			undefined,
+			'ast-1',
+		);
+
+		const sentPrompt = spyExec.mock.calls[0][0];
+		expect(sentPrompt).not.toContain('OLD_HUGE_TURN');
+		expect(sentPrompt).toContain('RECOVERED_CLI_DOC');
+		expect(sentPrompt).toContain('Current question');
+
+		expect(logReqSpy).toHaveBeenCalledTimes(1);
+		expect(logReqSpy.mock.calls[0][0].estimatedInputTokens).toBe(
+			estimateTokens(sentPrompt, cliConfig.type),
+		);
 	});
 });

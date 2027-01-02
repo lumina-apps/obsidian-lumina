@@ -98,14 +98,14 @@ function extractTagsFromCache(cache: CachedMetadata | null | undefined): string[
  */
 export function collectVaultTagVocabulary(app: App | undefined): string[] {
 	const files = app?.vault?.getMarkdownFiles?.() ?? [];
-	const getFileCache = app?.metadataCache?.getFileCache;
-	if (!getFileCache || files.length === 0) return [];
+	const metadataCache = app?.metadataCache;
+	if (!metadataCache || files.length === 0) return [];
 
 	const totalCounts = new Map<string, number>();
 	const casingCounts = new Map<string, Map<string, number>>();
 
 	for (const file of files) {
-		const cache = getFileCache.call(app.metadataCache, file);
+		const cache = metadataCache.getFileCache?.(file);
 		const fileTags = extractTagsFromCache(cache);
 		const seenInFile = new Set<string>();
 		const seenVariantInFile = new Set<string>();

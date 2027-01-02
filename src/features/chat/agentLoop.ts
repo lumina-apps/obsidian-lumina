@@ -27,15 +27,12 @@ import {
 	isTruncatedFinishReason,
 	stripMaskTokens,
 } from '../../shared/utils/llmTextSanitizer';
+import { type DedupedAttachmentFallback } from './promptBuilder';
 import {
-	ensureDedupedAttachmentsPresent,
-	type DedupedAttachmentFallback,
-} from './promptBuilder';
-import {
+	applyAgentLoopTokenBudget,
 	calculateHardInputTokenLimit,
 	calculateLoopInputTokenBudget,
 	estimateMessagesTokens,
-	pruneMessagesToTokenBudget,
 	truncateOversizedCurrentContext,
 } from './utils/agentContextPruner';
 import {
@@ -156,7 +153,13 @@ function logAgentRoundRequest(
 				? JSON.stringify(systemMsg.content)
 				: '';
 	const estimatedInputTokens = debugLogger.isEnabled
-		? estimateMessagesTokens(messagesForLLM, opts.providerType, chatOptions.tools, useTextTools)
+		? estimateMessagesTokens(
+			messagesForLLM,
+			opts.providerType,
+			chatOptions.tools,
+			useTextTools,
+			chatOptions.model,
+		)
 		: undefined;
 
 	const reasoningLog = formatReasoningForDebugLog(
@@ -271,51 +274,19 @@ export async function runAgentLoop(opts: AgentLoopOptions): Promise<AgentLoopRes
 			opts.providerType,
 			maxTokensForLog,
 		);
-		const pruneResult = pruneMessagesToTokenBudget(
-			messagesForLLM,
+		const pruneResult = applyAgentLoopTokenBudget({
+			messages: messagesForLLM,
 			initialMessageCount,
-			inputTokenBudget,
-			opts.providerType,
-			chatOptions.tools,
+			budgetTokens: inputTokenBudget,
+			providerType: opts.providerType,
+			modelId: chatOptions.model,
+			tools: chatOptions.tools,
 			useTextTools,
-		);
+			dedupedFallbacks: opts.dedupedCurrentAttachmentFallbacks,
+		});
 		if (pruneResult.pruned) {
 			messagesForLLM = pruneResult.messages;
 			initialMessageCount = pruneResult.loopStartIdx;
-			if (opts.dedupedCurrentAttachmentFallbacks?.length) {
-				const initialUserIdx = findInitialUserIdx(messagesForLLM, initialMessageCount);
-				if (initialUserIdx !== -1) {
-					const recovered = ensureDedupedAttachmentsPresent(
-						messagesForLLM,
-						opts.dedupedCurrentAttachmentFallbacks,
-						initialUserIdx,
-					);
-					if (recovered !== messagesForLLM) {
-						messagesForLLM = recovered;
-						const afterRecoveryTokens = estimateMessagesTokens(
-							messagesForLLM,
-							opts.providerType,
-							chatOptions.tools,
-							useTextTools,
-						);
-						// 첨부 복구 후 예산을 다시 초과하면 1회 재프루닝 수행
-						if (afterRecoveryTokens > inputTokenBudget) {
-							const rePruned = pruneMessagesToTokenBudget(
-								messagesForLLM,
-								initialMessageCount,
-								inputTokenBudget,
-								opts.providerType,
-								chatOptions.tools,
-								useTextTools,
-							);
-							if (rePruned.pruned) {
-								messagesForLLM = rePruned.messages;
-								initialMessageCount = rePruned.loopStartIdx;
-							}
-						}
-					}
-				}
-			}
 			debugLogger.logMcp(
 				'Context Prune',
 				`✂️ 에이전트 루프 컨텍스트 예산(${inputTokenBudget} tokens) 초과로 오래된 툴 결과를 압축/정리했습니다.`,
@@ -328,6 +299,7 @@ export async function runAgentLoop(opts: AgentLoopOptions): Promise<AgentLoopRes
 			opts.providerType,
 			chatOptions.tools,
 			useTextTools,
+			chatOptions.model,
 		);
 		if (currentEstimatedTokens > hardInputLimit) {
 			const initialUserIdx = findInitialUserIdx(messagesForLLM, initialMessageCount);
@@ -335,6 +307,7 @@ export async function runAgentLoop(opts: AgentLoopOptions): Promise<AgentLoopRes
 				messages: messagesForLLM,
 				hardLimitTokens: hardInputLimit,
 				providerType: opts.providerType,
+				modelId: chatOptions.model,
 				tools: chatOptions.tools,
 				useTextTools,
 				targetUserIdx: initialUserIdx !== -1 ? initialUserIdx : undefined,

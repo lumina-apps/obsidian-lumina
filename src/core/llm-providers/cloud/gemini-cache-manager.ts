@@ -3,7 +3,7 @@
  * Google Gemini Explicit Context Caching (/v1beta/cachedContents) 생명주기 관리
  */
 import { debugLogger } from '../../../shared/debugLogger';
-import { estimateTokens } from '../../../shared/utils/tokenEstimator';
+import { estimateTokens, getImageTokenEstimate } from '../../../shared/utils/tokenEstimator';
 import { requestUrlWithAbort } from '../provider-helpers';
 
 /** Gemini Explicit 캐시 기본 최소 추정 토큰 임계치 (Gemini 3 등 기본값) */
@@ -52,26 +52,24 @@ export interface ResolvedExplicitCache {
 
 /**
  * Gemini 모델별 Explicit Context Caching 최소 입력 토큰 임계치를 반환합니다.
- * - Gemini 2.5 Flash: 1,024토큰
- * - Gemini 2.5 Pro / 2.0 계열: 2,048토큰
+ * - Gemini 2.5 / 2.0 계열: 2,048토큰
  * - 그 외 (Gemini 3 등): 4,096토큰
  */
 export function getGeminiExplicitCacheMinTokens(model: string): number {
 	const clean = model.replace(/^models\//, '').toLowerCase();
-	if (clean.startsWith('gemini-2.5-flash')) return 1024;
-	if (clean.startsWith('gemini-2.5-pro') || clean.startsWith('gemini-2.0')) return 2048;
+	if (clean.startsWith('gemini-2.5') || clean.startsWith('gemini-2.0')) return 2048;
 	return GEMINI_EXPLICIT_CACHE_MIN_TOKENS;
 }
 
 /**
  * 모델이 Gemini Explicit Context Caching을 지원하는지 판별합니다.
- * Gemini 4 계열과 임베딩 모델은 Explicit 캐싱을 지원하지 않습니다(Implicit 전용 또는 미지원).
+ * Gemini 4 계열(`-4-` 없는 코드네임 포함)과 임베딩 모델은 Explicit 캐싱을 지원하지 않습니다(Implicit 전용 또는 미지원).
  */
 export function supportsGeminiExplicitCaching(model: string): boolean {
 	const clean = model.replace(/^models\//, '').toLowerCase();
 	if (!clean.startsWith('gemini-')) return false;
 	if (clean.includes('embedding')) return false;
-	if (/^gemini-4(?:$|[.-])/.test(clean)) return false;
+	if (/^gemini-(?:(?:[4-9]|\d{2})|helium|carbon|neon|hydrogen)(?:$|[-._])/.test(clean)) return false;
 	return true;
 }
 
@@ -139,6 +137,44 @@ function extractSystemToCacheParts(systemInstruction?: unknown): {
 }
 
 /**
+ * Gemini `contents` 배열의 토큰을 추정합니다.
+ * `inlineData`의 base64 문자열을 텍스트로 계산해 토큰이 폭증하는 문제를 방지하기 위해 이미지 추정치를 사용합니다.
+ */
+function estimateGeminiContentsTokens(contents: unknown[], model: string): number {
+	const imageTokens = getImageTokenEstimate('google', model);
+	let total = 0;
+
+	for (const content of contents) {
+		if (!content || typeof content !== 'object') {
+			total += estimateTokens(JSON.stringify(content), 'google', model);
+			continue;
+		}
+		const parts = (content as { parts?: unknown }).parts;
+		if (!Array.isArray(parts)) {
+			total += estimateTokens(JSON.stringify(content), 'google', model);
+			continue;
+		}
+		for (const part of parts) {
+			if (part && typeof part === 'object') {
+				const record = part as Record<string, unknown>;
+				if ('inlineData' in record && record.inlineData) {
+					total += imageTokens;
+					continue;
+				}
+				const keys = Object.keys(record);
+				if (keys.length === 1 && keys[0] === 'text' && typeof record.text === 'string') {
+					total += estimateTokens(record.text, 'google', model);
+					continue;
+				}
+			}
+			total += estimateTokens(JSON.stringify(part), 'google', model);
+		}
+	}
+
+	return total;
+}
+
+/**
  * 캐시 프리픽스(systemInstruction + tools + 선택적 prefix contents)와 tailContents를 분리합니다.
  * - Gemini `/v1beta/cachedContents`는 반드시 비어있지 않은 `contents` 배열이 필요합니다.
  * - systemInstruction + tools만으로 모델별 임계치 이상이면 `<context>` 또는 system 본문을 `cacheContents`로 분리해
@@ -164,8 +200,9 @@ export function splitForExplicitCache(
 		baseParts.tools = formattedTools;
 	}
 
+	let baseEstimated = 0;
 	if (Object.keys(baseParts).length > 0) {
-		const baseEstimated = estimateTokens(JSON.stringify(baseParts), 'google');
+		baseEstimated = estimateTokens(JSON.stringify(baseParts), 'google', model);
 		if (baseEstimated >= minTokens) {
 			const { cacheSystemInstruction, cacheContents } = extractSystemToCacheParts(systemInstruction);
 			return {
@@ -184,13 +221,7 @@ export function splitForExplicitCache(
 	const prefixContents = formattedContents.slice(0, -1);
 	const tailContents = formattedContents.slice(-1);
 
-	const cacheableParts: Record<string, unknown> = {
-		...baseParts,
-		contents: prefixContents,
-	};
-
-	const serialized = JSON.stringify(cacheableParts);
-	const estimated = estimateTokens(serialized, 'google');
+	const estimated = baseEstimated + estimateGeminiContentsTokens(prefixContents, model);
 	if (estimated < minTokens) {
 		return null;
 	}

@@ -1,6 +1,11 @@
 import { App, TFile, TFolder } from "obsidian";
 import type { ContextAttachment } from "../../../shared/types/chat.types";
-import { estimateTokens } from "../../../shared/utils/tokenEstimator";
+import {
+	DEFAULT_IMAGE_TOKEN_ESTIMATE,
+	estimateTokens,
+	getImageTokenEstimate,
+} from "../../../shared/utils/tokenEstimator";
+export { getImageTokenEstimate };
 import { isExcluded } from "../../../shared/utils/exclusions";
 
 export function splitProviderModel(val: string): [string, string] {
@@ -51,6 +56,8 @@ export interface EstimateInputTokensOptions {
 	maxTokenThreshold?: number;
 	/** 프로바이더별 텍스트/이미지 토큰 추정 가중치 적용용 타입 */
 	providerType?: string;
+	/** 모델 세대별 텍스트/이미지 토큰 추정 및 멀티벤더 추론용 모델 ID */
+	modelId?: string;
 	/** 장기메모리 등 추가 시스템 프롬프트 예상 토큰 수 */
 	extraSystemTokens?: number;
 }
@@ -106,31 +113,14 @@ export function calculateFolderSize(
 	return { size: totalSize, isOverLimit };
 }
 
-export const IMAGE_TOKEN_ESTIMATE = 1_600;
-const IMAGE_EXTENSIONS_SET = new Set(["png", "jpg", "jpeg", "webp", "gif"]);
+export const IMAGE_TOKEN_ESTIMATE = DEFAULT_IMAGE_TOKEN_ESTIMATE;
+const IMAGE_EXTENSIONS_SET = new Set(["png", "jpg", "jpeg", "webp", "gif", "heic", "heif"]);
 const BINARY_DOC_EXTENSIONS_SET = new Set(["pdf", "docx", "xlsx", "xls", "pptx", "epub"]);
-
-/**
- * 프로바이더별 공식 비전 토큰 산출 기준에 따른 이미지당 예상 토큰을 반환합니다.
- * - OpenAI (`openai`, `cli-codex`): High Detail 4타일 기준 85 + 170 * 4 = 765
- * - Google Gemini (`google`, `cli-antigravity`): 타일(768px) 기준 258 * 3 = 774
- * - Anthropic Claude 및 기본값: 1568px 리사이즈 상한 기준 1,600
- */
-export function getImageTokenEstimate(providerType?: string): number {
-	if (!providerType) return IMAGE_TOKEN_ESTIMATE;
-	const normalized = providerType.toLowerCase();
-	if (normalized === "openai" || normalized === "cli-codex") {
-		return 765;
-	}
-	if (normalized === "google" || normalized === "cli-antigravity") {
-		return 774;
-	}
-	return IMAGE_TOKEN_ESTIMATE;
-}
 
 /**
  * 파일 크기(바이트)와 확장자를 기반으로 대략적인 텍스트 토큰을 추정합니다.
  * 압축 컨테이너 기반 바이너리 문서(PDF/Office)는 원시 바이트 대비 실제 추출 텍스트 비중이 낮으므로 보정합니다.
+ * Lumina는 PDF 등 바이너리 문서를 네이티브 멀티모달이 아닌 로컬 텍스트 추출(DocumentParserRouter) 후 전달하므로 텍스트 토큰 기준으로 추정합니다.
  */
 function estimateTokensFromFileSize(size: number, ext: string): number {
 	if (BINARY_DOC_EXTENSIONS_SET.has(ext)) {
@@ -150,15 +140,16 @@ export function estimateInputTokensDetails(options: EstimateInputTokensOptions):
 		getFolderSize,
 		maxTokenThreshold = 100_000,
 		providerType,
+		modelId,
 		extraSystemTokens = 0,
 	} = options;
 
-	const imageTokenEstimate = getImageTokenEstimate(providerType);
+	const imageTokenEstimate = getImageTokenEstimate(providerType, modelId);
 	let tokens = 0;
 	let isOverLimit = false;
 
 	if (inputText.trim()) {
-		tokens += estimateTokens(inputText, providerType);
+		tokens += estimateTokens(inputText, providerType, modelId);
 	}
 
 	for (const att of attachments) {
@@ -171,7 +162,7 @@ export function estimateInputTokensDetails(options: EstimateInputTokensOptions):
 			if (att.content.startsWith("data:image/")) {
 				tokens += imageTokenEstimate;
 			} else {
-				tokens += estimateTokens(att.content, providerType);
+				tokens += estimateTokens(att.content, providerType, modelId);
 			}
 		} else if (att.path && (att.type === "file" || att.type === "active_note" || att.type === "canvas")) {
 			const ext = att.path.split(".").pop()?.toLowerCase() || "";
@@ -219,7 +210,7 @@ export function estimateInputTokensDetails(options: EstimateInputTokensOptions):
 	}
 
 	if (tokens > 0 && systemPrompt?.trim()) {
-		tokens += estimateTokens(systemPrompt, providerType);
+		tokens += estimateTokens(systemPrompt, providerType, modelId);
 	}
 
 	if (tokens > 0 && extraSystemTokens > 0) {

@@ -572,4 +572,50 @@ describe('splitLlmExecutor', () => {
 		expect((parts[0].text ?? '').length).toBeLessThan(hugeAtt.length);
 		expect(parts[1].type).toBe('image_url');
 	});
+
+	it('auto_summary 설정 시 Split 슬롯 실행은 contextWindowTurns(turns 모드)로 폴백해 오래된 턴을 제외한다', async () => {
+		const chatMock = vi.fn().mockResolvedValue({ content: 'ok', finishReason: 'stop' });
+		vi.spyOn(providerFactory, 'createProvider').mockReturnValue({
+			providerId: 'openai',
+			listModels: vi.fn(),
+			chat: chatMock,
+			stream: vi.fn(),
+			embed: vi.fn(),
+		});
+
+		await executeSplitSlotCall({
+			slot: { slotId: 's1', label: 'A', providerId: 'p1', modelId: 'gpt-4o' },
+			providerConfig: {
+				id: 'p1',
+				type: 'openai',
+				credential: 'sk-test',
+				availableModels: ['gpt-4o'],
+				isVerified: true,
+			},
+			userText: 'q4',
+			history: [
+				{ id: 'u1', role: 'user', content: 'q1', isStreaming: false, timestamp: 1 },
+				{ id: 'a1', role: 'assistant', content: 'a1', isStreaming: false, timestamp: 2 },
+				{ id: 'u2', role: 'user', content: 'q2', isStreaming: false, timestamp: 3 },
+				{ id: 'a2', role: 'assistant', content: 'a2', isStreaming: false, timestamp: 4 },
+				{ id: 'u3', role: 'user', content: 'q3', isStreaming: false, timestamp: 5 },
+				{ id: 'a3', role: 'assistant', content: 'a3', isStreaming: false, timestamp: 6 },
+			],
+			sharedContext: makeSharedContext(),
+			chatSettings: {
+				...DEFAULT_SETTINGS.chat,
+				streaming: false,
+				memoryMethod: 'auto_summary',
+				contextWindowTurns: 2,
+			},
+			onChunkFlush: vi.fn(),
+		});
+
+		const sent = chatMock.mock.calls[0][0] as Array<{ role: string; content: string }>;
+		expect(sent.map((m) => m.content)).not.toContain('q1');
+		expect(sent.map((m) => m.content)).not.toContain('a1');
+		expect(sent.map((m) => m.content)).toContain('q2');
+		expect(sent.map((m) => m.content)).toContain('q3');
+		expect(sent.map((m) => m.content)).toContain('q4');
+	});
 });

@@ -11,7 +11,7 @@
 import { t } from '../../shared/locales/helpers';
 import type LuminaPlugin from '../../main';
 import { createDefaultProject } from '../../shared/types/project.types';
-import type { WebSearchProviderConfig, WebSearchProviderType } from '../../shared/types/settings.types';
+import type { WebSearchProviderConfig } from '../../shared/types/settings.types';
 import { isWebSearchProviderConfigured } from '../../shared/utils/webSearchConfig';
 
 /** 마이그레이션 대상인 구버전 chat 설정 타입 */
@@ -229,7 +229,7 @@ export function migrateWebSearch(plugin: LuminaPlugin): boolean {
 		const configuredFallback = plugin.settings.webSearch.providers.find(
 			(p) => p.type !== 'searxng' && SUPPORTED_WEB_SEARCH_TYPES.has(p.type) && isWebSearchProviderConfigured(p),
 		);
-		plugin.settings.webSearch.activeProviderId = (configuredFallback?.type ?? 'tavily') as WebSearchProviderType;
+		plugin.settings.webSearch.activeProviderId = configuredFallback?.type ?? 'tavily';
 		modified = true;
 	}
 

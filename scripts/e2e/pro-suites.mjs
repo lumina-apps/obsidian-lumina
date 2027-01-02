@@ -1032,7 +1032,7 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 						await new Promise((r) => setTimeout(r, 60));
 					}
 
-					const onElapsed = lumina.voiceNoteManager?.recorder?.callbacks?.onElapsed;
+					const onElapsed = lumina.voiceNoteManager?.recordingController?.recorder?.callbacks?.onElapsed;
 					if (typeof onElapsed !== 'function') {
 						return { success: false, reason: 'recorder.callbacks.onElapsed unavailable' };
 					}
@@ -1052,7 +1052,7 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 					const extendedBannerOk = Boolean(document.querySelector('.lumina-voice-limit-banner.is-over-limit'));
 					const extendedTimerOk = Boolean(document.querySelector('.lumina-voice-timer.is-over-limit'));
 					const extendedNoticeOk = document.querySelectorAll('.notice').length > 0;
-					const stillRecordingOk = Boolean(document.querySelector('.lumina-voice-pill')) && Boolean(lumina.voiceNoteManager?.recorder);
+					const stillRecordingOk = Boolean(document.querySelector('.lumina-voice-pill')) && Boolean(lumina.voiceNoteManager?.recordingController?.recorder);
 
 					// 실제 오디오 프레임 수집 후 중지/전사
 					await new Promise((r) => setTimeout(r, 850));
@@ -4163,7 +4163,7 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 						const cDead = Date.now() + 3500;
 						await new Promise((r) => setTimeout(r, 2200));
 						while (Date.now() < cDead) {
-							if ((lumina?.voiceNoteManager?.recorder?.recordedChunks?.length || 0) > 0) break;
+							if ((lumina?.voiceNoteManager?.recordingController?.recorder?.recordedChunks?.length || 0) > 0) break;
 							await new Promise((r) => setTimeout(r, 100));
 						}
 						// Stop & Process 클릭!
@@ -4417,7 +4417,7 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 						const cDead = Date.now() + 3500;
 						await new Promise((r) => setTimeout(r, 2200));
 						while (Date.now() < cDead) {
-							if ((lumina?.voiceNoteManager?.recorder?.recordedChunks?.length || 0) > 0) break;
+							if ((lumina?.voiceNoteManager?.recordingController?.recorder?.recordedChunks?.length || 0) > 0) break;
 							await new Promise((r) => setTimeout(r, 100));
 						}
 						document.querySelector('.lumina-voice-studio .lumina-vs-recorder__controls button.is-primary')?.click();
@@ -4894,7 +4894,7 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 						const cDead = Date.now() + 3500;
 						await new Promise((r) => setTimeout(r, 2200));
 						while (Date.now() < cDead) {
-							if ((lumina?.voiceNoteManager?.recorder?.recordedChunks?.length || 0) > 0) break;
+							if ((lumina?.voiceNoteManager?.recordingController?.recorder?.recordedChunks?.length || 0) > 0) break;
 							await new Promise((r) => setTimeout(r, 100));
 						}
 
@@ -5941,12 +5941,12 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 					const cDead = Date.now() + 3800;
 					await new Promise((r) => setTimeout(r, 2200));
 					while (Date.now() < cDead) {
-						if ((lumina?.voiceNoteManager?.recorder?.recordedChunks?.length || 0) > 0) break;
+						if ((lumina?.voiceNoteManager?.recordingController?.recorder?.recordedChunks?.length || 0) > 0) break;
 						await new Promise((r) => setTimeout(r, 100));
 					}
-					const chunksBefore = lumina?.voiceNoteManager?.recorder?.recordedChunks?.length || 0;
+					const chunksBefore = lumina?.voiceNoteManager?.recordingController?.recorder?.recordedChunks?.length || 0;
 					const primaryText = document.querySelector('.lumina-voice-controls .lumina-voice-btn--primary')?.textContent?.trim() || '';
-					const targetBeforeStop = lumina?.voiceNoteManager?.targetFile?.path ?? null;
+					const targetBeforeStop = lumina?.voiceNoteManager?.targetBridge?.getTargetFile?.()?.path ?? null;
 					const activeAtStop = app.workspace.getActiveFile()?.path ?? null;
 					document.querySelector('.lumina-voice-controls .lumina-voice-btn--primary')?.click();
 					const saveDead = Date.now() + 8000;
@@ -6028,7 +6028,7 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 					const cDead2 = Date.now() + 3800;
 					await new Promise((r) => setTimeout(r, 1000));
 					while (Date.now() < cDead2) {
-						if ((lumina?.voiceNoteManager?.recorder?.recordedChunks?.length || 0) > 0) break;
+						if ((lumina?.voiceNoteManager?.recordingController?.recorder?.recordedChunks?.length || 0) > 0) break;
 						await new Promise((r) => setTimeout(r, 100));
 					}
 					document.querySelector('.lumina-voice-controls .lumina-voice-btn--primary')?.click();

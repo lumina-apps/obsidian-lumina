@@ -50,11 +50,7 @@ function throwIfAborted(signal?: AbortSignal): void {
 /** 다음 매크로태스크로 양보해 메인 스레드 UI 응답성을 유지합니다. */
 function yieldToEventLoop(): Promise<void> {
 	return new Promise((resolve) => {
-		if (typeof window !== 'undefined' && typeof window.setTimeout === 'function') {
-			window.setTimeout(resolve, 0);
-		} else {
-			setTimeout(resolve, 0);
-		}
+		window.setTimeout(resolve, 0);
 	});
 }
 

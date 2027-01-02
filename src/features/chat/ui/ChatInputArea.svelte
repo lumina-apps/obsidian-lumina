@@ -259,6 +259,7 @@
 		getActiveFileInfo: () => activeFileInfo,
 		getSystemPrompt: () => activeSystemPrompt?.content,
 		getSelectedProviderType: () => selectedProviderType,
+		getSelectedModelId: () => selectedModelId,
 		getMemoryEnabled: () => Boolean($settingsStore?.memory?.enabled),
 		getMemoryVersion: () => $memorySnapshotVersion,
 		getMemoryPrefs: () => $settingsStore?.memory,

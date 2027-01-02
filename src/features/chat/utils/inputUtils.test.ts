@@ -345,7 +345,7 @@ describe("inputUtils", () => {
 			expect(withSys.tokens).toBeGreaterThan(withoutSys.tokens);
 		});
 
-		it("should apply provider-specific image token estimates (OpenAI 765, Google 774, Anthropic 1600)", () => {
+		it("should apply provider-specific and model-generation image token estimates", () => {
 			const imgAttachment = [
 				{
 					type: "file" as const,
@@ -354,8 +354,26 @@ describe("inputUtils", () => {
 				},
 			];
 			expect(estimateInputTokensDetails({ inputText: "", attachments: imgAttachment, providerType: "openai" }).tokens).toBe(765);
-			expect(estimateInputTokensDetails({ inputText: "", attachments: imgAttachment, providerType: "google" }).tokens).toBe(774);
+			expect(estimateInputTokensDetails({ inputText: "", attachments: imgAttachment, providerType: "google" }).tokens).toBe(1120);
 			expect(estimateInputTokensDetails({ inputText: "", attachments: imgAttachment, providerType: "anthropic" }).tokens).toBe(1600);
+
+			expect(estimateInputTokensDetails({ inputText: "", attachments: imgAttachment, providerType: "openai", modelId: "gpt-6-astra" }).tokens).toBe(2500);
+			expect(estimateInputTokensDetails({ inputText: "", attachments: imgAttachment, providerType: "anthropic", modelId: "claude-opus-5-5" }).tokens).toBe(3000);
+			expect(estimateInputTokensDetails({ inputText: "", attachments: imgAttachment, providerType: "google", modelId: "gemini-2.5-pro" }).tokens).toBe(1548);
+		});
+
+		it("should treat heic/heif vault attachments as images instead of dividing file size by 3", () => {
+			const res = estimateInputTokensDetails({
+				inputText: "",
+				attachments: [
+					{ type: "file", name: "photo.heic", path: "attachments/photo.heic" },
+					{ type: "file", name: "shot.heif", path: "attachments/shot.heif" },
+				],
+				providerType: "anthropic",
+				modelId: "claude-opus-5-5",
+				getFileSize: () => 3_000_000,
+			});
+			expect(res.tokens).toBe(6000);
 		});
 
 		it("should damp binary document (PDF) size-based token estimation to avoid container overhead inflation", () => {

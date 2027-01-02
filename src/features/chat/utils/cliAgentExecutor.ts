@@ -1,3 +1,4 @@
+import { Notice } from 'obsidian';
 import type { LLMProviderConfig } from '../../../shared/types/settings.types';
 import type { TokenUsage } from '../../../shared/types/llm.types';
 import type {
@@ -27,6 +28,7 @@ import {
 	activeCliExecution,
 	getMessages,
 } from '../../../core/store/chatStore';
+import { applyNonToolTokenBudget } from './agentContextPruner';
 import type { ResolvedContext } from './contextBuilder';
 import type LuminaPlugin from '../../../main';
 import { joinSystemPath } from '../../../shared/utils/fileUtils';
@@ -228,15 +230,45 @@ export async function executeCliAgentCall(
 	const isAgentEnabled = true;
 	const agentExecutionMode = chatSettings?.agentExecutionMode ?? 'read';
 
-	const { prompt, contextFiles, nonImageFiles } = prepareCliAgentPrompt(plugin, ctx, cwd);
+	const maxOutputTokens = chatSettings?.maxOutputTokens ?? 4096;
+	const budgetResult = applyNonToolTokenBudget({
+		messages: ctx.llmMessages,
+		modelId: resolvedModelId,
+		providerType: providerConfig.type,
+		maxOutputTokens,
+		dedupedFallbacks: ctx.dedupedCurrentAttachmentFallbacks,
+	});
+	const effectiveMessages = budgetResult.messages;
+	if (budgetResult.pruned) {
+		debugLogger.logWarn(
+			'cli-agent',
+			`CLI 에이전트 컨텍스트 예산(${budgetResult.inputTokenBudget} tokens) 초과로 오래된 대화 턴을 제거했습니다.`,
+		);
+	}
+	if (budgetResult.hardTruncated) {
+		debugLogger.logWarn(
+			'cli-agent',
+			`CLI 에이전트 컨텍스트가 모델 물리 한도(${budgetResult.hardInputLimit} tokens)를 초과해 첨부 본문을 절단했습니다 (약 ${budgetResult.estimatedInputTokens} tokens).`,
+		);
+		new Notice(t('uiMessages.contextTruncatedForModel', { model: resolvedModelId }));
+	} else if (budgetResult.stillOverBudget) {
+		debugLogger.logWarn(
+			'cli-agent',
+			`CLI 에이전트 컨텍스트가 권장 예산(${budgetResult.inputTokenBudget} tokens)을 초과합니다: 약 ${budgetResult.estimatedInputTokens} tokens`,
+		);
+	}
+
+	const { prompt, contextFiles, nonImageFiles } = prepareCliAgentPrompt(
+		plugin,
+		{ ...ctx, llmMessages: effectiveMessages },
+		cwd,
+	);
 
 	const startTime = Date.now();
-	const estimatedInputTokens = ctx.llmMessages.reduce((acc, m) => {
-		const c = typeof m.content === 'string' ? m.content : JSON.stringify(m.content);
-		return acc + estimateTokens(c, providerConfig.type);
-	}, 0);
+	// 경로 접근 정책/첨부 목록 프리픽스까지 포함된 최종 전송 프롬프트 기준으로 추정 토큰 계산
+	const estimatedInputTokens = estimateTokens(prompt, providerConfig.type, resolvedModelId);
 
-	const systemMsg = ctx.llmMessages.find((m) => m.role === 'system');
+	const systemMsg = effectiveMessages.find((m) => m.role === 'system');
 	const resolvedSystemPrompt =
 		typeof systemMsg?.content === 'string' && systemMsg.content.trim()
 			? systemMsg.content
@@ -246,10 +278,10 @@ export async function executeCliAgentCall(
 		provider: providerConfig.type,
 		model: resolvedModelId,
 		temperature: chatSettings?.temperature ?? 0.7,
-		maxTokens: chatSettings?.maxOutputTokens ?? 4096,
+		maxTokens: maxOutputTokens,
 		stream: true,
 		systemPrompt: resolvedSystemPrompt,
-		messages: formatMessagesForDebugLog(ctx.llmMessages),
+		messages: formatMessagesForDebugLog(effectiveMessages),
 		estimatedInputTokens,
 		...(ctx.ragChunksForLog ? { ragChunks: ctx.ragChunksForLog } : {}),
 	});

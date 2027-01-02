@@ -217,7 +217,6 @@ export async function resolveTurnAttachments(
 	const historyTurnAttachmentContexts: Record<string, string> = {};
 	const historyAttParts: string[] = [];
 	let usedHistoryChars = 0;
-	let historyWasTruncated = false;
 	const historyFailedSet = new Set<string>();
 
 	for (const turn of recentUserTurns) {
@@ -248,7 +247,6 @@ export async function resolveTurnAttachments(
 
 		// 누적 상한 도달 후에는 불필요한 디스크 읽기와 RAG excludePaths 오염을 막기 위해 즉시 중단
 		if (usedHistoryChars >= MAX_HISTORY_ATTACHMENT_CHARS) {
-			historyWasTruncated = true;
 			break;
 		}
 
@@ -287,6 +285,17 @@ export async function resolveTurnAttachments(
 			continue;
 		}
 
+		// 상한을 초과해 절단되는 턴은 RAG excludePaths·중복 제외 대상에 등록하지 않아 문맥 유실을 방지
+		if (usedHistoryChars + turnAttText.length > MAX_HISTORY_ATTACHMENT_CHARS) {
+			const remaining = MAX_HISTORY_ATTACHMENT_CHARS - usedHistoryChars;
+			if (remaining > 0) {
+				const truncated = turnAttText.slice(0, remaining) + '\n\n... (이전 턴 첨부 컨텍스트 일부 생략됨)';
+				historyTurnAttachmentContexts[turn.id] = truncated;
+				historyAttParts.push(truncated);
+			}
+			break;
+		}
+
 		for (let i = 0; i < turnAtts.length; i++) {
 			const att = turnAtts[i];
 			const key = turnAttKeys[i];
@@ -304,17 +313,6 @@ export async function resolveTurnAttachments(
 			});
 		}
 
-		if (usedHistoryChars + turnAttText.length > MAX_HISTORY_ATTACHMENT_CHARS) {
-			historyWasTruncated = true;
-			const remaining = MAX_HISTORY_ATTACHMENT_CHARS - usedHistoryChars;
-			if (remaining > 0) {
-				const truncated = turnAttText.slice(0, remaining) + '\n\n... (이전 턴 첨부 컨텍스트 일부 생략됨)';
-				historyTurnAttachmentContexts[turn.id] = truncated;
-				historyAttParts.push(truncated);
-			}
-			break;
-		}
-
 		historyTurnAttachmentContexts[turn.id] = turnAttText;
 		historyAttParts.push(turnAttText);
 		usedHistoryChars += turnAttText.length;
@@ -327,12 +325,12 @@ export async function resolveTurnAttachments(
 		isSoleAttachment: boolean;
 		attachment: ContextAttachment;
 	}> = [];
-	// 과거 턴에 온전히 포함된 동일 버전(mtime 일치) 볼트 노트/캔버스만 중복 제외 (수정·잘림·실패·스냅샷은 현재 턴 유지)
+	// 과거 턴에 절단 없이 온전히 포함된 동일 버전(mtime 일치) 볼트 노트/캔버스만 중복 제외 (수정·실패·스냅샷은 현재 턴 유지)
 	const currentAttachmentsToRead = attachmentsForDirectRead.filter(att => {
 		if (att.type === 'selection' || att.type === 'external_file') {
 			return true;
 		}
-		if (historyWasTruncated || historyFailedSet.has(att.name)) {
+		if (historyFailedSet.has(att.name)) {
 			return true;
 		}
 		const key = getHistoryAttachmentKey(att);

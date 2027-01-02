@@ -98,10 +98,12 @@ export async function executeSplitSlotCall(
 		);
 	}
 
-	// Split 모드에서는 파일 수정 에이전트 도구를 사용하지 않으므로 읽기전용 안내 프롬프트 주입을 생략
+	// Split 모드에서는 파일 수정 에이전트 도구를 사용하지 않으므로 읽기전용 안내 프롬프트 주입을 생략하고,
+	// 자동 요약이 없으므로 auto_summary 설정 시 contextWindowTurns(turns 모드)로 폴백합니다.
 	const effectiveChatSettings: ChatSettings = {
 		...chatSettings,
 		agentExecutionMode: 'edit',
+		memoryMethod: chatSettings.memoryMethod === 'auto_summary' ? 'turns' : chatSettings.memoryMethod,
 	};
 
 	const useSystemAttachment =

@@ -261,6 +261,10 @@ describe('modelUtils', () => {
 				expect(getModelContextLimit('gemini-1.5-pro')).toBe(1000000);
 				expect(getModelContextLimit('gemini-2.0-flash')).toBe(1000000);
 				expect(getModelContextLimit('gemini-3')).toBe(1000000);
+				expect(getModelContextLimit('gemini-helium')).toBe(1000000);
+				expect(getModelContextLimit('google/gemini-helium')).toBe(1000000);
+				expect(getModelContextLimit('gemini-carbon')).toBe(1000000);
+				expect(getModelContextLimit('qwen/qwen3.8-27b')).toBe(128000);
 				expect(getModelContextLimit('deepseek-chat')).toBe(128000);
 				expect(getModelContextLimit('deepseek-v4-pro')).toBe(1000000);
 				expect(getModelContextLimit('deepseek-flash')).toBe(1000000);
@@ -384,8 +388,16 @@ describe('modelUtils', () => {
 	});
 
 	describe('isVisionUnsupportedModel', () => {
-		it('DeepSeek은 비전 미지원이고 Groq은 모델 단위로 비전 지원 여부를 판별한다', () => {
+		it('DeepSeek과 Groq은 모델 단위로 비전 지원 여부를 판별한다', () => {
+			// DeepSeek 비전 모델 허용 / 미지원 모델 차단
+			expect(isVisionUnsupportedModel('deepseek', 'deepseek-flash')).toBe(false);
+			expect(isVisionUnsupportedModel('deepseek', 'deepseek-v4-flash')).toBe(false);
+			expect(isVisionUnsupportedModel('deepseek', 'deepseek-v4.1-flash')).toBe(false);
+			expect(isVisionUnsupportedModel('deepseek', 'deepseek-vl')).toBe(false);
 			expect(isVisionUnsupportedModel('deepseek', 'deepseek-v4-pro')).toBe(true);
+			expect(isVisionUnsupportedModel('deepseek', 'deepseek-chat')).toBe(true);
+			expect(isVisionUnsupportedModel('deepseek', 'deepseek-reasoner')).toBe(true);
+			expect(isVisionUnsupportedModel('deepseek', undefined)).toBe(true);
 			expect(isVisionUnsupportedModel('openai', 'gpt-4o')).toBe(false);
 
 			// Groq 비전 모델 허용

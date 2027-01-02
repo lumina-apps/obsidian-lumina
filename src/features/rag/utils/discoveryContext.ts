@@ -69,7 +69,8 @@ function collectNormalizedTags(
 		if (cleaned) tags.add(cleaned);
 	};
 
-	const fmTags = cache?.frontmatter?.tags;
+	const fm: Record<string, unknown> | undefined = cache?.frontmatter;
+	const fmTags = fm?.tags;
 	if (Array.isArray(fmTags)) {
 		for (const item of fmTags) {
 			if (typeof item === 'string') addTag(item);
@@ -141,7 +142,7 @@ function buildTitleFallbackQuery(
 	}
 
 	const fmMeta = rawContent ? extractFrontmatterMetadata(rawContent) : {};
-	const fm = cache?.frontmatter as Record<string, unknown> | undefined;
+	const fm: Record<string, unknown> | undefined = cache?.frontmatter;
 
 	const fmTitle = typeof fm?.title === 'string' ? fm.title : fmMeta.title;
 	if (fmTitle) {

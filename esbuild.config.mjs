@@ -201,9 +201,10 @@ async function postProcessWorkerBundle() {
 	}
 
 	// Compress worker code and output to shared core workerCode.ts
+	// workerCode.ts는 src/에 생성되는 파일이므로 Base91 특수문자(?<=, ?<!)로 인한 iOS lookbehind 정적 분석 오탐을 방지하기 위해 Base64를 사용합니다.
 	const finalCode = readFileSync(outPath);
 	const compressed = zlib.deflateSync(finalCode, { level: 9 });
-	const encoded = encodeBase91(compressed);
+	const encoded = compressed.toString('base64');
 	const workerCodeTsPath = join(process.cwd(), 'src', 'core', 'worker', 'workerCode.ts');
 	mkdirSync(dirname(workerCodeTsPath), { recursive: true });
 	writeFileSync(

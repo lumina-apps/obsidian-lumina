@@ -625,7 +625,8 @@ describe('contextBuilder - prepareSharedTurnContext', () => {
 			cacheSessionKey: 'sess-limit-30k',
 		});
 
-		expect(res.historyAttachmentsRestored).toBe(1);
+		expect(res.historyAttachmentsRestored).toBe(0);
+		expect(res.historyTurnAttachmentContexts?.u1).toContain('이전 턴 첨부 컨텍스트 일부 생략됨');
 		expect(res.historyTurnAttachmentContexts?.u2).toBeUndefined();
 		expect(buildSpy).not.toHaveBeenCalledWith(
 			mockPlugin.app,
@@ -633,9 +634,10 @@ describe('contextBuilder - prepareSharedTurnContext', () => {
 			mockPlugin,
 			{ skipFolders: true },
 		);
+		// 상한 초과로 잘린 과거 첨부는 RAG excludePaths에서 제외되어 검색 누락을 방지해야 함
 		expect(ragSpy).toHaveBeenCalledWith(
 			expect.objectContaining({
-				excludePaths: ['big.md'],
+				excludePaths: undefined,
 			}),
 		);
 
@@ -835,5 +837,100 @@ describe('contextBuilder - prepareSharedTurnContext', () => {
 		expect(buildSpy).toHaveBeenCalledTimes(3);
 
 		buildSpy.mockRestore();
+	});
+
+	it('과거 2번째 턴 첨부만 30K 초과로 절단되면 잘린 2번째 턴은 excludePaths·중복 제외에서 빠지고 온전한 1번째 턴은 유지된다', async () => {
+		indexingState.set({ status: 'ready', totalFiles: 0, processedFiles: 0 });
+		const mtimes = new Map<string, number>([
+			['t1.md', 100],
+			['t2.md', 200],
+		]);
+		const contents = new Map<string, string>([
+			['t1.md', 'FULL_T1'],
+			['t2.md', 'X'.repeat(30_500)],
+		]);
+		const buildSpy = vi.spyOn(ChatAttachmentHandler, 'buildAttachmentContext').mockImplementation(
+			async (_app, atts) => ({
+				attachmentContext: atts.map((a) => contents.get(a.path) ?? '').join('\n'),
+				multimodalImages: [],
+				failedAttachments: [],
+			}),
+		);
+		const ragSpy = vi.spyOn(ragSearchHelper, 'performRagSearch').mockResolvedValue({
+			ragContext: undefined,
+			ragChunksForLog: undefined,
+		});
+
+		const mockPlugin = {
+			app: {
+				vault: {
+					configDir: '.obsidian',
+					getAbstractFileByPath: (path: string) => ({ path, stat: { mtime: mtimes.get(path) ?? 0 } }),
+				},
+				workspace: { getActiveFile: () => null },
+			},
+			settings: {
+				chat: { includeActiveNote: false, historyPath: 'Lumina Exports', customPrompts: [] },
+				connections: { providers: [] },
+			},
+			indexer: { indexedParentChunks: [] },
+		} as unknown as LuminaPlugin;
+
+		const att1 = { type: 'file' as const, name: 't1.md', path: 't1.md' };
+		const att2 = { type: 'file' as const, name: 't2.md', path: 't2.md' };
+		const res = await prepareSharedTurnContext({
+			plugin: mockPlugin,
+			userText: '재질문',
+			updatedAttachments: [att1, att2],
+			history: [
+				{ id: 'u1', role: 'user', content: '턴1', timestamp: 1, isStreaming: false, attachments: [att1] },
+				{ id: 'a1', role: 'assistant', content: '답1', timestamp: 2, isStreaming: false },
+				{ id: 'u2', role: 'user', content: '턴2', timestamp: 3, isStreaming: false, attachments: [att2] },
+				{ id: 'a2', role: 'assistant', content: '답2', timestamp: 4, isStreaming: false },
+			],
+			ragSettings: { ...DEFAULT_SETTINGS.rag },
+			ragEnabled: true,
+			useRagContext: true,
+			cacheSessionKey: 'sess-partial-truncate',
+		});
+
+		// t1은 온전히 반영되어 중복 제외되고(현재 턴 미읽기), t2는 잘렸으므로 현재 턴에서 원문 재읽기
+		expect(res.historyAttachmentsRestored).toBe(1);
+		expect(res.historyTurnAttachmentContexts?.u1).toBe('FULL_T1');
+		expect(res.historyTurnAttachmentContexts?.u2).toContain('이전 턴 첨부 컨텍스트 일부 생략됨');
+		expect(res.currentTurnAttachmentContext).toBe('X'.repeat(30_500));
+		expect(buildSpy).toHaveBeenLastCalledWith(mockPlugin.app, [att2], mockPlugin, { skipFolders: false });
+		// 잘린 과거 턴 t2는 historyTextAttachments에서 빠지지만 현재 턴 재첨부(updatedAttachments)로 직접 읽혔으므로 excludePaths에 t1·t2 모두 포함됨
+		expect(ragSpy).toHaveBeenCalledWith(
+			expect.objectContaining({
+				excludePaths: expect.arrayContaining(['t1.md', 't2.md']),
+			}),
+		);
+
+		// 현재 턴에 아무것도 재첨부하지 않으면 잘린 t2만 RAG excludePaths에서 빠지고 t1만 유지되어야 함
+		ragSpy.mockClear();
+		await prepareSharedTurnContext({
+			plugin: mockPlugin,
+			userText: '질문',
+			updatedAttachments: [],
+			history: [
+				{ id: 'u1', role: 'user', content: '턴1', timestamp: 1, isStreaming: false, attachments: [att1] },
+				{ id: 'a1', role: 'assistant', content: '답1', timestamp: 2, isStreaming: false },
+				{ id: 'u2', role: 'user', content: '턴2', timestamp: 3, isStreaming: false, attachments: [att2] },
+				{ id: 'a2', role: 'assistant', content: '답2', timestamp: 4, isStreaming: false },
+			],
+			ragSettings: { ...DEFAULT_SETTINGS.rag },
+			ragEnabled: true,
+			useRagContext: true,
+			cacheSessionKey: 'sess-partial-truncate',
+		});
+		expect(ragSpy).toHaveBeenCalledWith(
+			expect.objectContaining({
+				excludePaths: ['t1.md'],
+			}),
+		);
+
+		buildSpy.mockRestore();
+		ragSpy.mockRestore();
 	});
 });

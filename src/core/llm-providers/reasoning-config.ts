@@ -347,16 +347,16 @@ function cleanGeminiModelName(model: string): string {
 	return model.replace(/^models\//i, '').trim();
 }
 
-/** Gemini 4.x+ 세대 (`minimal` 미지원, `low`~`xhigh` 지원) 판별 */
+/** Gemini 4.x+ 세대 (`minimal` 미지원, `low`~`xhigh` 지원) 판별 — `-4-` 없는 코드네임 포함 */
 export function isGemini4PlusModel(cleanModel: string): boolean {
-	return /^gemini-(?:[4-9]|\d{2})(?:[-._]|$)/i.test(cleanModel);
+	return /^gemini-(?:(?:[4-9]|\d{2})|helium|carbon|neon|hydrogen)(?:[-._]|$)/i.test(cleanModel);
 }
 
 /** Gemini 3.x / 4.x+ 세대 (`thinkingLevel` 사용) 판별 */
 export function isGemini3PlusModel(model: string): boolean {
 	const clean = cleanGeminiModelName(model);
 	if (!clean || GEMINI_NON_CHAT_REGEX.test(clean)) return false;
-	return /^gemini-(?:[3-9]|\d{2})(?:[-._]|$)/i.test(clean);
+	return isGemini4PlusModel(clean) || /^gemini-3(?:[-._]|$)/i.test(clean);
 }
 
 /** Gemini 2.5 세대 (`thinkingBudget` 사용) 판별 */

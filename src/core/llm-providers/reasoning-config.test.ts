@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
+	isGemini3PlusModel,
+	isGemini4PlusModel,
 	resolveOpenAIReasoningEffort,
 	resolveAnthropicThinking,
 	resolveGeminiThinkingConfig,
@@ -234,6 +236,17 @@ describe('reasoning-config', () => {
 				includeThoughts: true,
 			});
 			expect(resolveGeminiThinkingConfig('gemini-4-neon', { effort: 'max' })).toEqual({
+				thinkingLevel: 'xhigh',
+				includeThoughts: true,
+			});
+
+			// `-4-` 없는 Gemini 4 코드네임도 동일하게 처리
+			expect(isGemini4PlusModel('gemini-helium')).toBe(true);
+			expect(isGemini3PlusModel('gemini-helium')).toBe(true);
+			expect(resolveGeminiThinkingConfig('gemini-helium', { effort: 'off' })).toEqual({
+				thinkingLevel: 'low',
+			});
+			expect(resolveGeminiThinkingConfig('gemini-helium', { effort: 'xhigh' })).toEqual({
 				thinkingLevel: 'xhigh',
 				includeThoughts: true,
 			});

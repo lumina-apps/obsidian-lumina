@@ -25,17 +25,19 @@ describe('gemini-cache-manager', () => {
 		manager = new GeminiContextCacheManager();
 	});
 
-	it('supportsGeminiExplicitCaching은 Gemini 2.5/3만 허용하고 Gemini 4 및 임베딩 모델은 제외한다', () => {
+	it('supportsGeminiExplicitCaching은 Gemini 2.5/3만 허용하고 Gemini 4(코드네임 포함) 및 임베딩 모델은 제외한다', () => {
 		expect(supportsGeminiExplicitCaching('gemini-2.5-pro')).toBe(true);
 		expect(supportsGeminiExplicitCaching('models/gemini-2.5-flash')).toBe(true);
 		expect(supportsGeminiExplicitCaching('gemini-3-pro-preview')).toBe(true);
 		expect(supportsGeminiExplicitCaching('gemini-4-neon')).toBe(false);
 		expect(supportsGeminiExplicitCaching('models/gemini-4')).toBe(false);
+		expect(supportsGeminiExplicitCaching('gemini-helium')).toBe(false);
+		expect(supportsGeminiExplicitCaching('gemini-carbon')).toBe(false);
 		expect(supportsGeminiExplicitCaching('text-embedding-004')).toBe(false);
 	});
 
 	it('getGeminiExplicitCacheMinTokens는 모델별 최소 토큰 기준을 반환한다', () => {
-		expect(getGeminiExplicitCacheMinTokens('gemini-2.5-flash')).toBe(1024);
+		expect(getGeminiExplicitCacheMinTokens('gemini-2.5-flash')).toBe(2048);
 		expect(getGeminiExplicitCacheMinTokens('models/gemini-2.5-pro')).toBe(2048);
 		expect(getGeminiExplicitCacheMinTokens('gemini-3-pro-preview')).toBe(4096);
 	});
@@ -47,6 +49,27 @@ describe('gemini-cache-manager', () => {
 			undefined,
 			'gemini-2.5-flash',
 		);
+		expect(res).toBeNull();
+	});
+
+	it('splitForExplicitCache는 inlineData base64 문자열 길이를 텍스트 토큰으로 과대 추정하지 않는다', () => {
+		const hugeBase64 = 'A'.repeat(200_000);
+		const res = splitForExplicitCache(
+			[
+				{
+					role: 'user',
+					parts: [
+						{ text: '이 이미지 봐줘' },
+						{ inlineData: { mimeType: 'image/png', data: hugeBase64 } },
+					],
+				},
+				{ role: 'user', parts: [{ text: '추가 질문' }] },
+			],
+			undefined,
+			undefined,
+			'gemini-3-pro-preview',
+		);
+		// 이미지 1장(1,120) + 짧은 텍스트만 계산되므로 4,096 임계치 미만이어야 함
 		expect(res).toBeNull();
 	});
 
@@ -151,7 +174,7 @@ describe('gemini-cache-manager', () => {
 	});
 
 	it('<context> 마커 없이 systemInstruction 본문만 큰 경우에도 non-empty contents로 변환된다', async () => {
-		const largePlainSys = 'p'.repeat(8_000);
+		const largePlainSys = 'p'.repeat(10_000);
 		const split = splitForExplicitCache(
 			[{ role: 'user', parts: [{ text: 'Hello' }] }],
 			{ parts: [{ text: largePlainSys }] },

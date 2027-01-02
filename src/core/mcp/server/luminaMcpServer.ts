@@ -1,4 +1,4 @@
-import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import {
 	CallToolRequestSchema,
 	GetPromptRequestSchema,
@@ -32,7 +32,7 @@ export class LuminaMcpServer {
 	private httpTransport: HttpTransport;
 	public readonly pathGuard: PathGuard;
 	private plugin: LuminaPlugin;
-	private activeServers = new Set<Server>();
+	private activeServers = new Set<McpServer>();
 	private unsubEntitlement: (() => void) | null = null;
 	private unsubSkills: (() => void) | null = null;
 	public port: number;
@@ -76,8 +76,8 @@ export class LuminaMcpServer {
 
 	// ─── MCP 인스턴스 생성 및 핸들러 등록 ─────────────────────────────────────
 
-	public createMcpServer(): Server {
-		const server = new Server(
+	public createMcpServer(): McpServer {
+		const server = new McpServer(
 			{
 				name: 'Lumina-MCP-Server',
 				version: '1.0.0',
@@ -99,21 +99,21 @@ export class LuminaMcpServer {
 		);
 
 		this.activeServers.add(server);
-		const prevOnClose = server.onclose;
-		server.onclose = () => {
+		const prevOnClose = server.server.onclose;
+		server.server.onclose = () => {
 			this.activeServers.delete(server);
 			prevOnClose?.();
 		};
 
 		// ListTools 핸들러
-		server.setRequestHandler(ListToolsRequestSchema, async () => {
+		server.server.setRequestHandler(ListToolsRequestSchema, async () => {
 			return {
 				tools: getToolDefinitions(this.plugin.settings),
 			};
 		});
 
 		// CallTool 핸들러
-		server.setRequestHandler(CallToolRequestSchema, async (request, extra): Promise<CallToolResult> => {
+		server.server.setRequestHandler(CallToolRequestSchema, async (request, extra): Promise<CallToolResult> => {
 			const { name, arguments: rawArgs } = request.params;
 			const args: ToolArguments = (rawArgs as Record<string, unknown>) ?? {};
 			const ctx = this.buildContext(extra?.signal);
@@ -145,15 +145,15 @@ export class LuminaMcpServer {
 		});
 
 		// Resources 핸들러 (읽기 전용 볼트/활성/데일리 노트 노출)
-		server.setRequestHandler(ListResourcesRequestSchema, async () => {
+		server.server.setRequestHandler(ListResourcesRequestSchema, async () => {
 			return handleListResources(this.buildContext(), this.pathGuard);
 		});
 
-		server.setRequestHandler(ListResourceTemplatesRequestSchema, async () => {
+		server.server.setRequestHandler(ListResourceTemplatesRequestSchema, async () => {
 			return handleListResourceTemplates();
 		});
 
-		server.setRequestHandler(ReadResourceRequestSchema, async (request, extra) => {
+		server.server.setRequestHandler(ReadResourceRequestSchema, async (request, extra) => {
 			const uri = request.params.uri;
 			const result = await handleReadResource(uri, this.buildContext(extra?.signal), this.pathGuard);
 			debugLogger.logMcp('Server Resource Read', `MCP 리소스 읽기: ${uri}`, { uri });
@@ -161,13 +161,13 @@ export class LuminaMcpServer {
 		});
 
 		// Prompts 핸들러 (사용자 Agent Skills 노출)
-		server.setRequestHandler(ListPromptsRequestSchema, async () => {
+		server.server.setRequestHandler(ListPromptsRequestSchema, async () => {
 			const result = await handleListPrompts(this.plugin);
 			this.ensureSkillSubscription();
 			return result;
 		});
 
-		server.setRequestHandler(GetPromptRequestSchema, async (request) => {
+		server.server.setRequestHandler(GetPromptRequestSchema, async (request) => {
 			const { name, arguments: promptArgs } = request.params;
 			const result = await handleGetPrompt(name, promptArgs, this.plugin);
 			this.ensureSkillSubscription();
@@ -187,8 +187,8 @@ export class LuminaMcpServer {
 		if (!skillManager) return;
 		this.unsubSkills = skillManager.subscribe(() => {
 			for (const server of this.activeServers) {
-				if (server.transport !== undefined) {
-					void server.sendPromptListChanged().catch(() => {
+				if (server.isConnected()) {
+					void server.server.sendPromptListChanged().catch(() => {
 						// 연결 종료 레이스 시 발생하는 알림 전송 오류 무시
 					});
 				}
@@ -209,8 +209,8 @@ export class LuminaMcpServer {
 			lastSignature = nextSignature;
 
 			for (const server of this.activeServers) {
-				if (server.transport !== undefined) {
-					void server.sendToolListChanged().catch(() => {
+				if (server.isConnected()) {
+					void server.server.sendToolListChanged().catch(() => {
 						// 연결 종료 레이스 시 발생하는 알림 전송 오류 무시
 					});
 				}

@@ -752,5 +752,51 @@ describe('agentLoop', () => {
 			expect(String(round2InitialUser?.content)).toContain('SPEC_DOC_BODY');
 			expect(String(round2InitialUser?.content)).toContain('follow-up question');
 		});
+
+		it('재프루닝으로 두 번째 과거 턴이 탈락해도 다회전 복구로 두 첨부를 모두 보존한다', async () => {
+			let sentMessages: ChatMessage[] = [];
+			const mockProvider: ILLMProvider = {
+				providerId: 'mock',
+				listModels: vi.fn(),
+				stream: vi.fn(),
+				embed: vi.fn(),
+				chat: vi.fn().mockImplementation(async (msgs: ChatMessage[]) => {
+					sentMessages = msgs.map((m) => ({ ...m }));
+					return { content: 'done', finishReason: 'stop' };
+				}),
+			};
+
+			const budget = calculateLoopInputTokenBudget('custom-small', 'ollama', 2048);
+			const fallbackA = `FALLBACK_A:${'a'.repeat(Math.floor(budget * 2.6))}`;
+			const fallbackB = 'FALLBACK_B_MARKER';
+
+			await runAgentLoop({
+				assistantId: 'asst-multipass-recover',
+				messagesForLLM: [
+					{ role: 'system', content: 'sys' },
+					{ role: 'user', content: `OLD_A:${'x'.repeat(Math.floor(budget * 2))}` },
+					{ role: 'assistant', content: 'ack-a' },
+					{ role: 'user', content: `OLD_B:${'y'.repeat(Math.floor(budget * 2))}` },
+					{ role: 'assistant', content: 'ack-b' },
+					{ role: 'user', content: 'final question' },
+				],
+				chatOptions: { model: 'custom-small', maxOutputTokens: 2048 } as ChatOptions,
+				provider: mockProvider,
+				providerType: 'ollama',
+				chatSettings: { agentMaxSteps: 3, streaming: false } as unknown as ChatSettings,
+				mcpManager: null,
+				toolServerMap: {},
+				useTextTools: false,
+				dedupedCurrentAttachmentFallbacks: [
+					{ sourceTurnId: 'uA', text: fallbackA },
+					{ sourceTurnId: 'uB', text: fallbackB },
+				],
+			});
+
+			const userMsg = sentMessages.find((m) => m.role === 'user');
+			expect(String(userMsg?.content)).toContain('FALLBACK_A:');
+			expect(String(userMsg?.content)).toContain('FALLBACK_B_MARKER');
+			expect(String(userMsg?.content)).toContain('final question');
+		});
 	});
 });

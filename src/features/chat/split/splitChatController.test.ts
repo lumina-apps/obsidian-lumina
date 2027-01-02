@@ -778,4 +778,85 @@ describe('splitChatController', () => {
 		// winner(s1:1턴)가 아니라 s2 본인의 independent 맥락(s2:1턴)만 승격되어야 함
 		expect(get(messages).map((m) => m.content)).toEqual(['1턴', 's2:1턴', '2턴', 's2:2턴']);
 	});
+
+	it('turnSharedContextCache는 최대 8턴 LRU로 퇴거되며 퇴거된 턴 retrySlot 시 컨텍스트를 재계산한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['split-chat']),
+		});
+
+		const prepSpy = vi.spyOn(contextBuilder, 'prepareSharedTurnContext').mockResolvedValue({
+			attachmentContext: '',
+			multimodalImages: [],
+			failedAttachments: [],
+			ragContext: undefined,
+			ragChunksForLog: undefined,
+			activeFilePath: undefined,
+			activeFileTitle: undefined,
+			attachments: [],
+			ragSkipReason: 'disabled',
+			historyTurnsUsed: 0,
+			summaryApplied: false,
+			historyAttachmentsRestored: 0,
+		});
+		vi.spyOn(splitExecutor, 'executeSplitSlotCall').mockResolvedValue({
+			content: 'ok',
+			hasTokenLimitBeenHit: false,
+			metrics: { startedAt: 1000, finishedAt: 1100, durationMs: 100 },
+		});
+
+		// 9개 턴 실행 -> 가장 오래된 1번 턴이 LRU 캐시에서 퇴거되어야 함
+		for (let i = 1; i <= 9; i++) {
+			await ctrl.sendPrompt(`턴 ${i}`, []);
+		}
+		expect(prepSpy).toHaveBeenCalledTimes(9);
+
+		const turns = getSplitChatState().turns;
+		// 최근 9번 턴 재시도 -> 캐시 적중 (재계산 없음)
+		await ctrl.retrySlot(turns[8].id, 's1');
+		expect(prepSpy).toHaveBeenCalledTimes(9);
+
+		// 퇴거된 1번 턴 재시도 -> 캐시 미스 (prepareSharedTurnContext 1회 추가 호출)
+		await ctrl.retrySlot(turns[0].id, 's1');
+		expect(prepSpy).toHaveBeenCalledTimes(10);
+	});
+
+	it('auto_summary 설정 시 Split 모드는 contextWindowTurns 폴백으로 과거 첨부 히스토리를 제한한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['split-chat']),
+		});
+		plugin.settings.chat.memoryMethod = 'auto_summary';
+		plugin.settings.chat.contextWindowTurns = 2;
+
+		const prepSpy = vi.spyOn(contextBuilder, 'prepareSharedTurnContext').mockResolvedValue({
+			attachmentContext: '',
+			multimodalImages: [],
+			failedAttachments: [],
+			ragContext: undefined,
+			ragChunksForLog: undefined,
+			activeFilePath: undefined,
+			activeFileTitle: undefined,
+			attachments: [],
+			ragSkipReason: 'disabled',
+			historyTurnsUsed: 0,
+			summaryApplied: false,
+			historyAttachmentsRestored: 0,
+		});
+		vi.spyOn(splitExecutor, 'executeSplitSlotCall').mockResolvedValue({
+			content: 'ok',
+			hasTokenLimitBeenHit: false,
+			metrics: { startedAt: 1000, finishedAt: 1100, durationMs: 100 },
+		});
+
+		await ctrl.sendPrompt('q1', []);
+		await ctrl.sendPrompt('q2', []);
+		await ctrl.sendPrompt('q3', []);
+		await ctrl.sendPrompt('q4', []);
+
+		const lastCallHistory = prepSpy.mock.calls[3][0].history;
+		expect(lastCallHistory.map((m) => m.content)).toEqual(['q2', 'q3']);
+	});
 });

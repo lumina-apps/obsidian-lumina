@@ -8,7 +8,12 @@
 import type { ChatMessage, ChatOptions } from '../../../shared/types/llm.types';
 import type { ProviderType } from '../../../shared/types/settings.types';
 import { getModelContextLimit } from '../../../shared/utils/modelUtils';
-import { estimateTokens } from '../../../shared/utils/tokenEstimator';
+import {
+	DEFAULT_IMAGE_TOKEN_ESTIMATE,
+	estimateTokens,
+	getImageTokenEstimate,
+	resolveEffectiveVendor,
+} from '../../../shared/utils/tokenEstimator';
 import {
 	ensureDedupedAttachmentsPresent,
 	type DedupedAttachmentFallback,
@@ -20,8 +25,12 @@ const COMPACTED_TOOL_RESULT_PREVIEW_CHARS = 600;
 const COMPACT_TOOL_RESULT_THRESHOLD_CHARS = 1500;
 /** 초대형 컨텍스트 모델(1M+)에서 에이전트 루프 및 일반 채팅 입력 예산 절대 상한 */
 export const MAX_LOOP_INPUT_TOKEN_BUDGET = 160_000;
-/** 멀티모달 이미지 1장당 보수적 비전 토큰 추정치 (Base64 문자열 길이 오계산 방지) */
-export const ESTIMATED_TOKENS_PER_IMAGE = 1_200;
+/** 멀티모달 이미지 1장당 기본 비전 토큰 추정치 (하위 호환용; 실제 계산은 프로바이더/모델별 getImageTokenEstimate 사용) */
+export const ESTIMATED_TOKENS_PER_IMAGE = DEFAULT_IMAGE_TOKEN_ESTIMATE;
+/** Anthropic 네이티브 도구 사용 시 추가되는 고정 시스템 프롬프트 오버헤드 추정치 */
+export const ANTHROPIC_TOOL_SYSTEM_OVERHEAD_TOKENS = 500;
+/** 암호화된 redacted_thinking 블록 길이에 의존한 과대 추정을 방지하기 위한 상한 */
+const MAX_REDACTED_THINKING_TOKEN_ESTIMATE = 4_000;
 /** 물리적 컨텍스트 한도 하드 절단 시 삽입할 생략 안내 마커 */
 const HARD_TRUNCATE_MARKER = '\n\n[... truncated to fit model context limit ...]';
 /** 중복 첨부 복구 후 예산 재초과 시 재프루닝 최대 반복 횟수 */
@@ -68,6 +77,7 @@ export function truncateTextToTokenBudget(
 	maxTokens: number,
 	providerType?: string,
 	marker: string = HARD_TRUNCATE_MARKER,
+	modelId?: string,
 ): string {
 	if (!text) {
 		return '';
@@ -75,10 +85,10 @@ export function truncateTextToTokenBudget(
 	if (maxTokens <= 0) {
 		return '';
 	}
-	if (estimateTokens(text, providerType) <= maxTokens) {
+	if (estimateTokens(text, providerType, modelId) <= maxTokens) {
 		return text;
 	}
-	const markerTokens = estimateTokens(marker, providerType);
+	const markerTokens = estimateTokens(marker, providerType, modelId);
 	const effectiveMarker = markerTokens <= maxTokens ? marker : '';
 	const prefixBudget = markerTokens <= maxTokens ? maxTokens - markerTokens : maxTokens;
 
@@ -87,7 +97,7 @@ export function truncateTextToTokenBudget(
 	let best = 0;
 	while (low <= high) {
 		const mid = Math.floor((low + high) / 2);
-		const candidateTokens = estimateTokens(text.slice(0, mid), providerType);
+		const candidateTokens = estimateTokens(text.slice(0, mid), providerType, modelId);
 		if (candidateTokens <= prefixBudget) {
 			best = mid;
 			low = mid + 1;
@@ -98,11 +108,12 @@ export function truncateTextToTokenBudget(
 	return best > 0 ? `${text.slice(0, best)}${effectiveMarker}` : effectiveMarker.trimStart();
 }
 
-/** 텍스트 내 첫 `<context>...</context>` 블록 본문만 목표 절감 토큰만큼 절단합니다. */
+/** 텍스트 내 `<context>...</context>` 블록 본문만 목표 절감 토큰만큼 절단합니다. */
 function truncateContextBlockInText(
 	text: string,
 	targetSavingsTokens: number,
 	providerType?: string,
+	modelId?: string,
 ): { text: string; changed: boolean } {
 	if (targetSavingsTokens <= 0) {
 		return { text, changed: false };
@@ -114,22 +125,43 @@ function truncateContextBlockInText(
 		return { text, changed: false };
 	}
 	const bodyStart = openIdx + openTag.length;
-	const closeIdx = text.indexOf(closeTag, bodyStart);
-	if (closeIdx === -1) {
+	// 첨부 본문 내부의 `\n</context>`나 질문 내부의 태그에 의한 오탐을 막기 위해 실제 래퍼 경계를 우선 역탐색
+	const userBoundaryIdx = text.lastIndexOf('\n</context>\n\nUser Question: ');
+	const sysBoundaryIdx = text.lastIndexOf('\n</context>\n\n<instruction>\n');
+	const closeIdx =
+		userBoundaryIdx >= bodyStart
+			? userBoundaryIdx
+			: sysBoundaryIdx >= bodyStart
+				? sysBoundaryIdx
+				: text.lastIndexOf(closeTag);
+	if (closeIdx < bodyStart) {
 		return { text, changed: false };
 	}
+	const prefix = text.slice(0, bodyStart);
+	const suffix = text.slice(closeIdx);
 	const body = text.slice(bodyStart, closeIdx);
-	const bodyTokens = estimateTokens(body, providerType);
+	const bodyTokens = estimateTokens(body, providerType, modelId);
 	if (bodyTokens <= 0) {
 		return { text, changed: false };
 	}
-	const targetBodyTokens = Math.max(0, bodyTokens - targetSavingsTokens);
-	const truncatedBody = truncateTextToTokenBudget(body, targetBodyTokens, providerType);
+	const targetTotalTokens = Math.max(0, estimateTokens(text, providerType, modelId) - targetSavingsTokens);
+	let targetBodyTokens = Math.max(0, bodyTokens - targetSavingsTokens);
+	let truncatedBody = truncateTextToTokenBudget(body, targetBodyTokens, providerType, HARD_TRUNCATE_MARKER, modelId);
+	let candidate = `${prefix}${truncatedBody}${suffix}`;
+	// Math.ceil 반올림 오차로 1~2토큰 초과해 3단계(질문·지시문 절단)로 넘어가지 않도록 보정
+	while (
+		targetBodyTokens > 0 &&
+		estimateTokens(candidate, providerType, modelId) > targetTotalTokens
+	) {
+		targetBodyTokens = Math.max(0, targetBodyTokens - 1);
+		truncatedBody = truncateTextToTokenBudget(body, targetBodyTokens, providerType, HARD_TRUNCATE_MARKER, modelId);
+		candidate = `${prefix}${truncatedBody}${suffix}`;
+	}
 	if (truncatedBody === body) {
 		return { text, changed: false };
 	}
 	return {
-		text: `${text.slice(0, bodyStart)}${truncatedBody}${text.slice(closeIdx)}`,
+		text: candidate,
 		changed: true,
 	};
 }
@@ -140,18 +172,19 @@ function applyTextReducerToMessage(
 	excessTokens: number,
 	providerType: string | undefined,
 	reducer: (text: string, neededSavings: number) => { text: string; changed: boolean },
+	modelId?: string,
 ): { msg: ChatMessage; changed: boolean; remainingExcess: number } {
 	let remainingExcess = excessTokens;
 	if (remainingExcess <= 0) {
 		return { msg, changed: false, remainingExcess: 0 };
 	}
 	if (typeof msg.content === 'string') {
-		const beforeTokens = estimateTokens(msg.content, providerType);
+		const beforeTokens = estimateTokens(msg.content, providerType, modelId);
 		const res = reducer(msg.content, remainingExcess);
 		if (!res.changed) {
 			return { msg, changed: false, remainingExcess };
 		}
-		const afterTokens = estimateTokens(res.text, providerType);
+		const afterTokens = estimateTokens(res.text, providerType, modelId);
 		remainingExcess = Math.max(0, remainingExcess - Math.max(0, beforeTokens - afterTokens));
 		return { msg: { ...msg, content: res.text }, changed: true, remainingExcess };
 	}
@@ -161,13 +194,13 @@ function applyTextReducerToMessage(
 			if (part.type !== 'text' || remainingExcess <= 0) {
 				return part;
 			}
-			const beforeTokens = estimateTokens(part.text, providerType);
+			const beforeTokens = estimateTokens(part.text, providerType, modelId);
 			const res = reducer(part.text, remainingExcess);
 			if (!res.changed) {
 				return part;
 			}
 			anyChanged = true;
-			const afterTokens = estimateTokens(res.text, providerType);
+			const afterTokens = estimateTokens(res.text, providerType, modelId);
 			remainingExcess = Math.max(0, remainingExcess - Math.max(0, beforeTokens - afterTokens));
 			return { ...part, text: res.text };
 		});
@@ -184,6 +217,7 @@ export interface TruncateOversizedCurrentContextParams {
 	messages: ChatMessage[];
 	hardLimitTokens: number;
 	providerType?: string;
+	modelId?: string;
 	tools?: ChatOptions['tools'];
 	useTextTools?: boolean;
 	targetUserIdx?: number;
@@ -196,8 +230,8 @@ export interface TruncateOversizedCurrentContextParams {
 export function truncateOversizedCurrentContext(
 	params: TruncateOversizedCurrentContextParams,
 ): { messages: ChatMessage[]; truncated: boolean; estimatedTokens: number } {
-	const { messages, hardLimitTokens, providerType, tools, useTextTools } = params;
-	const initialTokens = estimateMessagesTokens(messages, providerType, tools, useTextTools);
+	const { messages, hardLimitTokens, providerType, modelId, tools, useTextTools } = params;
+	const initialTokens = estimateMessagesTokens(messages, providerType, tools, useTextTools, modelId);
 	if (initialTokens <= hardLimitTokens) {
 		return { messages, truncated: false, estimatedTokens: initialTokens };
 	}
@@ -222,8 +256,12 @@ export function truncateOversizedCurrentContext(
 
 	// 1단계: 대상 user 메시지 내 <context> 블록 본문 절단 (질문·지시문·이미지 보존)
 	if (userIdx !== -1 && excess > 0) {
-		const res = applyTextReducerToMessage(working[userIdx], excess, providerType, (text, savings) =>
-			truncateContextBlockInText(text, savings, providerType),
+		const res = applyTextReducerToMessage(
+			working[userIdx],
+			excess,
+			providerType,
+			(text, savings) => truncateContextBlockInText(text, savings, providerType, modelId),
+			modelId,
 		);
 		if (res.changed) {
 			working[userIdx] = res.msg;
@@ -235,8 +273,12 @@ export function truncateOversizedCurrentContext(
 	// 2단계: system 메시지 내 <context> 블록 본문 절단 (Gemini Explicit Caching 등)
 	for (const sysIdx of systemIndices) {
 		if (excess <= 0) break;
-		const res = applyTextReducerToMessage(working[sysIdx], excess, providerType, (text, savings) =>
-			truncateContextBlockInText(text, savings, providerType),
+		const res = applyTextReducerToMessage(
+			working[sysIdx],
+			excess,
+			providerType,
+			(text, savings) => truncateContextBlockInText(text, savings, providerType, modelId),
+			modelId,
 		);
 		if (res.changed) {
 			working[sysIdx] = res.msg;
@@ -247,11 +289,23 @@ export function truncateOversizedCurrentContext(
 
 	// 3단계: 여전히 초과 시 대상 user 메시지 텍스트 본문 절단
 	if (userIdx !== -1 && excess > 0) {
-		const res = applyTextReducerToMessage(working[userIdx], excess, providerType, (text, savings) => {
-			const before = estimateTokens(text, providerType);
-			const next = truncateTextToTokenBudget(text, Math.max(0, before - savings), providerType);
-			return { text: next, changed: next !== text };
-		});
+		const res = applyTextReducerToMessage(
+			working[userIdx],
+			excess,
+			providerType,
+			(text, savings) => {
+				const before = estimateTokens(text, providerType, modelId);
+				const next = truncateTextToTokenBudget(
+					text,
+					Math.max(0, before - savings),
+					providerType,
+					HARD_TRUNCATE_MARKER,
+					modelId,
+				);
+				return { text: next, changed: next !== text };
+			},
+			modelId,
+		);
 		if (res.changed) {
 			working[userIdx] = res.msg;
 			truncated = true;
@@ -262,11 +316,23 @@ export function truncateOversizedCurrentContext(
 	// 4단계: 최후 수단으로 system 메시지 본문 절단
 	for (const sysIdx of systemIndices) {
 		if (excess <= 0) break;
-		const res = applyTextReducerToMessage(working[sysIdx], excess, providerType, (text, savings) => {
-			const before = estimateTokens(text, providerType);
-			const next = truncateTextToTokenBudget(text, Math.max(0, before - savings), providerType);
-			return { text: next, changed: next !== text };
-		});
+		const res = applyTextReducerToMessage(
+			working[sysIdx],
+			excess,
+			providerType,
+			(text, savings) => {
+				const before = estimateTokens(text, providerType, modelId);
+				const next = truncateTextToTokenBudget(
+					text,
+					Math.max(0, before - savings),
+					providerType,
+					HARD_TRUNCATE_MARKER,
+					modelId,
+				);
+				return { text: next, changed: next !== text };
+			},
+			modelId,
+		);
 		if (res.changed) {
 			working[sysIdx] = res.msg;
 			truncated = true;
@@ -274,7 +340,7 @@ export function truncateOversizedCurrentContext(
 		}
 	}
 
-	const finalTokens = estimateMessagesTokens(working, providerType, tools, useTextTools);
+	const finalTokens = estimateMessagesTokens(working, providerType, tools, useTextTools, modelId);
 	return { messages: working, truncated, estimatedTokens: finalTokens };
 }
 
@@ -282,45 +348,51 @@ export function truncateOversizedCurrentContext(
 function estimateMessageContentTokens(
 	content: ChatMessage['content'],
 	providerType?: string,
+	modelId?: string,
 ): number {
 	if (typeof content === 'string') {
-		return estimateTokens(content, providerType);
+		return estimateTokens(content, providerType, modelId);
 	}
 	if (Array.isArray(content)) {
 		return content.reduce((sum, part) => {
 			if (part.type === 'text') {
-				return sum + estimateTokens(part.text, providerType);
+				return sum + estimateTokens(part.text, providerType, modelId);
 			}
 			if (part.type === 'image_url') {
-				return sum + ESTIMATED_TOKENS_PER_IMAGE;
+				return sum + getImageTokenEstimate(providerType, modelId);
 			}
-			return sum + estimateTokens(JSON.stringify(part), providerType);
+			return sum + estimateTokens(JSON.stringify(part), providerType, modelId);
 		}, 0);
 	}
-	return estimateTokens(JSON.stringify(content), providerType);
+	return estimateTokens(JSON.stringify(content), providerType, modelId);
 }
 
-/** 단일 메시지(본문 + tool_calls 인자 + reasoning/thinking 블록)의 추정 토큰 수를 계산합니다. */
+/**
+ * 단일 메시지(본문 + tool_calls 인자 + reasoning/thinking 블록)의 추정 토큰 수를 계산합니다.
+ * - Anthropic `display: "summarized"` 응답은 요약본 기준이므로 실제 입력 토큰보다 작게 추정될 수 있습니다.
+ * - `redacted_thinking.data`는 암호화된 불투명 문자열이므로 길이 기반 과대 추정을 막기 위해 상한을 둡니다.
+ */
 function estimateSingleMessageTokens(
 	msg: ChatMessage,
 	providerType?: string,
+	modelId?: string,
 ): number {
-	let total = estimateMessageContentTokens(msg.content, providerType);
+	let total = estimateMessageContentTokens(msg.content, providerType, modelId);
 	if (msg.tool_calls && msg.tool_calls.length > 0) {
 		for (const tc of msg.tool_calls) {
-			total += estimateTokens(tc.name, providerType);
-			total += estimateTokens(JSON.stringify(tc.arguments ?? {}), providerType);
+			total += estimateTokens(tc.name, providerType, modelId);
+			total += estimateTokens(JSON.stringify(tc.arguments ?? {}), providerType, modelId);
 		}
 	}
 	if (msg.reasoningContent) {
-		total += estimateTokens(msg.reasoningContent, providerType);
+		total += estimateTokens(msg.reasoningContent, providerType, modelId);
 	}
 	if (msg.thinkingBlocks && msg.thinkingBlocks.length > 0) {
 		for (const block of msg.thinkingBlocks) {
 			if (block.type === 'thinking') {
-				total += estimateTokens(block.thinking, providerType);
+				total += estimateTokens(block.thinking, providerType, modelId);
 			} else if (block.type === 'redacted_thinking') {
-				total += Math.ceil(block.data.length / 4);
+				total += Math.min(Math.ceil(block.data.length / 4), MAX_REDACTED_THINKING_TOKEN_ESTIMATE);
 			}
 		}
 	}
@@ -331,11 +403,32 @@ function estimateSingleMessageTokens(
 function estimateMessageArrayTokens(
 	messages: ChatMessage[],
 	providerType?: string,
+	modelId?: string,
 ): number {
 	return messages.reduce(
-		(acc, m) => acc + estimateSingleMessageTokens(m, providerType),
+		(acc, m) => acc + estimateSingleMessageTokens(m, providerType, modelId),
 		0,
 	);
+}
+
+/**
+ * 네이티브 도구 스키마 및 프로바이더별 고정 도구 시스템 프롬프트 오버헤드 추정 토큰을 계산합니다.
+ * Anthropic(OpenRouter 경유 Claude 포함)은 도구 1개 이상 전달 시 고정 오버헤드(+500)를 가산합니다.
+ */
+function estimateToolsTokens(
+	tools?: ChatOptions['tools'],
+	providerType?: string,
+	useTextTools?: boolean,
+	modelId?: string,
+): number {
+	if (useTextTools || !tools?.length) {
+		return 0;
+	}
+	let total = estimateTokens(JSON.stringify(tools), providerType, modelId);
+	if (resolveEffectiveVendor(providerType, modelId) === 'anthropic') {
+		total += ANTHROPIC_TOOL_SYSTEM_OVERHEAD_TOKENS;
+	}
+	return total;
 }
 
 /** `endExclusive` 이전에서 가장 마지막 `user` 메시지 인덱스를 찾습니다(없으면 -1). */
@@ -371,10 +464,10 @@ export function estimateMessagesTokens(
 	providerType?: string,
 	tools?: ChatOptions['tools'],
 	useTextTools?: boolean,
+	modelId?: string,
 ): number {
-	const msgTokens = estimateMessageArrayTokens(messages, providerType);
-	const toolTokens =
-		!useTextTools && tools?.length ? estimateTokens(JSON.stringify(tools), providerType) : 0;
+	const msgTokens = estimateMessageArrayTokens(messages, providerType, modelId);
+	const toolTokens = estimateToolsTokens(tools, providerType, useTextTools, modelId);
 	return msgTokens + toolTokens;
 }
 
@@ -437,12 +530,12 @@ export function pruneMessagesToTokenBudget(
 	providerType?: string,
 	tools?: ChatOptions['tools'],
 	useTextTools?: boolean,
+	modelId?: string,
 ): { messages: ChatMessage[]; pruned: boolean; loopStartIdx: number } {
 	const clampedInitialLoopStart = Math.min(initialMessageCount, messages.length);
-	const toolTokens =
-		!useTextTools && tools?.length ? estimateTokens(JSON.stringify(tools), providerType) : 0;
+	const toolTokens = estimateToolsTokens(tools, providerType, useTextTools, modelId);
 	const isWithinBudget = (candidate: ChatMessage[]): boolean =>
-		estimateMessageArrayTokens(candidate, providerType) + toolTokens <= budgetTokens;
+		estimateMessageArrayTokens(candidate, providerType, modelId) + toolTokens <= budgetTokens;
 
 	if (isWithinBudget(messages)) {
 		return { messages, pruned: false, loopStartIdx: clampedInitialLoopStart };
@@ -516,13 +609,14 @@ export function pruneNonToolMessagesToTokenBudget(
 	messages: ChatMessage[],
 	budgetTokens: number,
 	providerType?: string,
+	modelId?: string,
 ): {
 	messages: ChatMessage[];
 	pruned: boolean;
 	stillOverBudget: boolean;
 	estimatedTokens: number;
 } {
-	const initialTokens = estimateMessagesTokens(messages, providerType);
+	const initialTokens = estimateMessagesTokens(messages, providerType, undefined, undefined, modelId);
 	if (initialTokens <= budgetTokens) {
 		return {
 			messages,
@@ -546,7 +640,7 @@ export function pruneNonToolMessagesToTokenBudget(
 		const removed = working.splice(scanIdx, removeCount);
 		lastUserIdx -= removeCount;
 		const removedTokens = removed.reduce(
-			(sum, m) => sum + estimateSingleMessageTokens(m, providerType),
+			(sum, m) => sum + estimateSingleMessageTokens(m, providerType, modelId),
 			0,
 		);
 		estimatedTokens = Math.max(0, estimatedTokens - removedTokens);
@@ -565,6 +659,145 @@ export function pruneNonToolMessagesToTokenBudget(
 		pruned: working.length !== messages.length,
 		stillOverBudget: estimatedTokens > budgetTokens,
 		estimatedTokens,
+	};
+}
+
+/**
+ * 중복 제외된 현재 턴 첨부를 복구한 뒤 예산을 다시 초과하면 최대 MAX_RECOVERY_PASSES회 재프루닝합니다.
+ * 일반 채팅(비도구)과 에이전트 루프가 동일한 다회전 복구-재프루닝 불변식을 공유하도록 합니다.
+ */
+function recoverDedupedAttachmentsWithReprune(params: {
+	messages: ChatMessage[];
+	budgetTokens: number;
+	providerType?: string;
+	modelId?: string;
+	tools?: ChatOptions['tools'];
+	useTextTools?: boolean;
+	dedupedFallbacks: readonly DedupedAttachmentFallback[];
+	getTargetUserIdx?: (msgs: ChatMessage[]) => number | null;
+	rePrune: (msgs: ChatMessage[]) => { messages: ChatMessage[]; pruned: boolean; estimatedTokens: number };
+}): { messages: ChatMessage[]; estimatedTokens: number; rePruned: boolean } {
+	let effectiveMessages = params.messages;
+	let estimatedTokens = estimateMessagesTokens(
+		effectiveMessages,
+		params.providerType,
+		params.tools,
+		params.useTextTools,
+		params.modelId,
+	);
+	let rePruned = false;
+
+	for (let pass = 0; pass < MAX_RECOVERY_PASSES; pass++) {
+		const targetUserIdx = params.getTargetUserIdx?.(effectiveMessages);
+		if (targetUserIdx === null) {
+			break;
+		}
+		const recovered = ensureDedupedAttachmentsPresent(
+			effectiveMessages,
+			params.dedupedFallbacks,
+			targetUserIdx,
+		);
+		if (recovered === effectiveMessages) {
+			break;
+		}
+		effectiveMessages = recovered;
+		estimatedTokens = estimateMessagesTokens(
+			effectiveMessages,
+			params.providerType,
+			params.tools,
+			params.useTextTools,
+			params.modelId,
+		);
+		if (estimatedTokens <= params.budgetTokens) {
+			break;
+		}
+		const nextPrune = params.rePrune(effectiveMessages);
+		if (!nextPrune.pruned) {
+			break;
+		}
+		effectiveMessages = nextPrune.messages;
+		estimatedTokens = nextPrune.estimatedTokens;
+		rePruned = true;
+	}
+
+	return { messages: effectiveMessages, estimatedTokens, rePruned };
+}
+
+/** 에이전트 루프 컨텍스트 예산 프루닝 및 다회전 첨부 복구 입력 파라미터 */
+export interface ApplyAgentLoopTokenBudgetParams {
+	messages: ChatMessage[];
+	initialMessageCount: number;
+	budgetTokens: number;
+	providerType?: string;
+	modelId?: string;
+	tools?: ChatOptions['tools'];
+	useTextTools?: boolean;
+	dedupedFallbacks?: readonly DedupedAttachmentFallback[];
+}
+
+/**
+ * 에이전트 루프용 토큰 예산 프루닝과 중복 제외 첨부 다회전 복구-재프루닝을 일괄 수행합니다.
+ */
+export function applyAgentLoopTokenBudget(
+	params: ApplyAgentLoopTokenBudgetParams,
+): { messages: ChatMessage[]; pruned: boolean; loopStartIdx: number } {
+	const pruneResult = pruneMessagesToTokenBudget(
+		params.messages,
+		params.initialMessageCount,
+		params.budgetTokens,
+		params.providerType,
+		params.tools,
+		params.useTextTools,
+		params.modelId,
+	);
+	if (!pruneResult.pruned || !params.dedupedFallbacks?.length) {
+		return pruneResult;
+	}
+
+	let loopStartIdx = pruneResult.loopStartIdx;
+	const recovery = recoverDedupedAttachmentsWithReprune({
+		messages: pruneResult.messages,
+		budgetTokens: params.budgetTokens,
+		providerType: params.providerType,
+		modelId: params.modelId,
+		tools: params.tools,
+		useTextTools: params.useTextTools,
+		dedupedFallbacks: params.dedupedFallbacks,
+		getTargetUserIdx: (msgs) => {
+			const idx = findLastUserIndexBefore(msgs, Math.min(loopStartIdx, msgs.length));
+			return idx !== -1 ? idx : null;
+		},
+		rePrune: (msgs) => {
+			const next = pruneMessagesToTokenBudget(
+				msgs,
+				loopStartIdx,
+				params.budgetTokens,
+				params.providerType,
+				params.tools,
+				params.useTextTools,
+				params.modelId,
+			);
+			if (next.pruned) {
+				loopStartIdx = next.loopStartIdx;
+			}
+			return {
+				messages: next.messages,
+				pruned: next.pruned,
+				estimatedTokens: estimateMessagesTokens(
+					next.messages,
+					params.providerType,
+					params.tools,
+					params.useTextTools,
+					params.modelId,
+				),
+			};
+		},
+	});
+
+	return {
+		messages: recovery.messages,
+		pruned: true,
+		loopStartIdx,
 	};
 }
 
@@ -611,6 +844,7 @@ export function applyNonToolTokenBudget(
 		params.messages,
 		inputTokenBudget,
 		params.providerType,
+		params.modelId,
 	);
 	let effectiveMessages = pruneResult.messages;
 	let estimatedInputTokens = pruneResult.estimatedTokens;
@@ -621,32 +855,29 @@ export function applyNonToolTokenBudget(
 		params.allowFallbackRecovery !== false &&
 		params.dedupedFallbacks?.length
 	) {
-		for (let pass = 0; pass < MAX_RECOVERY_PASSES; pass++) {
-			const recovered = ensureDedupedAttachmentsPresent(
-				effectiveMessages,
-				params.dedupedFallbacks,
-			);
-			if (recovered === effectiveMessages) {
-				break;
-			}
-			effectiveMessages = recovered;
-			estimatedInputTokens = estimateMessagesTokens(effectiveMessages, params.providerType);
-			if (estimatedInputTokens <= inputTokenBudget) {
-				break;
-			}
-			// 첨부 복구로 예산을 다시 초과한 경우 남은 과거 턴을 재프루닝
-			const rePruned = pruneNonToolMessagesToTokenBudget(
-				effectiveMessages,
-				inputTokenBudget,
-				params.providerType,
-			);
-			if (!rePruned.pruned) {
-				break;
-			}
-			effectiveMessages = rePruned.messages;
-			estimatedInputTokens = rePruned.estimatedTokens;
-			pruned = true;
-		}
+		const recovery = recoverDedupedAttachmentsWithReprune({
+			messages: effectiveMessages,
+			budgetTokens: inputTokenBudget,
+			providerType: params.providerType,
+			modelId: params.modelId,
+			dedupedFallbacks: params.dedupedFallbacks,
+			rePrune: (msgs) => {
+				const rePruned = pruneNonToolMessagesToTokenBudget(
+					msgs,
+					inputTokenBudget,
+					params.providerType,
+					params.modelId,
+				);
+				return {
+					messages: rePruned.messages,
+					pruned: rePruned.pruned,
+					estimatedTokens: rePruned.estimatedTokens,
+				};
+			},
+		});
+		effectiveMessages = recovery.messages;
+		estimatedInputTokens = recovery.estimatedTokens;
+		pruned = pruned || recovery.rePruned;
 	}
 
 	let hardTruncated = false;
@@ -655,6 +886,7 @@ export function applyNonToolTokenBudget(
 			messages: effectiveMessages,
 			hardLimitTokens: hardInputLimit,
 			providerType: params.providerType,
+			modelId: params.modelId,
 		});
 		if (cut.truncated) {
 			effectiveMessages = cut.messages;
