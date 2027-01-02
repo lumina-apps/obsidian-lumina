@@ -300,7 +300,7 @@ export async function synthesizeResearchReport(
 		}
 		// 클라우드 모델은 제한된 워커 풀(최대 3)로 병렬 실행하되 결과 순서는 원래 배치 인덱스로 보존합니다.
 		const concurrency = Math.max(1, Math.min(3, Math.floor(params.mapConcurrency ?? 1), batches.length));
-		const batchOutputs: Array<string | null> = new Array(batches.length).fill(null);
+		const batchOutputs: Array<string | null> = Array.from({ length: batches.length }, () => null);
 		let nextBatchIdx = 0;
 		let startedCount = 0;
 

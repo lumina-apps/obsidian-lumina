@@ -893,4 +893,65 @@ describe('DiscoveryPanel 검색 빈 상태 및 오류 처리', () => {
 			'discovery.emptyNoteAutoFillHint',
 		);
 	});
+
+	it('검색 모드에서 자유 텍스트 필터 입력 시 결과를 필터링하고 초기화 버튼으로 복원한다', async () => {
+		const sampleResults: SearchResult[] = [
+			{
+				chunk: {
+					id: 'chunk-1',
+					path: 'notes/world.md',
+					text: '세계관 설명 노트',
+					chunkIndex: 0,
+				},
+				score: 0.9,
+				rawVectorScore: 0.85,
+			},
+		];
+		mockSearchVault.mockImplementation((_q: string, chunks: unknown[]) =>
+			Promise.resolve(chunks.length > 0 ? sampleResults : []),
+		);
+
+		comp = mount(DiscoveryPanel, {
+			target,
+			props: { plugin: createMockPlugin(), isActive: true },
+		});
+		flushSync();
+
+		const searchInput = target.querySelector<HTMLInputElement>('.lumina-discovery__search-input');
+		const filterInput = target.querySelector<HTMLInputElement>('.lumina-discovery__filter-input');
+		expect(searchInput).not.toBeNull();
+		expect(filterInput).not.toBeNull();
+
+		searchInput!.value = '세계관';
+		searchInput!.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+		await vi.advanceTimersByTimeAsync(500);
+		flushSync();
+		expect(target.querySelectorAll('.lumina-discovery__card')).toHaveLength(1);
+		expect(target.querySelector('.lumina-discovery__mode-filter-badge')).toBeNull();
+
+		// 일치하지 않는 자유 텍스트 필터 입력 시 0건 + 필터 적용 배지 표시
+		filterInput!.value = 'nonexistent_filter_tag_query';
+		filterInput!.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+		expect(target.querySelector('.lumina-discovery__mode-filter-badge')).not.toBeNull();
+
+		await vi.advanceTimersByTimeAsync(500);
+		flushSync();
+		expect(target.querySelectorAll('.lumina-discovery__card')).toHaveLength(0);
+		expect(target.querySelector('.lumina-discovery__empty')).not.toBeNull();
+
+		// 필터 초기화 버튼 클릭 시 필터 배지 제거 및 기존 검색 결과 복원
+		const clearFilterBtn = target.querySelector<HTMLButtonElement>(
+			'.lumina-discovery__field--filter .lumina-discovery__clear-btn',
+		);
+		expect(clearFilterBtn).not.toBeNull();
+		clearFilterBtn!.click();
+		flushSync();
+		await vi.advanceTimersByTimeAsync(500);
+		flushSync();
+
+		expect(target.querySelector('.lumina-discovery__mode-filter-badge')).toBeNull();
+		expect(target.querySelectorAll('.lumina-discovery__card')).toHaveLength(1);
+	});
 });
