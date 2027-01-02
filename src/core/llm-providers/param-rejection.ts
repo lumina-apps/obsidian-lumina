@@ -8,8 +8,8 @@ export function extractRejectedParam(err: unknown): string | undefined {
 	const message = err instanceof Error ? err.message : String(err);
 	if (!/\b400\b|invalid_request|unsupported|not supported|unknown\s+field|unrecognized\s+(?:request\s+)?(?:argument|parameter|field)/i.test(message)) return undefined;
 
-	// OpenAI JSON 오류의 "param": "x" 필드를 우선 추출 (Unsupported value: 'none' ... "param": "reasoning_effort" 오추출 방지)
-	const paramField = message.match(/"param"\s*:\s*"([a-z_]+)"/i);
+	// OpenAI JSON 오류의 "param": "x" (Responses API의 "reasoning.effort" 등 점 경로 포함) 필드를 우선 추출
+	const paramField = message.match(/"param"\s*:\s*"([a-z_.]+)"/i);
 	if (paramField && /unsupported|invalid|not supported/i.test(message)) {
 		return paramField[1].toLowerCase();
 	}

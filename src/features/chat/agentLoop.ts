@@ -472,6 +472,7 @@ export async function runAgentLoop(opts: AgentLoopOptions): Promise<AgentLoopRes
 				rawResponse.thinkingBlocks,
 				rawResponse.reasoningContent,
 				rawResponse.anthropicContentBlocks,
+				rawResponse.openaiResponseItems,
 			),
 		);
 

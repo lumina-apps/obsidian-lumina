@@ -346,6 +346,10 @@ describe('agentLoop', () => {
 				{ type: 'text' as const, text: 'Mid' },
 				{ type: 'tool_use' as const, id: 'tc1', name: 'read_note', input: { path: 'x.md' } },
 			];
+			const responseItems = [
+				{ type: 'reasoning', id: 'rs_1', encrypted_content: 'enc-round-1' },
+				{ type: 'function_call', call_id: 'tc1', name: 'read_note', arguments: '{"path":"x.md"}' },
+			];
 			const capturedMessages: ChatMessage[][] = [];
 			let round = 0;
 			const mockProvider: ILLMProvider = {
@@ -357,6 +361,7 @@ describe('agentLoop', () => {
 							content: 'Mid',
 							toolCalls: [{ id: 'tc1', name: 'read_note', arguments: { path: 'x.md' } }],
 							anthropicContentBlocks: interleaved,
+							openaiResponseItems: responseItems,
 							reasoningContent: 'r1-raw-reasoning',
 							finishReason: 'tool_use',
 						};
@@ -383,6 +388,7 @@ describe('agentLoop', () => {
 
 			const round2Assistant = capturedMessages[1].find((m) => m.role === 'assistant');
 			expect(round2Assistant?.anthropicContentBlocks).toEqual(interleaved);
+			expect(round2Assistant?.openaiResponseItems).toEqual(responseItems);
 			expect(round2Assistant?.reasoningContent).toBe('r1-raw-reasoning');
 			expect(result.reasoningContent).toBe('r2-final-reasoning');
 		});

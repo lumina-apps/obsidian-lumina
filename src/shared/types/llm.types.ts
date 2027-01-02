@@ -14,6 +14,12 @@ export type AnthropicContentBlock =
 	| { type: 'text'; text: string }
 	| { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> };
 
+/** OpenAI Responses API 원형 출력 아이템 (stateless 멀티턴 도구 루프에서 reasoning.encrypted_content·function_call 순서 보존용) */
+export interface OpenAIResponseOutputItem {
+	type: string;
+	[key: string]: unknown;
+}
+
 export interface ChatMessage {
 	role: 'system' | 'user' | 'assistant' | 'tool';
 	content: string | MultiModalContent[];
@@ -27,6 +33,8 @@ export interface ChatMessage {
 	thinkingBlocks?: AnthropicThinkingBlock[];
 	/** Anthropic assistant 응답의 원형 블록 배열 (thinking/text/tool_use 원본 순서 보존) */
 	anthropicContentBlocks?: AnthropicContentBlock[];
+	/** OpenAI Responses API 원형 출력 아이템 (stateless 멀티턴 도구 루프용) */
+	openaiResponseItems?: OpenAIResponseOutputItem[];
 }
 
 // ─── Tool Calling ───────────────────────────────
@@ -142,6 +150,8 @@ export interface ChatResponse {
 	thinkingBlocks?: AnthropicThinkingBlock[];
 	/** Anthropic assistant 응답의 원형 블록 배열 (interleaved thinking 원본 순서 보존용) */
 	anthropicContentBlocks?: AnthropicContentBlock[];
+	/** OpenAI Responses API 원형 출력 아이템 (후속 도구 라운드 패스스루용) */
+	openaiResponseItems?: OpenAIResponseOutputItem[];
 }
 
 export interface ILLMProvider {

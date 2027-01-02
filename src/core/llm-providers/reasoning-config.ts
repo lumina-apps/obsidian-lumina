@@ -160,16 +160,27 @@ function isOpenAIGpt63Astra(model: string): boolean {
 	return /(?:^|\/)gpt-6\.3-astra(?:[-._]|$)/i.test(model.trim());
 }
 
+/** OpenAI Responses API(`/v1/responses`) 사용 대상 모델(GPT-6+ 계열 및 `*-pro` 추론 변형)인지 판별합니다. */
+export function shouldUseOpenAIResponsesApi(model: string): boolean {
+	const trimmed = model.trim();
+	if (!isOpenAIReasoningModel(trimmed)) return false;
+	return isOpenAIGpt6Plus(trimmed) || isOpenAIProReasoningModel(trimmed);
+}
+
 /**
- * OpenAI Chat Completions API용 `reasoning_effort` 값을 결정합니다.
+ * OpenAI Chat Completions / Responses API용 `reasoning_effort` 값을 결정합니다.
  * 미지원 모델이거나 `'auto'`, 또는 o-시리즈/Pro 변형/GPT-6+의 `'off'` 요청 시 `undefined`를 반환합니다.
+ * (`apiMode === 'responses'`에서는 `gpt-6.3-astra`의 `'max'`를 그대로 허용)
  */
 export function resolveOpenAIReasoningEffort(
 	model: string,
 	reasoning?: ReasoningOptions,
+	apiMode: 'chat_completions' | 'responses' = 'chat_completions',
 ): 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | undefined {
 	if (!reasoning || reasoning.effort === 'auto') return undefined;
 	if (!isOpenAIReasoningModel(model)) return undefined;
+
+	const shouldDowngradeGpt63Max = apiMode === 'chat_completions' && isOpenAIGpt63Astra(model);
 
 	if (isOpenAIProReasoningModel(model)) {
 		// gpt-5.2-pro / gpt-6-pro 등은 off(none/minimal) 및 low를 지원하지 않아 medium 이상만 전송
@@ -177,7 +188,7 @@ export function resolveOpenAIReasoningEffort(
 		if (reasoning.effort === 'low') return 'medium';
 		if (reasoning.effort === 'xhigh' || reasoning.effort === 'max') {
 			return isOpenAIGpt6Plus(model)
-				? (reasoning.effort === 'max' && isOpenAIGpt63Astra(model) ? 'xhigh' : reasoning.effort)
+				? (reasoning.effort === 'max' && shouldDowngradeGpt63Max ? 'xhigh' : reasoning.effort)
 				: supportsOpenAIExtendedEffort(model)
 					? 'xhigh'
 					: 'high';
@@ -197,7 +208,7 @@ export function resolveOpenAIReasoningEffort(
 	if (reasoning.effort === 'xhigh' || reasoning.effort === 'max') {
 		if (isOpenAIGpt6Plus(model)) {
 			// gpt-6.3-astra Chat Completions는 'max'를 HTTP 400으로 거부 → 선제적으로 'xhigh' 매핑
-			if (reasoning.effort === 'max' && isOpenAIGpt63Astra(model)) return 'xhigh';
+			if (reasoning.effort === 'max' && shouldDowngradeGpt63Max) return 'xhigh';
 			return reasoning.effort;
 		}
 		if (supportsOpenAIExtendedEffort(model)) return 'xhigh';
@@ -775,7 +786,8 @@ export function describeEffectiveReasoning(
 	};
 
 	if (support.provider === 'openai') {
-		const resolved = resolveOpenAIReasoningEffort(modelId, reasoning);
+		const apiMode = shouldUseOpenAIResponsesApi(modelId) ? 'responses' : 'chat_completions';
+		const resolved = resolveOpenAIReasoningEffort(modelId, reasoning, apiMode);
 		if (!resolved) {
 			return { key: 'summaryOffOpenAIUnsupported' };
 		}
@@ -917,9 +929,10 @@ export function formatReasoningForDebugLog(
 
 	if (providerType === 'openai') {
 		if (!isOpenAIReasoningModel(modelId)) return undefined;
-		const resolved = resolveOpenAIReasoningEffort(modelId, reasoning);
+		const apiMode = shouldUseOpenAIResponsesApi(modelId) ? 'responses' : 'chat_completions';
+		const resolved = resolveOpenAIReasoningEffort(modelId, reasoning, apiMode);
 		if (!resolved) return 'off (omitted)';
-		return `reasoning_effort=${resolved}`;
+		return apiMode === 'responses' ? `reasoning.effort=${resolved}` : `reasoning_effort=${resolved}`;
 	}
 
 	if (providerType === 'anthropic') {

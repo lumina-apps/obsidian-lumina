@@ -194,7 +194,7 @@ describe('OpenAIProvider', () => {
 				json: { choices: [{ message: { content: 'Hi' }, finish_reason: 'stop' }] },
 			} as RequestUrlResponse);
 
-			for (const model of ['gpt-4o', 'gpt-6', 'gpt-6-chat-latest', 'gpt-10', 'o3']) {
+			for (const model of ['gpt-4o', 'gpt-5', 'gpt-6-chat-latest', 'o3']) {
 				mockRequestUrl.mockClear();
 				await provider.chat([{ role: 'user', content: 'hi' }], { model, maxOutputTokens: 1024, temperature: 0.5 });
 				const body = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
@@ -216,7 +216,7 @@ describe('OpenAIProvider', () => {
 				} as RequestUrlResponse);
 
 			await provider.chat([{ role: 'user', content: 'hi' }], {
-				model: 'gpt-6',
+				model: 'gpt-5.2',
 				maxOutputTokens: 100,
 				reasoning: { effort: 'low' },
 			});
@@ -482,93 +482,169 @@ describe('OpenAIProvider', () => {
 			const gpt4oBody = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
 			expect(gpt4oBody.reasoning_effort).toBeUndefined();
 
-			// GPT-6 계열은 off 시 reasoning_effort 생략, xhigh/max는 전달
-			mockRequestUrl.mockClear();
-			await provider.chat(
-				[{ role: 'user', content: 'quick' }],
-				{ model: 'gpt-6-astra', reasoning: { effort: 'off' } },
-			);
-			const gpt6OffBody = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
-			expect(gpt6OffBody.reasoning_effort).toBeUndefined();
-
-			mockRequestUrl.mockClear();
-			await provider.chat(
-				[{ role: 'user', content: 'deep' }],
-				{ model: 'gpt-6.3-astra', reasoning: { effort: 'max' } },
-			);
-			const gpt6MaxBody = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
-			// gpt-6.3-astra Chat Completions는 max를 거부하므로 선제적으로 xhigh로 매핑
-			expect(gpt6MaxBody.reasoning_effort).toBe('xhigh');
-			// 추론 모델은 system 대신 developer role 사용
+			// Chat Completions 추론 모델은 system 대신 developer role 사용
 			mockRequestUrl.mockClear();
 			await provider.chat(
 				[{ role: 'system', content: 'be concise' }, { role: 'user', content: 'hi' }],
-				{ model: 'gpt-6.2-sol', reasoning: { effort: 'max' } },
+				{ model: 'o3', reasoning: { effort: 'high' } },
 			);
-			const gpt62Body = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as {
+			const o3DevBody = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as {
 				reasoning_effort?: string;
 				messages: Array<{ role: string; content: string }>;
 			};
-			expect(gpt62Body.reasoning_effort).toBe('max');
-			expect(gpt62Body.messages[0].role).toBe('developer');
+			expect(o3DevBody.reasoning_effort).toBe('high');
+			expect(o3DevBody.messages[0].role).toBe('developer');
 		});
 
-		it('GPT-6 Chat Completions에서 reasoning_effort="max"가 400으로 거부되면 xhigh로 하향 재시도 및 캐시하고, xhigh도 거부되면 파라미터를 제거한다', async () => {
-			OpenAIProvider.clearDowngradedEffortCache();
-			const gptProvider = new OpenAIProvider('openai-max-fb', 'sk-test');
-			const maxRejectedErr = new Error(
-				'OpenAI Error (HTTP 400): {"error":{"message":"Unsupported value: \'max\' is not supported","param":"reasoning_effort"}}',
-			);
-			mockRequestUrl
-				.mockRejectedValueOnce(maxRejectedErr)
-				.mockResolvedValueOnce({
-					text: '{}',
-					json: { choices: [{ message: { content: 'ok-xhigh' }, finish_reason: 'stop' }] },
-				} as RequestUrlResponse);
-
-			const res1 = await gptProvider.chat(
-				[{ role: 'user', content: 'deep' }],
-				{ model: 'gpt-6.2-sol', reasoning: { effort: 'max' } },
-			);
-			expect(res1.content).toBe('ok-xhigh');
-			expect(mockRequestUrl).toHaveBeenCalledTimes(2);
-			const body1 = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
-			const body2 = JSON.parse((mockRequestUrl.mock.calls[1][0] as { body: string }).body) as Record<string, unknown>;
-			expect(body1.reasoning_effort).toBe('max');
-			expect(body2.reasoning_effort).toBe('xhigh');
-
-			// 캐시 적중: 이후 요청은 max 대신 곧바로 xhigh 전송
-			mockRequestUrl.mockClear();
-			mockRequestUrl.mockResolvedValueOnce({
+		it('GPT-6+ 및 *-pro 모델은 /v1/responses API로 자동 라우팅되고 max effort·encrypted_content·flat tools·text.format을 사용한다', async () => {
+			const respProvider = new OpenAIProvider('openai-resp-1', 'sk-test');
+			mockRequestUrl.mockReset();
+			mockRequestUrl.mockResolvedValue({
 				text: '{}',
-				json: { choices: [{ message: { content: 'ok-cached' }, finish_reason: 'stop' }] },
+				json: {
+					status: 'completed',
+					output: [
+						{ type: 'reasoning', id: 'rs_1', encrypted_content: 'enc-1', summary: [{ type: 'summary_text', text: 'Plan' }] },
+						{ type: 'function_call', call_id: 'call_1', name: 'read_note', arguments: '{"path":"a.md"}' },
+					],
+					usage: { input_tokens: 20, output_tokens: 10, total_tokens: 30 },
+				},
 			} as RequestUrlResponse);
-			await gptProvider.chat(
-				[{ role: 'user', content: 'deep again' }],
-				{ model: 'gpt-6.2-sol', reasoning: { effort: 'max' } },
-			);
-			const cachedBody = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
-			expect(cachedBody.reasoning_effort).toBe('xhigh');
 
-			// xhigh마저 거부되면 기존 동작처럼 reasoning_effort 파라미터를 제거하고 재시도
-			mockRequestUrl.mockClear();
-			const xhighRejectedErr = new Error(
-				'OpenAI Error (HTTP 400): {"error":{"message":"Unsupported value: \'xhigh\' is not supported","param":"reasoning_effort"}}',
+			const res = await respProvider.chat(
+				[{ role: 'system', content: 'Be accurate' }, { role: 'user', content: 'read a.md' }],
+				{
+					model: 'gpt-6.3-astra',
+					maxOutputTokens: 2048,
+					reasoning: { effort: 'max' },
+					promptCaching: { enabled: true, cacheKey: 'sess-1' },
+					tools: [{
+						name: 'read_note',
+						description: 'Read a note',
+						inputSchema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] },
+					}],
+					responseFormat: {
+						type: 'json_schema',
+						jsonSchema: {
+							name: 'out',
+							schema: { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'] },
+							strict: true,
+						},
+					},
+				},
 			);
+
+			const call = mockRequestUrl.mock.calls[0][0] as { url: string; body: string };
+			expect(call.url).toBe('https://api.openai.com/v1/responses');
+			const body = JSON.parse(call.body) as Record<string, unknown>;
+			expect(body.store).toBe(false);
+			expect(body.instructions).toBe('Be accurate');
+			expect(body.max_output_tokens).toBe(2048);
+			expect(body.prompt_cache_key).toBe('sess-1');
+			expect(body.include).toEqual(['reasoning.encrypted_content']);
+			// Responses API에서는 gpt-6.3-astra도 max를 그대로 전달
+			expect(body.reasoning).toEqual({ effort: 'max', summary: 'auto' });
+			expect(body.tools).toEqual([
+				{
+					type: 'function',
+					name: 'read_note',
+					description: 'Read a note',
+					parameters: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] },
+				},
+			]);
+			expect(body.text).toEqual({
+				format: {
+					type: 'json_schema',
+					name: 'out',
+					schema: { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'] },
+					strict: true,
+				},
+			});
+			expect(res.content).toBe('<think>\nPlan\n</think>\n');
+			expect(res.toolCalls).toEqual([{ id: 'call_1', name: 'read_note', arguments: { path: 'a.md' } }]);
+			expect(res.openaiResponseItems).toHaveLength(2);
+			expect(res.openaiResponseItems?.[0].encrypted_content).toBe('enc-1');
+
+			// gpt-6-astra off 시 reasoning 생략, gpt-5.2-pro도 /v1/responses로 라우팅
+			mockRequestUrl.mockClear();
+			await respProvider.chat([{ role: 'user', content: 'quick' }], { model: 'gpt-6-astra', reasoning: { effort: 'off' } });
+			const offBody = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
+			expect(offBody.reasoning).toBeUndefined();
+
+			mockRequestUrl.mockClear();
+			await respProvider.chat([{ role: 'user', content: 'pro' }], { model: 'gpt-5.2-pro', reasoning: { effort: 'low' } });
+			const proCall = mockRequestUrl.mock.calls[0][0] as { url: string; body: string };
+			expect(proCall.url).toBe('https://api.openai.com/v1/responses');
+			expect((JSON.parse(proCall.body) as { reasoning?: Record<string, unknown> }).reasoning).toEqual({
+				effort: 'medium',
+				summary: 'auto',
+			});
+		});
+
+		it('Responses API에서 reasoning.summary 또는 reasoning.effort="max"가 400 거부되면 폴백 재시도 및 캐시한다', async () => {
+			OpenAIProvider.clearDowngradedEffortCache();
+			const respProvider = new OpenAIProvider('openai-resp-fb', 'sk-test');
+			mockRequestUrl.mockReset();
 			mockRequestUrl
-				.mockRejectedValueOnce(xhighRejectedErr)
+				.mockRejectedValueOnce(new Error('OpenAI Error (HTTP 400): Your organization must be verified to generate reasoning summaries'))
 				.mockResolvedValueOnce({
 					text: '{}',
-					json: { choices: [{ message: { content: 'ok-dropped' }, finish_reason: 'stop' }] },
+					json: { status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: 'ok-no-sum' }] }] },
 				} as RequestUrlResponse);
-			const res3 = await gptProvider.chat(
-				[{ role: 'user', content: 'deep fallback' }],
-				{ model: 'gpt-6.2-sol', reasoning: { effort: 'max' } },
-			);
-			expect(res3.content).toBe('ok-dropped');
-			const droppedBody = JSON.parse((mockRequestUrl.mock.calls[1][0] as { body: string }).body) as Record<string, unknown>;
-			expect(droppedBody.reasoning_effort).toBeUndefined();
+
+			const r1 = await respProvider.chat([{ role: 'user', content: 'hi' }], { model: 'gpt-6.2-sol', reasoning: { effort: 'max' } });
+			expect(r1.content).toBe('ok-no-sum');
+			const retryBody = JSON.parse((mockRequestUrl.mock.calls[1][0] as { body: string }).body) as {
+				reasoning?: Record<string, unknown>;
+			};
+			expect(retryBody.reasoning).toEqual({ effort: 'max' });
+
+			mockRequestUrl.mockReset();
+			mockRequestUrl
+				.mockRejectedValueOnce(new Error('OpenAI Error (HTTP 400): {"error":{"message":"Unsupported value: \'max\'","param":"reasoning.effort"}}'))
+				.mockResolvedValueOnce({
+					text: '{}',
+					json: { status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: 'ok-xhigh' }] }] },
+				} as RequestUrlResponse);
+			const r2 = await respProvider.chat([{ role: 'user', content: 'deep' }], { model: 'gpt-6.2-sol', reasoning: { effort: 'max' } });
+			expect(r2.content).toBe('ok-xhigh');
+			const maxRetryBody = JSON.parse((mockRequestUrl.mock.calls[1][0] as { body: string }).body) as {
+				reasoning?: Record<string, unknown>;
+			};
+			expect(maxRetryBody.reasoning).toEqual({ effort: 'xhigh' });
 			OpenAIProvider.clearDowngradedEffortCache();
+		});
+
+		it('Responses API 스트리밍 호출 시 SSE 이벤트를 파싱하고 원형 아이템을 반환한다', async () => {
+			const respProvider = new OpenAIProvider('openai-resp-stream', 'sk-test');
+			const sse = [
+				'data: {"type":"response.reasoning_summary_text.delta","delta":"Thinking"}',
+				'data: {"type":"response.output_item.done","output_index":0,"item":{"type":"reasoning","id":"rs_s","encrypted_content":"enc-s"}}',
+				'data: {"type":"response.output_text.delta","delta":"Streamed!"}',
+				'data: {"type":"response.completed","response":{"status":"completed","usage":{"input_tokens":5,"output_tokens":3,"total_tokens":8}}}',
+			].join('\n');
+			const stream = new ReadableStream({
+				start(controller) {
+					controller.enqueue(new TextEncoder().encode(sse));
+					controller.close();
+				},
+			});
+			window.fetch = vi.fn().mockResolvedValue({ ok: true, body: stream });
+
+			const chunks: string[] = [];
+			const res = await respProvider.chat(
+				[{ role: 'user', content: 'hi' }],
+				{ model: 'gpt-6.3-astra' },
+				(c) => chunks.push(c),
+			);
+			expect(chunks.join('')).toBe('<think>\nThinking\n</think>\nStreamed!');
+			expect(res.content).toBe('<think>\nThinking\n</think>\nStreamed!');
+			expect(res.openaiResponseItems?.[0].encrypted_content).toBe('enc-s');
+			expect(res.usage).toEqual({ inputTokens: 5, outputTokens: 3, totalTokens: 8 });
+			expect(window.fetch).toHaveBeenCalledWith(
+				'https://api.openai.com/v1/responses',
+				expect.objectContaining({ method: 'POST' }),
+			);
 		});
 
 		it('responseFormat(json_schema)을 지원 모델에 주입하고 구형 모델에는 생략하며 400 거부 시 폴백 재시도 후 캐시한다', async () => {

@@ -8,6 +8,7 @@ import type {
 	AnthropicContentBlock,
 	AnthropicThinkingBlock,
 	ChatMessage,
+	OpenAIResponseOutputItem,
 	ToolCall,
 } from '../../../shared/types/llm.types';
 
@@ -19,6 +20,7 @@ export function buildAssistantToolMessage(
 	thinkingBlocks?: AnthropicThinkingBlock[],
 	reasoningContent?: string,
 	anthropicContentBlocks?: AnthropicContentBlock[],
+	openaiResponseItems?: OpenAIResponseOutputItem[],
 ): ChatMessage {
 	let assistantContent = currentRoundText || '';
 
@@ -48,6 +50,9 @@ export function buildAssistantToolMessage(
 			: {}),
 		...(!useTextTools && anthropicContentBlocks && anthropicContentBlocks.length > 0
 			? { anthropicContentBlocks }
+			: {}),
+		...(!useTextTools && openaiResponseItems && openaiResponseItems.length > 0
+			? { openaiResponseItems }
 			: {}),
 		...(!useTextTools && reasoningContent !== undefined
 			? { reasoningContent }

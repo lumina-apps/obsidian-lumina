@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
 	isGemini3PlusModel,
 	isGemini4PlusModel,
+	shouldUseOpenAIResponsesApi,
 	resolveOpenAIReasoningEffort,
 	resolveAnthropicThinking,
 	resolveGeminiThinkingConfig,
@@ -49,13 +50,22 @@ describe('reasoning-config', () => {
 			expect(resolveOpenAIReasoningEffort('gpt-5.2', { effort: 'xhigh' })).toBe('xhigh');
 		});
 
-		it('GPT-6 계열은 off 시 reasoning_effort를 생략하고 gpt-6.3-astra의 max는 xhigh로 선제 매핑한다', () => {
+		it('GPT-6 계열은 off 시 reasoning_effort를 생략하고 chat_completions에서는 gpt-6.3-astra의 max를 xhigh로, responses에서는 max 그대로 전달한다', () => {
 			expect(resolveOpenAIReasoningEffort('gpt-6-astra', { effort: 'off' })).toBeUndefined();
 			expect(resolveOpenAIReasoningEffort('gpt-6.1-sol', { effort: 'off' })).toBeUndefined();
 			expect(resolveOpenAIReasoningEffort('gpt-6.2-sol', { effort: 'off' })).toBeUndefined();
 			expect(resolveOpenAIReasoningEffort('gpt-6.3-astra', { effort: 'xhigh' })).toBe('xhigh');
-			expect(resolveOpenAIReasoningEffort('gpt-6.3-astra', { effort: 'max' })).toBe('xhigh');
+			expect(resolveOpenAIReasoningEffort('gpt-6.3-astra', { effort: 'max' }, 'chat_completions')).toBe('xhigh');
+			expect(resolveOpenAIReasoningEffort('gpt-6.3-astra', { effort: 'max' }, 'responses')).toBe('max');
 			expect(resolveOpenAIReasoningEffort('gpt-6.2-sol', { effort: 'max' })).toBe('max');
+
+			expect(shouldUseOpenAIResponsesApi('gpt-6.3-astra')).toBe(true);
+			expect(shouldUseOpenAIResponsesApi('gpt-6.2-sol')).toBe(true);
+			expect(shouldUseOpenAIResponsesApi('gpt-5.2-pro')).toBe(true);
+			expect(shouldUseOpenAIResponsesApi('gpt-6-chat-latest')).toBe(false);
+			expect(shouldUseOpenAIResponsesApi('gpt-5.2')).toBe(false);
+			expect(shouldUseOpenAIResponsesApi('o3')).toBe(false);
+			expect(shouldUseOpenAIResponsesApi('gpt-4o')).toBe(false);
 		});
 	});
 
@@ -425,6 +435,7 @@ describe('reasoning-config', () => {
 
 			expect(formatReasoningForDebugLog('openai', 'o3', { effort: 'off' })).toBe('off (omitted)');
 			expect(formatReasoningForDebugLog('openai', 'gpt-5.2', { effort: 'high' })).toBe('reasoning_effort=high');
+			expect(formatReasoningForDebugLog('openai', 'gpt-6.3-astra', { effort: 'max' })).toBe('reasoning.effort=max');
 			expect(formatReasoningForDebugLog('anthropic', 'claude-opus-5-5', { effort: 'off' })).toBe('off (omitted)');
 			expect(formatReasoningForDebugLog('deepseek', 'deepseek-v4-pro', { effort: 'max' })).toBe(
 				'thinking={"type":"enabled"}, reasoning_effort=max',
