@@ -6,7 +6,12 @@ import type { ProjectConfig } from '../../../shared/types/project.types';
 import { getActiveProject, syncProjectStore } from '../../../core/store/projectStore';
 import { switchProjectIndex } from '../../../features/rag/ragInitializer';
 import { setTotalFiles } from '../../../core/store/ragStore';
-import { buildChatModelOptions, toProviderModelValue, parseProviderModelValue } from '../../../shared/utils/modelUtils';
+import {
+	buildChatModelOptions,
+	resolveUnavailableModelLabel,
+	toProviderModelValue,
+	parseProviderModelValue,
+} from '../../../shared/utils/modelUtils';
 import { debugLogger } from '../../../shared/debugLogger';
 import { ensureFolderExists } from '../../../shared/utils/fileUtils';
 import {
@@ -17,6 +22,7 @@ import {
 	sanitizeProjectFolderName,
 } from '../../../shared/utils/historyPathUtils';
 
+import { generateUUID } from '../../../shared/utils/uuid';
 export class ProjectSettingsModal extends Modal {
 	private plugin: LuminaPlugin;
 	private project: ProjectConfig | null;
@@ -143,7 +149,14 @@ export class ProjectSettingsModal extends Modal {
 				dropdown.addOption('', t('projects.settings.defaultModelAuto'));
 				
 				if (isModelMissing) {
-					dropdown.addOption(currentModelValue, `${t('projects.settings.deletedModel')} (${this.defaultModelId})`);
+					dropdown.addOption(
+						currentModelValue,
+						resolveUnavailableModelLabel(
+							this.plugin.settings.connections.providers,
+							this.defaultProviderId,
+							this.defaultModelId,
+						),
+					);
 				}
 				
 				chatModelOptions.forEach(opt => {
@@ -545,7 +558,7 @@ export class ProjectSettingsModal extends Modal {
 
 		if (this.isNewProject) {
 			const newProject: ProjectConfig = {
-				id: crypto.randomUUID(),
+				id: generateUUID(),
 				name: finalName,
 				ragIncludedPaths,
 				ragExcludedPaths,

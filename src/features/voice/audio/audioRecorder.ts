@@ -5,6 +5,7 @@
  * 실시간 마이크 녹음, 파형 레벨 측정, RMS 무음 감지(VAD) 독립 WAV 청크 생성을 담당합니다.
  */
 
+import { Platform } from 'obsidian';
 import {
 	calculateRms,
 	encodePcmToWav,
@@ -148,7 +149,7 @@ export class VoiceAudioRecorder {
 	private silentGainNode: GainNode | null = null;
 
 	private recordedChunks: Blob[] = [];
-	private mimeType = 'audio/webm';
+	private mimeType = '';
 	private isPaused = false;
 	private isRecording = false;
 	private isStopping = false;
@@ -204,10 +205,12 @@ export class VoiceAudioRecorder {
 		this.mediaRecorder = preferredMime
 			? new MediaRecorder(this.stream, { mimeType: preferredMime })
 			: new MediaRecorder(this.stream);
-		this.mimeType = this.mediaRecorder.mimeType || preferredMime || 'audio/webm';
+		this.mimeType = this.mediaRecorder.mimeType || preferredMime || '';
 
 		this.mediaRecorder.ondataavailable = (ev: BlobEvent) => {
 			if (ev.data && ev.data.size > 0) {
+				// Safari/WKWebView 등 시작 시점에 mimeType이 비어 있다가 첫 청크에서 확정되는 경우 보정
+				this.syncMimeType(ev.data.type || this.mediaRecorder?.mimeType);
 				this.recordedChunks.push(ev.data);
 				// 트랙 종료 직후 비동기로 도착하는 마지막 청크도 즉시 백업에 반영
 				if (this.isInterrupted && !this.isStopping) {
@@ -217,6 +220,7 @@ export class VoiceAudioRecorder {
 		};
 
 		this.mediaRecorder.start(2000);
+		this.syncMimeType(this.mediaRecorder.mimeType);
 		this.activeStartedAtMs = Date.now();
 		this.chunkStartedAtMs = this.activeStartedAtMs;
 		this.lastSpeechAtMs = this.activeStartedAtMs;
@@ -229,23 +233,52 @@ export class VoiceAudioRecorder {
 
 	/**
 	 * 녹음을 일시정지합니다.
+	 * 실제로 일시정지(또는 이미 중단됨) 상태로 전환된 경우에만 `true`를 반환합니다.
 	 */
-	pause(): void {
-		if (!this.isRecording || this.isPaused) return;
-		this.accumulatedMs += Date.now() - this.activeStartedAtMs;
-		this.isPaused = true;
-		if (this.mediaRecorder && this.mediaRecorder.state === 'recording') {
-			try {
-				this.mediaRecorder.pause();
-			} catch (err: unknown) {
-				// 일부 iOS WKWebView/Safari 버전에서 MediaRecorder.pause() 미지원·예외 방어
-				debugLogger.logWarn('voice', `MediaRecorder.pause 실패: ${normalizeError(err).message}`);
-			}
-		} else if (this.mediaRecorder && this.mediaRecorder.state === 'inactive') {
+	pause(): boolean {
+		if (!this.isRecording || this.isPaused) return false;
+		const recorder = this.mediaRecorder;
+		if (recorder && recorder.state === 'inactive') {
+			this.accumulatedMs += Date.now() - this.activeStartedAtMs;
+			this.isPaused = true;
+			const wasInterrupted = this.isInterrupted;
 			this.isInterrupted = true;
+			this.flushSpeechBufferIfReady(true);
+			this.flushBackupNow();
+			this.callbacks.onLevel?.(0);
+			if (!wasInterrupted) {
+				this.callbacks.onInterrupted?.();
+			}
+			return true;
 		}
-		this.flushSpeechBufferIfReady(true);
-		this.callbacks.onLevel?.(0);
+		if (recorder && recorder.state === 'recording') {
+			if (typeof recorder.pause !== 'function') {
+				debugLogger.logWarn('voice', 'MediaRecorder.pause 미지원: 녹음을 계속 진행합니다.');
+				return false;
+			}
+			try {
+				recorder.pause();
+			} catch (err: unknown) {
+				// 일부 iOS WKWebView/Safari 버전에서 MediaRecorder.pause() 미지원·예외 시 가짜 일시정지 방지
+				debugLogger.logWarn('voice', `MediaRecorder.pause 실패: ${normalizeError(err).message}`);
+				return false;
+			}
+			// pause() 호출이 recorder.state를 동기적으로 변경하므로 제어 흐름 좁히기를 우회해 재조회
+			const stateAfterPause: RecordingState = (this.mediaRecorder ?? recorder).state;
+			if (stateAfterPause !== 'paused') {
+				debugLogger.logWarn(
+					'voice',
+					`MediaRecorder.pause 호출 후 상태가 paused로 전환되지 않았습니다 (state=${stateAfterPause}).`,
+				);
+				return false;
+			}
+			this.accumulatedMs += Date.now() - this.activeStartedAtMs;
+			this.isPaused = true;
+			this.flushSpeechBufferIfReady(true);
+			this.callbacks.onLevel?.(0);
+			return true;
+		}
+		return false;
 	}
 
 	/**
@@ -301,7 +334,7 @@ export class VoiceAudioRecorder {
 		if (!this.isRecording || this.recordedChunks.length === 0) return;
 		this.callbacks.onBackupTick?.(
 			[...this.recordedChunks],
-			this.mimeType,
+			this.resolveEffectiveMimeType(),
 			Math.floor(this.getCurrentElapsedMs() / 1000),
 		);
 	}
@@ -311,10 +344,11 @@ export class VoiceAudioRecorder {
 	 */
 	async stop(): Promise<RecordedAudioResult> {
 		if (!this.isRecording) {
+			const fallbackMime = this.resolveEffectiveMimeType();
 			return {
-				fullBlob: new Blob([], { type: this.mimeType }),
-				mimeType: this.mimeType,
-				extension: extensionForMimeType(this.mimeType),
+				fullBlob: new Blob([], { type: fallbackMime }),
+				mimeType: fallbackMime,
+				extension: extensionForMimeType(fallbackMime),
 				durationSec: 0,
 			};
 		}
@@ -324,8 +358,9 @@ export class VoiceAudioRecorder {
 		this.flushSpeechBufferIfReady(true);
 
 		await this.stopMediaRecorder();
-		const rawBlob = new Blob(this.recordedChunks, { type: this.mimeType });
-		const mime = this.mimeType;
+		this.syncMimeType(this.mediaRecorder?.mimeType);
+		const mime = this.resolveEffectiveMimeType();
+		const rawBlob = new Blob(this.recordedChunks, { type: mime });
 		// Chromium MediaRecorder WebM의 Duration 메타데이터 누락을 보정해 오디오 시크 정상화
 		const fullBlob =
 			totalMs > 0 && rawBlob.size > 0 ? await patchWebmDuration(rawBlob, totalMs) : rawBlob;
@@ -338,6 +373,31 @@ export class VoiceAudioRecorder {
 			extension: extensionForMimeType(mime),
 			durationSec: Math.max(0, totalMs / 1000),
 		};
+	}
+
+	/**
+	 * 런타임에 확정된 MIME 타입(MediaRecorder 또는 Blob 청크)으로 내부 상태를 갱신합니다.
+	 */
+	private syncMimeType(candidate?: string): void {
+		const trimmed = candidate?.trim();
+		if (!trimmed || !trimmed.toLowerCase().startsWith('audio/')) return;
+		if (!this.mimeType || extensionForMimeType(this.mimeType) !== extensionForMimeType(trimmed)) {
+			this.mimeType = trimmed;
+		}
+	}
+
+	/**
+	 * 기록된 MIME, MediaRecorder MIME, 청크 MIME, 플랫폼 폴백 순으로 유효 MIME 타입을 결정합니다.
+	 */
+	private resolveEffectiveMimeType(): string {
+		if (this.mimeType) return this.mimeType;
+		const recorderMime = this.mediaRecorder?.mimeType?.trim();
+		if (recorderMime) return recorderMime;
+		for (const chunk of this.recordedChunks) {
+			const chunkMime = chunk.type?.trim();
+			if (chunkMime) return chunkMime;
+		}
+		return typeof Platform !== 'undefined' && Platform?.isIosApp ? 'audio/mp4' : 'audio/webm';
 	}
 
 	/**
@@ -611,7 +671,7 @@ export class VoiceAudioRecorder {
 			if (!this.isRecording || this.isPaused || this.isStopping || this.recordedChunks.length === 0) return;
 			this.callbacks.onBackupTick?.(
 				[...this.recordedChunks],
-				this.mimeType,
+				this.resolveEffectiveMimeType(),
 				Math.floor(this.getCurrentElapsedMs() / 1000),
 			);
 		}, BACKUP_TICK_INTERVAL_MS);

@@ -7,7 +7,6 @@ import type {
 	TokenUsage,
 	ToolCall,
 } from '../../../shared/types/llm.types';
-import { requestUrl } from 'obsidian';
 import { GOOGLE_MODELS, mapUsageMetadata } from './google.types';
 import type { GeminiResponse } from './google.types';
 import { formatGeminiMessages, formatGeminiTools, getGeminiSystemInstruction } from './google-message-formatter';
@@ -35,6 +34,7 @@ import {
 } from '../structured-output';
 import { isValidHttpUrl } from '../../../shared/utils/webSearchConfig';
 
+import { generateUUID } from '../../../shared/utils/uuid';
 const DEFAULT_GOOGLE_BASE_URL = 'https://generativelanguage.googleapis.com';
 
 type GeminiCandidate = NonNullable<GeminiResponse['candidates']>[number];
@@ -87,7 +87,7 @@ export class GoogleProvider implements ILLMProvider {
 				const query = pageToken
 					? `?pageSize=1000&pageToken=${encodeURIComponent(pageToken)}`
 					: '?pageSize=1000';
-				const res = await requestUrl({
+				const res = await requestUrlWithAbort({
 					url: `${this.baseUrl}/v1beta/models${query}`,
 					method: 'GET',
 					headers: {
@@ -623,7 +623,7 @@ export class GoogleProvider implements ILLMProvider {
 									onChunk?.(closeTag);
 								}
 								accumulatedToolCalls.push({
-									id: crypto.randomUUID(),
+									id: generateUUID(),
 									name: part.functionCall.name,
 									arguments: part.functionCall.args || {},
 									thoughtSignature: part.thoughtSignature,
@@ -701,7 +701,7 @@ function parseNonStreamingResponse(candidate: GeminiCandidate): {
 					fullContent += '\n</think>\n';
 				}
 				toolCalls.push({
-					id: crypto.randomUUID(),
+					id: generateUUID(),
 					name: part.functionCall.name,
 					arguments: part.functionCall.args || {},
 					thoughtSignature: part.thoughtSignature,

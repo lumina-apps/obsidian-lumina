@@ -23,8 +23,8 @@ function acquireMainTabLeaf(workspace: Workspace): WorkspaceLeaf | null {
 		}
 
 		if (existingRootLeaf) {
-			ws.setActiveLeaf?.(existingRootLeaf, { focus: true });
 			try {
+				ws.setActiveLeaf?.(existingRootLeaf, { focus: true });
 				const tabLeaf = workspace.getLeaf('tab');
 				if (tabLeaf) return tabLeaf;
 			} catch {
@@ -34,8 +34,12 @@ function acquireMainTabLeaf(workspace: Workspace): WorkspaceLeaf | null {
 
 		// getLeaf(false)는 접힌 사이드바 leaf를 반환해 메인 뷰가 숨겨질 수 있으므로 rootSplit에 직접 생성을 우선한다
 		if (typeof ws.createLeafInParent === 'function') {
-			const created = ws.createLeafInParent(ws.rootSplit, 0);
-			if (created) return created;
+			try {
+				const created = ws.createLeafInParent(ws.rootSplit, 0);
+				if (created) return created;
+			} catch {
+				// 비공개 API 예외 시 아래 공식 getLeaf 폴백으로 복구
+			}
 		}
 	}
 

@@ -15,6 +15,7 @@ import { debugLogger } from '../../../shared/debugLogger';
 import { t } from '../../../shared/locales/helpers';
 import type { CaptureSourceItem } from '../../../shared/types/capture.types';
 import { normalizeError } from '../../../shared/utils/errorUtils';
+import { generateUUID } from '../../../shared/utils/uuid';
 import { requestProUpgrade } from '../../../shared/utils/proUpgradeModal';
 import { isCaptureBusyPhase } from '../captureDirtyState';
 import { recomputeFreeTierLocks } from '../captureProGuard';
@@ -39,10 +40,7 @@ import {
 import { findExistingCapturedNote, normalizeSourceKey } from '../writer/duplicateSourceChecker';
 
 function createSourceId(): string {
-	if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-		return crypto.randomUUID();
-	}
-	return `src-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+	return generateUUID();
 }
 
 /** CaptureQueueService 생성 의존성 */

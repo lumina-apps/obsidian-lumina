@@ -36,6 +36,7 @@ import {
 	saveSplitSession,
 } from './splitHistory';
 
+import { generateUUID } from '../../../shared/utils/uuid';
 const AUTO_SAVE_DEBOUNCE_MS = 800;
 
 /**
@@ -145,7 +146,7 @@ export class SplitHistoryService {
 		this._isSaving = true;
 
 		try {
-			const sessionId = state.sessionId || crypto.randomUUID();
+			const sessionId = state.sessionId || generateUUID();
 			if (!state.sessionId) {
 				setSplitSessionMeta(sessionId, state.sessionTitle);
 			}
@@ -282,7 +283,7 @@ export class SplitHistoryService {
 		const title =
 			state.sessionTitle || generateTitle([state.turns[0].userMessage]);
 		const session: SplitChatSession = {
-			id: state.sessionId || crypto.randomUUID(),
+			id: state.sessionId || generateUUID(),
 			sessionType: 'split',
 			title,
 			slots: state.slots,

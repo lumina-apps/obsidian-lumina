@@ -33,6 +33,7 @@ import { resolveModelId, executeLlmCall } from './utils/llmExecutor';
 import { filterAttachmentsForResend } from './utils/fileAttachmentUtils';
 import { handleLlmResponse } from './utils/responseFormatter';
 
+import { generateUUID } from '../../shared/utils/uuid';
 export class ChatController {
 	private app: App;
 	private plugin: LuminaPlugin;
@@ -113,7 +114,7 @@ export class ChatController {
 		}
 
 		const userMsg: UIChatMessage = {
-			id: crypto.randomUUID(),
+			id: generateUUID(),
 			role: 'user',
 			content: userText,
 			attachments: updatedAttachments,
@@ -125,7 +126,7 @@ export class ChatController {
 
 		// ── 2. 모델 검증 & 어시스턴트 placeholder 추가 ─────────────────────
 		const resolvedModelId = resolveModelId(providerConfig, modelId);
-		const assistantId = crypto.randomUUID();
+		const assistantId = generateUUID();
 		addMessage({
 			id: assistantId,
 			role: 'assistant',

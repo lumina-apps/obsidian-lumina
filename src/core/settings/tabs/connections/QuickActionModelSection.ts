@@ -10,7 +10,9 @@ import type { LuminaSettingTab } from '../../settingTab';
 import { t } from '../../../../shared/locales/helpers';
 import {
 	buildDedicatedModelOptions,
+	ensureCurrentModelOption,
 	parseProviderModelValue,
+	resolveUnavailableModelLabel,
 	toProviderModelValue,
 	sortModelOptionsWithFavorites,
 } from '../../../../shared/utils/settingHelpers';
@@ -34,9 +36,16 @@ export function renderQuickActionModelSection(tab: LuminaSettingTab, el: HTMLEle
 		? toProviderModelValue(s.quickActionProviderId, s.quickActionModelId)
 		: '';
 	const noneSelectedLabel = t('settings.connections.quickActionModel.noneSelected');
-	const currentQaLabel = currentQaValue === '' ? noneSelectedLabel : (chatModelOptions.find(opt => opt.value === currentQaValue)?.label || currentQaValue);
+	const currentQaLabel = currentQaValue === ''
+		? noneSelectedLabel
+		: (chatModelOptions.find(opt => opt.value === currentQaValue)?.label
+			|| resolveUnavailableModelLabel(s.providers, s.quickActionProviderId, s.quickActionModelId));
 
-	const qaOptionsWithNone = [{ value: '', label: noneSelectedLabel }, ...chatModelOptions];
+	const qaOptionsWithNone = ensureCurrentModelOption(
+		[{ value: '', label: noneSelectedLabel }, ...chatModelOptions],
+		currentQaValue,
+		currentQaLabel,
+	);
 
 	tab.addModelSelector(
 		qaModelSetting,

@@ -200,6 +200,28 @@ describe('GoogleProvider', () => {
 
 			await expect(provider.listModels()).rejects.toThrow('Google');
 		});
+
+		it('모바일에서 listModels()는 throw: false로 요청하고 4xx/5xx 응답 본문 에러 메시지를 보존한다', async () => {
+			mockPlatform.isMobile = true;
+			try {
+				mockRequestUrl.mockResolvedValue({
+					status: 401,
+					text: JSON.stringify({ error: { message: 'API key not valid.' } }),
+					json: { error: { message: 'API key not valid.' } },
+					headers: {},
+				} as RequestUrlResponse);
+
+				await expect(provider.listModels()).rejects.toThrow('API key not valid.');
+				expect(mockRequestUrl).toHaveBeenCalledWith(
+					expect.objectContaining({
+						url: 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000',
+						throw: false,
+					}),
+				);
+			} finally {
+				mockPlatform.isMobile = false;
+			}
+		});
 	});
 
 	describe('streaming', () => {

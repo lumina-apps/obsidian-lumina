@@ -1029,4 +1029,24 @@
 		flex-direction: column;
 		gap: 10px;
 	}
+
+	/* 좁은 모바일 화면에서 필수 키 입력칸 가변 폭 및 삭제 버튼 터치 타겟 보정 */
+	:global(body.is-mobile) .lumina-health-inline-add {
+		flex: 1 1 100%;
+		flex-wrap: wrap;
+	}
+
+	:global(body.is-mobile) .lumina-health-key-input {
+		flex: 1 1 140px;
+		width: auto;
+		min-width: 0;
+	}
+
+	:global(body.is-mobile) .lumina-health-chip__remove {
+		min-width: 28px;
+		min-height: 28px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+	}
 </style>

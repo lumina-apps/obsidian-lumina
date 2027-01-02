@@ -19,6 +19,7 @@ import type { PathGuard } from '../../../core/mcp/server/pathGuard';
 import type { ToolHandlerContext } from '../../../core/mcp/server/toolTypes';
 import { isProtectedWritePath } from '../../../core/mcp/server/handlers/utils/writeHandlerUtils';
 
+import { generateUUID } from '../../../shared/utils/uuid';
 export const MAX_PROPOSALS = 20;
 export const PROPOSAL_TTL_MS = 10 * 60 * 1000;
 export const MAX_PREVIEW_FILES = 30;
@@ -73,7 +74,7 @@ export function storeProposal(entry: CachedHealthProposal): string {
 		if (oldestKey === undefined) break;
 		proposalCache.delete(oldestKey);
 	}
-	const proposalId = crypto.randomUUID();
+	const proposalId = generateUUID();
 	proposalCache.set(proposalId, entry);
 	return proposalId;
 }

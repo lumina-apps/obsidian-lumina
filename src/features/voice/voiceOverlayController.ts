@@ -64,6 +64,8 @@ export class VoiceOverlayController {
 	private unsubVoiceStore: (() => void) | null = null;
 	private unsubscribeMobileViewport: (() => void) | null = null;
 	private lastReviewTargetPath: string | null = null;
+	private activeFileInput: HTMLInputElement | null = null;
+	private activeFileCleanup: (() => void) | null = null;
 
 	constructor(app: App, manager: VoiceNoteManager, isDestroyed: () => boolean) {
 		this.app = app;
@@ -163,14 +165,29 @@ export class VoiceOverlayController {
 		}
 	}
 
+	/** 현재 열려 있는 임시 파일 선택기 DOM 및 리스너를 정리합니다. */
+	private cleanupActiveFileInput(): void {
+		if (this.activeFileCleanup) {
+			this.activeFileCleanup();
+			return;
+		}
+		if (this.activeFileInput) {
+			this.activeFileInput.remove();
+			this.activeFileInput = null;
+		}
+	}
+
 	/**
 	 * 시스템 파일 선택기를 열어 사용자가 오디오 파일을 선택하면 콜백을 호출합니다.
-	 * 취소 시(`cancel` 이벤트 및 `focus` 폴백 타이머) 임시 `<input>` DOM을 안전하게 제거합니다.
+	 * iOS iCloud Drive 다운로드 지연(>3s) 중 조기 제거되지 않도록 고정 focus 타이머를 두지 않고,
+	 * `change`·`cancel`·다음 피커 열기·`destroy()` 시점에만 안전하게 DOM을 정리합니다.
 	 */
 	openAudioFilePicker(onFileSelected: (file: File) => void): void {
 		if (!canUseFeature('voice-note') || this.isDestroyed() || typeof document === 'undefined') {
 			return;
 		}
+
+		this.cleanupActiveFileInput();
 
 		const input = document.body.createEl('input', {
 			cls: 'lumina-voice-file-input',
@@ -180,8 +197,11 @@ export class VoiceOverlayController {
 			},
 		});
 
+		let cleaned = false;
 		let fallbackTimerId: number | null = null;
 		const cleanupPicker = () => {
+			if (cleaned) return;
+			cleaned = true;
 			if (fallbackTimerId !== null && typeof window !== 'undefined') {
 				window.clearTimeout(fallbackTimerId);
 				fallbackTimerId = null;
@@ -189,12 +209,20 @@ export class VoiceOverlayController {
 			if (typeof window !== 'undefined') {
 				window.removeEventListener('focus', handleWindowFocus);
 			}
+			input.removeEventListener('cancel', cleanupPicker);
+			input.removeEventListener('change', handleChange);
 			input.remove();
+			if (this.activeFileInput === input) {
+				this.activeFileInput = null;
+			}
+			if (this.activeFileCleanup === cleanupPicker) {
+				this.activeFileCleanup = null;
+			}
 		};
+
 		const handleWindowFocus = () => {
-			if (typeof window === 'undefined') return;
-			// cancel 이벤트를 지원하지 않는 모바일 파일 피커(iOS Files) 및
-			// Windows OneDrive 주문형 파일·Linux Flatpak Document Portal 스테이징 지연 대비
+			if (typeof window === 'undefined' || Platform.isMobile) return;
+			// 데스크톱(OneDrive/Flatpak 스테이징 지연 대비) 기존 3초 정리 동작 유지; 모바일(iOS iCloud 지연)은 타이머 생략
 			const delayMs = 3000;
 			fallbackTimerId = window.setTimeout(() => {
 				fallbackTimerId = null;
@@ -204,17 +232,21 @@ export class VoiceOverlayController {
 			}, delayMs);
 		};
 
-		input.addEventListener('cancel', cleanupPicker);
-		if (typeof window !== 'undefined') {
-			window.addEventListener('focus', handleWindowFocus, { once: true });
-		}
-
-		input.addEventListener('change', () => {
+		const handleChange = () => {
 			const file = input.files?.[0];
 			cleanupPicker();
 			if (!file) return;
 			onFileSelected(file);
-		});
+		};
+
+		this.activeFileInput = input;
+		this.activeFileCleanup = cleanupPicker;
+
+		input.addEventListener('cancel', cleanupPicker);
+		if (typeof window !== 'undefined' && !Platform.isMobile) {
+			window.addEventListener('focus', handleWindowFocus, { once: true });
+		}
+		input.addEventListener('change', handleChange);
 
 		input.click();
 	}
@@ -395,6 +427,7 @@ export class VoiceOverlayController {
 		this.injectedActionBtns.clear();
 		this.decoratedViews = new WeakSet<object>();
 
+		this.cleanupActiveFileInput();
 		this.unmountOverlay();
 	}
 

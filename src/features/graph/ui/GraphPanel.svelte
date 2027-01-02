@@ -38,9 +38,28 @@
 		y: number;
 	} | null>(null);
 	let isConnectingEdge = $state(false);
+	let connectPopoverEl = $state<HTMLDivElement | null>(null);
 	let activeFileListener: EventRef | null = null;
 	let lastParamsStr = '';
 	let lastFocusPath: string | null = null;
+
+	/** 모바일 플로팅 하단 네비게이션 높이를 고려한 팝오버 하단 안전 여백을 계산합니다. */
+	function getPopoverBottomInset(): number {
+		if (!Platform.isMobile) return 8;
+		if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') return 72;
+		const bodyStyle = getComputedStyle(document.body);
+		const navHeight = parseFloat(bodyStyle.getPropertyValue('--navbar-height')) || 0;
+		const navBottom = parseFloat(bodyStyle.getPropertyValue('--navbar-bottom-offset')) || 0;
+		const measured = navHeight + navBottom;
+		if (measured > 0) return measured + 12;
+		if (
+			document.body.classList.contains('is-floating-nav') &&
+			!document.body.classList.contains('is-hidden-nav')
+		) {
+			return 72;
+		}
+		return 24;
+	}
 
 	const graphData = $derived.by((): GraphData | null => {
 		if (!baseGraphData) return null;
@@ -319,9 +338,11 @@
 		{#if selectedLatentEdge}
 			{@const srcName = extractBasename(selectedLatentEdge.source)}
 			{@const tgtName = extractBasename(selectedLatentEdge.target)}
+			{@const popoverHeight = connectPopoverEl?.offsetHeight || 220}
 			{@const popX = Math.max(8, Math.min(selectedLatentEdge.x + 8, window.innerWidth - 276))}
-			{@const popY = Math.max(8, Math.min(selectedLatentEdge.y + 8, window.innerHeight - 190))}
+			{@const popY = Math.max(8, Math.min(selectedLatentEdge.y + 8, window.innerHeight - popoverHeight - getPopoverBottomInset()))}
 			<div
+				bind:this={connectPopoverEl}
 				class="lumina-graph-connect-popover"
 				style="left: {popX}px; top: {popY}px;"
 				role="dialog"

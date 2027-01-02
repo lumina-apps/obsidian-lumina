@@ -1126,6 +1126,7 @@
     "agentToolError": "도구 \"{{name}}\" 에러: {{error}}",
     "agentToolExecuteError": "도구 실행 중 오류 발생: {{error}}",
     "copiedToClipboard": "클립보드에 복사되었습니다.",
+    "copyFailed": "클립보드 복사에 실패했습니다.",
     "contentInserted": "노트에 내용이 삽입되었습니다.",
     "noActiveMarkdown": "활성화된 마크다운 창이 없습니다. 노트를 먼저 클릭해 주세요.",
     "editConfirm": "이 메시지 이후의 모든 대화가 삭제됩니다. 계속하시겠습니까?",
@@ -1503,6 +1504,7 @@
       "systemPromptDesc": "이 프로젝트에서 새 채팅을 시작할 때 사용할 시스템 프롬프트입니다.",
       "systemPromptAuto": "자동 선택 (첫 번째 시스템 프롬프트)",
       "deletedModel": "[삭제됨] 모델",
+      "desktopOnlyModel": "데스크탑 전용",
       "deletedPrompt": "[삭제됨] 프롬프트",
       "title": "프로젝트",
       "defaultDesc": "기본 프로젝트",
@@ -2149,6 +2151,7 @@
       "liveCaptionFailed": "실시간 음성 인식 오류 (녹음은 안전하게 계속됩니다): {{error}}",
       "sessionAlreadyActive": "이미 음성 녹음 또는 변환이 진행 중입니다.",
       "recordingInterrupted": "화면 잠금·통화·앱 전환 등으로 마이크 연결이 중단되었습니다. 현재까지 녹음을 저장하거나 취소해 주세요.",
+      "pauseUnsupported": "이 기기에서는 일시정지를 지원하지 않아 녹음이 계속 진행됩니다.",
       "mobileAudioTooLargeForSplit": "모바일 메모리 보호를 위해 이 대용량 오디오는 분할할 수 없습니다. 볼트에 저장한 뒤 데스크톱에서 변환해 주세요.",
       "mobileLargeAudioDeferred": "모바일에서 안전하게 분할하기에는 파일이 커서 데스크톱 변환 대기 목록으로 저장했습니다."
     },

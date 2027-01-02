@@ -8,6 +8,7 @@ import type {
 } from '../../shared/types/entitlement.types';
 import { t } from '../../shared/locales/helpers';
 import { debugLogger } from '../../shared/debugLogger';
+import { generateUUID } from '../../shared/utils/uuid';
 import {
 	ALL_PRO_FEATURES,
 	PRODUCTION_RELEASED_FEATURES,
@@ -139,10 +140,7 @@ function computeKeyFingerprint(key: string): string {
 }
 
 function generateDeviceId(): string {
-	if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-		return crypto.randomUUID();
-	}
-	return `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+	return generateUUID();
 }
 
 function getPlatformLabel(): string {

@@ -26,6 +26,7 @@ import { truncateTextToTokenBudget } from './agentContextPruner';
 import { resolveHistoryLocation } from './historyLocation';
 
 /** 디버그 로그에 남길 요약 본문 최대 길이 (과도한 메모리/표시 방지) */
+import { generateUUID } from '../../../shared/utils/uuid';
 const SUMMARY_LOG_MAX = 2000;
 /** 요약 입력 메시지당 최대 길이 */
 const MAX_SUMMARY_MSG_CHARS = 4_000;
@@ -774,7 +775,7 @@ export async function summarizeConversation(
 		// 스토어 반영 시점의 최신 메시지에서 실제 요약된 targetIds만 제거해 미요약/신규 메시지를 보존
 		const recentMsgs = latestMsgs.filter(m => !targetIds.has(m.id));
 		const syntheticMsg: UIChatMessage = {
-			id: crypto.randomUUID(),
+			id: generateUUID(),
 			role: 'user',
 			content: (t('uiMessages.compressedContextBlock') || '📋 [Previous conversation compressed]') + `\n\n${newSummary}`,
 			isContextSummary: true,

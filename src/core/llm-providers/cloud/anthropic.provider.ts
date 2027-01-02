@@ -13,7 +13,6 @@ import type {
 	ToolCall,
 } from '../../../shared/types/llm.types';
 import { t } from '../../../shared/locales/helpers';
-import { requestUrl } from 'obsidian';
 import {
 	extractSystemContent,
 	raiseApiError,
@@ -76,7 +75,7 @@ export class AnthropicProvider implements ILLMProvider {
 				const query = afterId
 					? `?limit=1000&after_id=${encodeURIComponent(afterId)}`
 					: '?limit=1000';
-				const res = await requestUrl({
+				const res = await requestUrlWithAbort({
 					url: `${this.baseUrl}/v1/models${query}`,
 					method: 'GET',
 					headers: {

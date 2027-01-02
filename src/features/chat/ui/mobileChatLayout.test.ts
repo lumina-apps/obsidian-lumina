@@ -138,6 +138,10 @@ describe('Mobile Chat View Layout CSS Isolation & Completeness', () => {
 			'body.is-mobile .lumina-voice-studio-view textarea',
 			'body.is-mobile .lumina-batch-view textarea',
 			'body.is-mobile .lumina-health-view textarea',
+			'body.is-mobile .lumina-model-selector__search',
+			'body.is-mobile .lumina-autocomplete-ghost.is-touch-acceptable',
+			'body.is-mobile .lumina-tag-remove-btn',
+			'body.is-mobile .lumina-tree-toggle',
 		];
 
 		for (const snippet of requiredSnippets) {

@@ -1126,6 +1126,7 @@
     "agentToolError": "Erro na ferramenta \"{{name}}\": {{error}}",
     "agentToolExecuteError": "Erro ao executar ferramenta: {{error}}",
     "copiedToClipboard": "Copiado para a área de transferência.",
+    "copyFailed": "Falha ao copiar para a área de transferência.",
     "contentInserted": "Conteúdo inserido na nota.",
     "noActiveMarkdown": "Nenhuma janela Markdown ativa. Clique em uma nota primeiro.",
     "editConfirm": "Todas as mensagens após esta serão excluídas. Deseja continuar?",
@@ -1503,6 +1504,7 @@
       "systemPromptDesc": "O prompt de sistema a ser usado ao iniciar um novo chat neste projeto.",
       "systemPromptAuto": "Seleção automática (Primeiro prompt de sistema)",
       "deletedModel": "[Excluído] Modelo",
+      "desktopOnlyModel": "Somente desktop",
       "deletedPrompt": "[Excluído] Prompt",
       "title": "Projetos",
       "defaultDesc": "Projeto Padrão",
@@ -2149,6 +2151,7 @@
       "liveCaptionFailed": "Erro na transcrição ao vivo (a gravação continua com segurança): {{error}}",
       "sessionAlreadyActive": "Uma gravação de voz ou transcrição já está em andamento.",
       "recordingInterrupted": "Gravação pausada porque o microfone foi desconectado (bloqueio de tela, chamada ou troca de app). Salve ou cancele para continuar.",
+      "pauseUnsupported": "A pausa não é compatível com este dispositivo. A gravação continua.",
       "mobileAudioTooLargeForSplit": "Este arquivo de áudio é grande demais para dividir com segurança no celular. Salve-o no cofre e transcreva no desktop.",
       "mobileLargeAudioDeferred": "Arquivo de áudio grande demais para divisão no celular — colocado na fila para transcrição no desktop."
     },

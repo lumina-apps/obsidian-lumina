@@ -37,6 +37,7 @@ import {
 } from './recipes/batchRecipes';
 
 /** 현재 활성 실행 중인 배치 제어 상태 (탭 재마운트·언로드·권한 해제 시에도 단일 상태 공유) */
+import { generateUUID } from '../../shared/utils/uuid';
 let activeRunAbortController: AbortController | null = null;
 let activeRunSeq = 0;
 let activeIsPaused = false;
@@ -308,7 +309,7 @@ export async function requeueAndRunBatchItems(
 	patchBatchState({
 		runState: 'running',
 		...(opts.collapseConfig ? { isConfigCollapsed: true } : {}),
-		...(opts.resetHistoryId ? { activeRunHistoryId: crypto.randomUUID() } : {}),
+		...(opts.resetHistoryId ? { activeRunHistoryId: generateUUID() } : {}),
 		...(opts.lockRecipeId ? { activeRunRecipeId: targetRecipeId } : {}),
 		rateLimitCountdownSec: null,
 	});

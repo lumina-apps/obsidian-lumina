@@ -205,6 +205,10 @@
 		max-width: calc(100vw - 24px);
 	}
 
+	:global(body.is-mobile) .lumina-graph-controls__search-input {
+		font-size: 16px;
+	}
+
 	.lumina-graph-controls__header {
 		display: flex;
 		justify-content: space-between;

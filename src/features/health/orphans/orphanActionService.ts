@@ -35,6 +35,7 @@ import {
 } from '../fixers/previewApplyGuard';
 import { assertVaultHealthPro } from '../healthProGuard';
 
+import { generateUUID } from '../../../shared/utils/uuid';
 export { HealthPreviewStaleError };
 
 /** 고아노트 문맥 링크 제안용 Structured Output 스키마 */
@@ -460,7 +461,7 @@ export function recordOrphanHistory(
 ): void {
 	if (snapshots.length === 0) return;
 	addBatchHistoryEntry({
-		id: crypto.randomUUID(),
+		id: generateUUID(),
 		timestamp: Date.now(),
 		recipeId: 'autolink',
 		appliedCount: snapshots.length,

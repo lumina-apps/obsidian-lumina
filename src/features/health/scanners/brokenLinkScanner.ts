@@ -14,10 +14,21 @@ import type {
 import { isExcluded } from '../../../shared/utils/exclusions';
 import { hasAnyIgnoredTag, matchesAnyFolderPrefix } from '../../../shared/utils/orphanUtils';
 
+/** 대용량 볼트 O(N×M) 스캔 부하 방지용 최대 fuzzy 후보 문서 수 (최근 수정 우선) */
+const MAX_FUZZY_TARGETS = 2500;
+/** fuzzy 탐색을 수행할 최대 깨진 링크 수 (참조 빈도 상위 우선, 나머지도 exact-alias는 제공) */
+const MAX_FUZZY_ISSUES = 300;
+/** 이벤트 루프 양보 주기 (깨진 링크 이슈 수 단위) */
+const YIELD_CHUNK_SIZE = 25;
+/** 편집거리 계산 최대 문자열 길이 */
+const MAX_LEVENSHTEIN_LEN = 80;
+
 export interface BrokenLinkScanOptions {
 	excludedPaths?: readonly string[];
 	ignoredFolders?: readonly string[];
 	ignoredTags?: readonly string[];
+	signal?: AbortSignal;
+	onProgress?: (percent: number) => void;
 }
 
 interface CandidateTargetInfo {
@@ -26,6 +37,25 @@ interface CandidateTargetInfo {
 	lowerBasename: string;
 	lowerAliases: string[];
 	tokens: Set<string>;
+	mtime: number;
+}
+
+/** 중단 신호가 활성화된 경우 AbortError를 발생시킵니다. */
+function throwIfAborted(signal?: AbortSignal): void {
+	if (signal?.aborted) {
+		throw new DOMException('Aborted', 'AbortError');
+	}
+}
+
+/** 다음 매크로태스크로 양보해 메인 스레드 UI 응답성을 유지합니다. */
+function yieldToEventLoop(): Promise<void> {
+	return new Promise((resolve) => {
+		if (typeof window !== 'undefined' && typeof window.setTimeout === 'function') {
+			window.setTimeout(resolve, 0);
+		} else {
+			setTimeout(resolve, 0);
+		}
+	});
 }
 
 /** 위키링크 문자열에서 alias·heading을 제거한 순수 링크 경로 추출 (`dir/note#h|alias` -> `dir/note`) */
@@ -51,30 +81,36 @@ function tokenizeName(text: string): Set<string> {
 	return new Set(parts);
 }
 
-/** 두 문자열 간 정규화 편집거리 유사도 (0~1) */
-function normalizedLevenshteinSimilarity(a: string, b: string): number {
+/** 두 문자열 간 정규화 편집거리 유사도 (0~1, 재사용 DP 버퍼로 할당 최소화) */
+function normalizedLevenshteinSimilarity(
+	a: string,
+	b: string,
+	prevBuf: Uint16Array,
+	currBuf: Uint16Array,
+): number {
 	if (!a || !b) return 0;
 	if (a === b) return 1;
 	const lenA = a.length;
 	const lenB = b.length;
-	if (Math.max(lenA, lenB) > 80) return 0;
+	if (Math.max(lenA, lenB) > MAX_LEVENSHTEIN_LEN) return 0;
 
-	const prev = new Array<number>(lenB + 1);
-	const curr = new Array<number>(lenB + 1);
-	for (let j = 0; j <= lenB; j++) prev[j] = j;
+	for (let j = 0; j <= lenB; j++) prevBuf[j] = j;
 
 	for (let i = 1; i <= lenA; i++) {
-		curr[0] = i;
+		currBuf[0] = i;
 		const ca = a.charCodeAt(i - 1);
 		for (let j = 1; j <= lenB; j++) {
 			const cost = ca === b.charCodeAt(j - 1) ? 0 : 1;
-			curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+			const del = prevBuf[j] + 1;
+			const ins = currBuf[j - 1] + 1;
+			const sub = prevBuf[j - 1] + cost;
+			currBuf[j] = del < ins ? (del < sub ? del : sub) : (ins < sub ? ins : sub);
 		}
-		for (let j = 0; j <= lenB; j++) prev[j] = curr[j];
+		for (let j = 0; j <= lenB; j++) prevBuf[j] = currBuf[j];
 	}
 
 	const maxLen = Math.max(lenA, lenB);
-	return maxLen > 0 ? Math.max(0, 1 - prev[lenB] / maxLen) : 0;
+	return maxLen > 0 ? Math.max(0, 1 - prevBuf[lenB] / maxLen) : 0;
 }
 
 /** 프론트매터 aliases 배열 추출 */
@@ -92,10 +128,31 @@ function extractAliases(frontmatter: Record<string, unknown> | undefined): strin
 	return [];
 }
 
+/** exactMap에 후보를 중복 경로 없이 등록합니다. */
+function addToExactMap(
+	exactMap: Map<string, CandidateTargetInfo[]>,
+	key: string,
+	candidate: CandidateTargetInfo,
+): void {
+	if (!key) return;
+	const list = exactMap.get(key);
+	if (!list) {
+		exactMap.set(key, [candidate]);
+		return;
+	}
+	if (!list.some((item) => item.path === candidate.path)) {
+		list.push(candidate);
+	}
+}
+
 /** 로컬 파일명 및 aliases 기반 상위 3개 대체 노트 후보 계산 */
 function findLocalCandidates(
 	rawTarget: string,
-	targets: readonly CandidateTargetInfo[],
+	exactMap: ReadonlyMap<string, CandidateTargetInfo[]>,
+	fuzzyTargets: readonly CandidateTargetInfo[],
+	allowFuzzy: boolean,
+	prevBuf: Uint16Array,
+	currBuf: Uint16Array,
 ): BrokenLinkCandidate[] {
 	const cleanName = extractTargetNoteName(rawTarget);
 	if (!cleanName) return [];
@@ -103,42 +160,59 @@ function findLocalCandidates(
 	const queryTokens = tokenizeName(cleanName);
 
 	const scored: BrokenLinkCandidate[] = [];
-	for (const candidate of targets) {
-		if (
-			candidate.lowerBasename === lowerQuery ||
-			candidate.lowerAliases.includes(lowerQuery)
-		) {
+	const matchedPaths = new Set<string>();
+
+	const exactMatches = exactMap.get(lowerQuery);
+	if (exactMatches) {
+		for (const candidate of exactMatches) {
+			matchedPaths.add(candidate.path);
 			scored.push({
 				path: candidate.path,
 				basename: candidate.basename,
 				score: 0.98,
 				reason: 'exact-alias',
 			});
-			continue;
 		}
+	}
 
-		const editSim = normalizedLevenshteinSimilarity(lowerQuery, candidate.lowerBasename);
-		let tokenOverlap = 0;
-		if (queryTokens.size > 0 && candidate.tokens.size > 0) {
-			let shared = 0;
-			for (const tok of queryTokens) {
-				if (candidate.tokens.has(tok)) shared++;
+	if (allowFuzzy) {
+		for (const candidate of fuzzyTargets) {
+			if (matchedPaths.has(candidate.path)) continue;
+
+			let tokenOverlap = 0;
+			if (queryTokens.size > 0 && candidate.tokens.size > 0) {
+				let shared = 0;
+				for (const tok of queryTokens) {
+					if (candidate.tokens.has(tok)) shared++;
+				}
+				tokenOverlap = shared / Math.max(queryTokens.size, candidate.tokens.size);
 			}
-			tokenOverlap = shared / Math.max(queryTokens.size, candidate.tokens.size);
-		}
-		const containsBonus =
-			candidate.lowerBasename.includes(lowerQuery) || lowerQuery.includes(candidate.lowerBasename)
-				? 0.2
-				: 0;
-		const combined = Math.min(0.95, Math.max(editSim, tokenOverlap * 0.85) + containsBonus * 0.5);
+			const containsBonus =
+				candidate.lowerBasename.includes(lowerQuery) || lowerQuery.includes(candidate.lowerBasename)
+					? 0.2
+					: 0;
 
-		if (combined >= 0.48) {
-			scored.push({
-				path: candidate.path,
-				basename: candidate.basename,
-				score: Number(combined.toFixed(2)),
-				reason: 'fuzzy-name',
-			});
+			// 무손실 길이 가지치기: 편집거리 상한이 임계값 또는 토큰 유사도보다 낮으면 계산 생략
+			const minNeededEditSim = Math.max(0.48 - containsBonus * 0.5, tokenOverlap * 0.85);
+			const maxLen = Math.max(lowerQuery.length, candidate.lowerBasename.length);
+			const canWinByEdit =
+				maxLen > 0 &&
+				maxLen <= MAX_LEVENSHTEIN_LEN &&
+				1 - Math.abs(lowerQuery.length - candidate.lowerBasename.length) / maxLen >=
+					minNeededEditSim;
+			const editSim = canWinByEdit
+				? normalizedLevenshteinSimilarity(lowerQuery, candidate.lowerBasename, prevBuf, currBuf)
+				: 0;
+			const combined = Math.min(0.95, Math.max(editSim, tokenOverlap * 0.85) + containsBonus * 0.5);
+
+			if (combined >= 0.48) {
+				scored.push({
+					path: candidate.path,
+					basename: candidate.basename,
+					score: Number(combined.toFixed(2)),
+					reason: 'fuzzy-name',
+				});
+			}
 		}
 	}
 
@@ -148,14 +222,16 @@ function findLocalCandidates(
 }
 
 /**
- * 볼트 내 깨진/미생성 [[링크]] 목록과 참조 노트, 로컬 대체 후보를 스캔합니다.
+ * 볼트 내 깨진/미생성 [[링크]] 목록과 참조 노트, 로컬 대체 후보를 비동기로 스캔합니다.
  */
-export function scanBrokenLinks(
+export async function scanBrokenLinks(
 	app: App,
 	opts: BrokenLinkScanOptions = {},
-): BrokenLinkIssue[] {
+): Promise<BrokenLinkIssue[]> {
+	throwIfAborted(opts.signal);
 	const unresolved = app.metadataCache?.unresolvedLinks;
 	if (!unresolved || typeof unresolved !== 'object') {
+		opts.onProgress?.(100);
 		return [];
 	}
 
@@ -165,19 +241,26 @@ export function scanBrokenLinks(
 
 	// 후보 대상 마크다운 파일 인덱싱 및 소스 파일 태그 조회용 맵 구성
 	const candidateTargets: CandidateTargetInfo[] = [];
+	const exactMap = new Map<string, CandidateTargetInfo[]>();
 	const fileByPath = new Map<string, TFile>();
 	for (const file of app.vault?.getMarkdownFiles?.() ?? []) {
 		const normPath = normalizePath(file.path);
 		fileByPath.set(normPath, file);
 		if (isExcluded(normPath, excludedPaths)) continue;
 		const cache = app.metadataCache?.getFileCache?.(file);
-		candidateTargets.push({
+		const info: CandidateTargetInfo = {
 			path: normPath,
 			basename: file.basename,
 			lowerBasename: file.basename.toLowerCase(),
 			lowerAliases: extractAliases(cache?.frontmatter),
 			tokens: tokenizeName(file.basename),
-		});
+			mtime: file.stat?.mtime ?? 0,
+		};
+		candidateTargets.push(info);
+		addToExactMap(exactMap, info.lowerBasename, info);
+		for (const alias of info.lowerAliases) {
+			addToExactMap(exactMap, alias, info);
+		}
 	}
 
 	const grouped = new Map<string, { sources: Set<string>; count: number }>();
@@ -230,17 +313,44 @@ export function scanBrokenLinks(
 		}
 	}
 
+	// 참조 빈도 내림차순으로 정렬한 뒤 상위 MAX_FUZZY_ISSUES개에만 fuzzy 탐색 적용
+	const sortedEntries = Array.from(grouped.entries()).sort(
+		([linkA, dataA], [linkB, dataB]) => dataB.count - dataA.count || linkA.localeCompare(linkB),
+	);
+	const fuzzyTargets =
+		candidateTargets.length > MAX_FUZZY_TARGETS
+			? [...candidateTargets].sort((a, b) => b.mtime - a.mtime).slice(0, MAX_FUZZY_TARGETS)
+			: candidateTargets;
+	const prevBuf = new Uint16Array(MAX_LEVENSHTEIN_LEN + 1);
+	const currBuf = new Uint16Array(MAX_LEVENSHTEIN_LEN + 1);
+
 	const issues: BrokenLinkIssue[] = [];
-	for (const [targetLink, data] of grouped.entries()) {
+	const totalEntries = sortedEntries.length;
+	for (let i = 0; i < totalEntries; i++) {
+		const [targetLink, data] = sortedEntries[i];
 		const sourcePaths = Array.from(data.sources).sort((a, b) => a.localeCompare(b));
+		const allowFuzzy = i < MAX_FUZZY_ISSUES;
 		issues.push({
 			targetLink,
 			sourcePaths,
 			count: data.count,
-			candidates: findLocalCandidates(targetLink, candidateTargets),
+			candidates: findLocalCandidates(
+				targetLink,
+				exactMap,
+				fuzzyTargets,
+				allowFuzzy,
+				prevBuf,
+				currBuf,
+			),
 		});
+
+		if ((i + 1) % YIELD_CHUNK_SIZE === 0) {
+			opts.onProgress?.(Math.round(((i + 1) / totalEntries) * 100));
+			await yieldToEventLoop();
+			throwIfAborted(opts.signal);
+		}
 	}
 
-	issues.sort((a, b) => b.count - a.count || a.targetLink.localeCompare(b.targetLink));
+	opts.onProgress?.(100);
 	return issues;
 }

@@ -47,6 +47,7 @@ export function openPromptBar(
 	editor: Editor,
 	view: MarkdownView | MarkdownFileInfo,
 	initialPrompt?: string,
+	explicitRange?: { from: number; to: number },
 ): boolean {
 	const cmView = getCmEditorView(editor);
 	if (!cmView) {
@@ -73,7 +74,7 @@ export function openPromptBar(
 		return true;
 	}
 
-	const range = resolveTargetRange(editor, cmView);
+	const range = resolveTargetRange(editor, cmView, explicitRange);
 	if (!range) {
 		new Notice(t('uiMessages.inlineEmpty'));
 		return false;

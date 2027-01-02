@@ -1126,6 +1126,7 @@
     "agentToolError": "Erreur de l'outil \"{{name}}\" : {{error}}",
     "agentToolExecuteError": "Erreur lors de l'exécution de l'outil : {{error}}",
     "copiedToClipboard": "Copié dans le presse-papiers.",
+    "copyFailed": "Échec de la copie dans le presse-papiers.",
     "contentInserted": "Contenu inséré dans la note.",
     "noActiveMarkdown": "Aucune fenêtre Markdown active. Veuillez d'abord cliquer sur une note.",
     "editConfirm": "Tous les messages après celui-ci seront supprimés. Voulez-vous continuer ?",
@@ -1503,6 +1504,7 @@
       "systemPromptDesc": "Le prompt système à utiliser lors du démarrage d'un nouveau chat dans ce projet.",
       "systemPromptAuto": "Sélection automatique (Premier prompt système)",
       "deletedModel": "[Supprimé] Modèle",
+      "desktopOnlyModel": "Ordinateur uniquement",
       "deletedPrompt": "[Supprimé] Prompt",
       "title": "Projets",
       "defaultDesc": "Projet par défaut",
@@ -2149,6 +2151,7 @@
       "liveCaptionFailed": "Erreur de transcription en direct (l'enregistrement continue en toute sécurité) : {{error}}",
       "sessionAlreadyActive": "Un enregistrement vocal ou une transcription est déjà en cours.",
       "recordingInterrupted": "Enregistrement mis en pause car le microphone a été déconnecté (verrouillage d'écran, appel ou changement d'application). Enregistrez ou annulez pour continuer.",
+      "pauseUnsupported": "La pause n’est pas prise en charge sur cet appareil. L’enregistrement continue.",
       "mobileAudioTooLargeForSplit": "Ce fichier audio est trop volumineux pour être découpé en toute sécurité sur mobile. Enregistrez-le dans votre coffre et transcrivez-le sur ordinateur.",
       "mobileLargeAudioDeferred": "Fichier audio trop volumineux pour le découpage mobile — mis en file d'attente pour transcription sur ordinateur."
     },

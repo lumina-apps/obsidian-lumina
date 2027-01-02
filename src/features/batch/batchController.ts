@@ -52,6 +52,7 @@ import {
 } from './batchTargetResolver';
 import { executeRecipeForFile } from './recipes/batchRecipes';
 
+import { generateUUID } from '../../shared/utils/uuid';
 export { abortActiveBatchRun, handleBatchProDowngrade };
 
 export interface BatchControllerOptions {
@@ -233,7 +234,7 @@ export class BatchStudioController {
 			selected: idx < activeLimit,
 		}));
 
-		const runHistoryId = crypto.randomUUID();
+		const runHistoryId = generateUUID();
 		setBatchQueue(initialQueue);
 		patchBatchState({
 			activeMainTab: 'workspace',

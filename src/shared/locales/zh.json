@@ -1126,6 +1126,7 @@
     "agentToolError": "工具“{{name}}”出错：{{error}}",
     "agentToolExecuteError": "执行工具时出错：{{error}}",
     "copiedToClipboard": "已复制到剪贴板。",
+    "copyFailed": "复制到剪贴板失败。",
     "contentInserted": "内容已插入笔记中。",
     "noActiveMarkdown": "没有活动的 Markdown 窗口。请先点击一个笔记。",
     "editConfirm": "在此之后的所有消息都将被删除。是否继续？",
@@ -1503,6 +1504,7 @@
       "systemPromptDesc": "在此项目中开始新聊天时使用的系统提示词。",
       "systemPromptAuto": "自动选择 (第一个系统提示词)",
       "deletedModel": "[已删除] 模型",
+      "desktopOnlyModel": "仅限桌面端",
       "deletedPrompt": "[已删除] 提示词",
       "title": "项目",
       "defaultDesc": "默认项目",
@@ -2149,6 +2151,7 @@
       "liveCaptionFailed": "实时语音识别错误（录音仍将安全继续）：{{error}}",
       "sessionAlreadyActive": "语音录制或转写正在进行中。",
       "recordingInterrupted": "由于麦克风已断开（锁屏、来电或切换应用），录音已暂停。请保存或取消。",
+      "pauseUnsupported": "此设备不支持暂停，将继续录音。",
       "mobileAudioTooLargeForSplit": "此音频文件过大，无法在移动端安全拆分。请保存到库中并在桌面端转写。",
       "mobileLargeAudioDeferred": "音频文件过大，无法在移动端拆分 — 已加入桌面端转写队列。"
     },

@@ -17,15 +17,30 @@ type TriggerPromptBarFn = (
 	plugin: LuminaPlugin,
 	editor: Editor,
 	view: MarkdownView | MarkdownFileInfo,
+	initialPrompt?: string,
+	explicitRange?: { from: number; to: number },
 ) => boolean;
+
+interface MiniIconFieldValue {
+	tooltip: Tooltip;
+	from: number;
+	to: number;
+}
 
 /**
  * 선택 영역 끝자락에 표시되는 작은 플로팅 AI 실행 버튼 툴팁.
  */
 class SelectionMiniIconTooltipView implements TooltipView {
 	dom: HTMLElement;
+	private snapshotRange: { from: number; to: number };
 
-	constructor(plugin: LuminaPlugin, view: EditorView, onTriggerPromptBar: TriggerPromptBarFn) {
+	constructor(
+		plugin: LuminaPlugin,
+		view: EditorView,
+		snapshotRange: { from: number; to: number },
+		onTriggerPromptBar: TriggerPromptBarFn,
+	) {
+		this.snapshotRange = snapshotRange;
 		const btn = createEl('button', {
 			cls: 'lumina-mini-trigger',
 			attr: {
@@ -54,7 +69,8 @@ class SelectionMiniIconTooltipView implements TooltipView {
 			e.stopPropagation();
 			const resolved = resolveEditorAndViewForCm(plugin, view);
 			if (!resolved) return;
-			onTriggerPromptBar(plugin, resolved.editor, resolved.view);
+			// iOS 탭 도중 선택 영역이 해제돼 줄 전체로 폴백되지 않도록 툴팁 표시 시점 범위를 전달
+			onTriggerPromptBar(plugin, resolved.editor, resolved.view, undefined, this.snapshotRange);
 		});
 
 		this.dom = btn;
@@ -69,7 +85,7 @@ export function buildSelectionMiniIconExtension(
 	promptBarField: StateField<PromptBarFieldValue>,
 	onTriggerPromptBar: TriggerPromptBarFn,
 ): Extension[] {
-	const miniIconField: StateField<Tooltip | null> = StateField.define<Tooltip | null>({
+	const miniIconField: StateField<MiniIconFieldValue | null> = StateField.define<MiniIconFieldValue | null>({
 		create() {
 			return null;
 		},
@@ -91,13 +107,30 @@ export function buildSelectionMiniIconExtension(
 				if (effect.is(setMiniIconEffect)) {
 					const anchor = effect.value;
 					if (!anchor) return null;
-					if (value && value.pos === anchor.pos) return value;
+					if (
+						value &&
+						value.tooltip.pos === anchor.pos &&
+						value.from === anchor.from &&
+						value.to === anchor.to
+					) {
+						return value;
+					}
+					const snapshotRange = { from: anchor.from, to: anchor.to };
 					return {
-						pos: anchor.pos,
-						above: false,
-						strictSide: false,
-						create(view: EditorView) {
-							return new SelectionMiniIconTooltipView(plugin, view, onTriggerPromptBar);
+						from: anchor.from,
+						to: anchor.to,
+						tooltip: {
+							pos: anchor.pos,
+							above: false,
+							strictSide: false,
+							create(view: EditorView) {
+								return new SelectionMiniIconTooltipView(
+									plugin,
+									view,
+									snapshotRange,
+									onTriggerPromptBar,
+								);
+							},
 						},
 					};
 				}
@@ -110,7 +143,7 @@ export function buildSelectionMiniIconExtension(
 
 			return value;
 		},
-		provide: (field) => showTooltip.from(field),
+		provide: (field) => showTooltip.from(field, (val) => val?.tooltip ?? null),
 	});
 
 	const miniIconPlugin = ViewPlugin.fromClass(
@@ -183,7 +216,7 @@ export function buildSelectionMiniIconExtension(
 					// 모바일에서도 OS 복사/붙여넣기 콜아웃 메뉴와 겹치지 않도록 선택 끝 하단에 배치
 					const anchorPos = sel.to;
 					this.view.dispatch({
-						effects: setMiniIconEffect.of({ pos: anchorPos }),
+						effects: setMiniIconEffect.of({ pos: anchorPos, from: sel.from, to: sel.to }),
 					});
 				}, delayMs);
 			}

@@ -376,4 +376,11 @@
 		font-size: 0.78em;
 		color: var(--text-muted);
 	}
+
+	/* 좁은 모바일 화면에서 저장 버튼 그룹 줄바꿈 허용 */
+	:global(body.is-mobile) .lumina-save-btn-group {
+		flex-wrap: wrap;
+		flex-shrink: 1;
+		max-width: 100%;
+	}
 </style>

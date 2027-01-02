@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import * as obsidian from 'obsidian';
 import { MarkdownView, Platform, TFile, type WorkspaceLeaf } from 'obsidian';
 import { flushSync } from 'svelte';
 import { get } from 'svelte/store';
@@ -3644,6 +3645,32 @@ describe('VoiceNoteManager', () => {
 			expect(get(voiceStore).status).toBe('error');
 			expect(get(voiceStore).errorMessage).toBe(t('voiceNote.notices.mobileAudioTooLargeForSplit'));
 		} finally {
+			manager.destroy();
+		}
+	});
+
+	it('MediaRecorder.pause()가 실패하면 UI 상태를 recording으로 유지하고 안내 Notice를 표시한다', async () => {
+		grantVoiceEntitlement();
+		const BaseRecorder = globalThis.MediaRecorder;
+		class ThrowingPauseRecorder extends BaseRecorder {
+			override pause() {
+				throw new Error('InvalidStateError: pause unsupported');
+			}
+		}
+		vi.stubGlobal('MediaRecorder', ThrowingPauseRecorder);
+		const noticeSpy = vi.spyOn(obsidian, 'Notice');
+
+		const manager = new VoiceNoteManager(mockPlugin);
+		try {
+			await manager.init();
+			await manager.startRecording();
+			expect(get(voiceStore).status).toBe('recording');
+
+			manager.pauseRecording();
+			expect(get(voiceStore).status).toBe('recording');
+			expect(noticeSpy).toHaveBeenCalledWith(t('voiceNote.notices.pauseUnsupported'));
+		} finally {
+			noticeSpy.mockRestore();
 			manager.destroy();
 		}
 	});

@@ -136,7 +136,7 @@
 				if (showOverlay && l.kind === 'semantic') return Math.max(0.6, Math.pow(l.weight, 2) * 0.9);
 				return Math.max(0.1, Math.pow(l.weight, 2) * 0.6);
 			})
-			.linkHoverPrecision(6)
+			.linkHoverPrecision(Platform.isMobile ? 16 : 6)
 			.linkLineDash(link => (showOverlay && (link as ForceLink).kind === 'semantic') ? [4, 4] : null)
 			.linkColor(link => computeLinkColor(link as ForceLink, $graphState.searchQuery, $graphState.focusedPath))
 			.onLinkHover(link => {

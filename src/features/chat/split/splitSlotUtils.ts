@@ -14,6 +14,7 @@ import {
 	sortWithFavorites,
 } from '../../../shared/utils/modelUtils';
 
+import { generateUUID } from '../../../shared/utils/uuid';
 const SLOT_LABELS = ['A', 'B', 'C', 'D'] as const;
 
 const SLOT_COLORS: Record<string, string> = {
@@ -73,7 +74,7 @@ export function pickInitialSplitSlots(
 
 		if (validSaved.length >= 2) {
 			return validSaved.map((saved, idx) => ({
-				slotId: crypto.randomUUID(),
+				slotId: generateUUID(),
 				label: SLOT_LABELS[idx] ?? String(idx + 1),
 				providerId: saved.providerId,
 				modelId: saved.modelId,
@@ -95,13 +96,13 @@ export function pickInitialSplitSlots(
 
 	return [
 		{
-			slotId: crypto.randomUUID(),
+			slotId: generateUUID(),
 			label: 'A',
 			providerId: first.providerId,
 			modelId: first.modelId,
 		},
 		{
-			slotId: crypto.randomUUID(),
+			slotId: generateUUID(),
 			label: 'B',
 			providerId: second.providerId,
 			modelId: second.modelId,
@@ -125,7 +126,7 @@ export function createNextSplitSlot(
 		allModels[0];
 
 	return {
-		slotId: crypto.randomUUID(),
+		slotId: generateUUID(),
 		label: SLOT_LABELS[currentSlots.length] ?? String(currentSlots.length + 1),
 		providerId: candidate.providerId,
 		modelId: candidate.modelId,

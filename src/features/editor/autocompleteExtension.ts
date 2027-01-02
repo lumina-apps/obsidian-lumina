@@ -12,13 +12,37 @@ interface AutocompleteSuggestion {
 
 export const setSuggestion = StateEffect.define<AutocompleteSuggestion | null>();
 
-	class GhostTextWidget extends WidgetType {
-		constructor(public text: string) { super(); }
-		toDOM() {
-			const span = createSpan({ cls: 'lumina-autocomplete-ghost', text: this.text });
-			return span;
+/** 현재 표시 중인 인라인 자동완성 제안을 문서에 수락·삽입합니다. */
+function acceptSuggestion(view: EditorView): boolean {
+	const suggestion = view.state.field(autocompleteStateField, false);
+	if (!suggestion || !suggestion.text) return false;
+	view.dispatch({
+		changes: { from: suggestion.pos, insert: suggestion.text },
+		selection: { anchor: suggestion.pos + suggestion.text.length },
+		effects: setSuggestion.of(null)
+	});
+	return true;
+}
+
+class GhostTextWidget extends WidgetType {
+	constructor(public text: string) { super(); }
+	toDOM(view: EditorView) {
+		const span = createSpan({ cls: 'lumina-autocomplete-ghost', text: this.text });
+		// 태블릿 가상 키보드에는 Tab 수락 키가 없으므로 고스트 텍스트 탭으로 즉시 수락할 수 있게 허용
+		if (typeof Platform !== 'undefined' && Platform?.isTablet) {
+			span.classList.add('is-touch-acceptable');
+			span.setAttribute('role', 'button');
+			span.setAttribute('tabindex', '-1');
+			span.addEventListener('pointerdown', (e) => {
+				if (e.isPrimary === false) return;
+				e.preventDefault();
+				e.stopPropagation();
+				acceptSuggestion(view);
+			});
 		}
+		return span;
 	}
+}
 
 export const autocompleteStateField = StateField.define<AutocompleteSuggestion | null>({
 	create() { return null; },
@@ -54,18 +78,7 @@ export function splitFirstWord(text: string): { firstWord: string; remaining: st
 export const autocompleteKeymap = Prec.highest(keymap.of([
 	{
 		key: 'Tab',
-		run: (view: EditorView) => {
-			const suggestion = view.state.field(autocompleteStateField, false);
-			if (suggestion && suggestion.text) {
-				view.dispatch({
-					changes: { from: suggestion.pos, insert: suggestion.text },
-					selection: { anchor: suggestion.pos + suggestion.text.length },
-					effects: setSuggestion.of(null)
-				});
-				return true;
-			}
-			return false;
-		}
+		run: (view: EditorView) => acceptSuggestion(view)
 	},
 	{
 		key: 'ArrowRight',

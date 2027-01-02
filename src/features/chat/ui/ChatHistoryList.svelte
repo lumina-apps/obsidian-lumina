@@ -551,11 +551,16 @@
 		gap: 2px;
 	}
 
+	:global(body.is-mobile) .lumina-history__search-input,
+	:global(body.is-mobile) .lumina-history__rename-input {
+		font-size: 16px;
+	}
+
 	:global(body.is-mobile) .lumina-history__action-btn {
-		width: 28px;
-		height: 28px;
-		min-width: 28px;
-		min-height: 28px;
+		width: 32px;
+		height: 32px;
+		min-width: 32px;
+		min-height: 32px;
 		padding: 0;
 		box-shadow: none;
 	}

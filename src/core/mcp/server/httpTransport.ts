@@ -5,6 +5,7 @@ import { debugLogger } from '../../../shared/debugLogger';
 import { normalizeError } from '../../../shared/utils/errorUtils';
 import { authenticateRequest } from './auth';
 
+import { generateUUID } from '../../../shared/utils/uuid';
 type HttpIncomingMessage = Parameters<StreamableHTTPServerTransport['handleRequest']>[0];
 type HttpServerResponse = Parameters<StreamableHTTPServerTransport['handleRequest']>[1];
 type HttpRequestListener = (req: HttpIncomingMessage, res: HttpServerResponse) => void;
@@ -451,7 +452,7 @@ export class HttpTransport {
 			}
 
 			const newTransport = new StreamableHTTPServerTransport({
-				sessionIdGenerator: () => crypto.randomUUID(),
+				sessionIdGenerator: () => generateUUID(),
 				onsessioninitialized: (sid: string) => {
 					debugLogger.logSystem('mcp', `✅ MCP 세션 초기화 완료: ${sid}`);
 					this.transports.set(sid, newTransport);

@@ -10,6 +10,7 @@ import { ConfirmModal } from '../../../../shared/utils/modal';
 import type { McpSettings } from '../../../../shared/types/settings.types';
 import { renderAdvancedDetails } from '../accordionHelper';
 
+import { generateUUID } from '../../../../shared/utils/uuid';
 export function renderLocalServerSection(tab: LuminaSettingTab, el: HTMLElement, s: McpSettings): void {
 	tab.sectionHeading(el, t('settings.mcp.localServer.sectionTitle'));
 
@@ -22,7 +23,7 @@ export function renderLocalServerSection(tab: LuminaSettingTab, el: HTMLElement,
 			toggle.setValue(s.serverEnabled).onChange(async (val) => {
 				s.serverEnabled = val;
 				if (val && !s.serverAuthToken) {
-					s.serverAuthToken = crypto.randomUUID();
+					s.serverAuthToken = generateUUID();
 				}
 				await tab.saveAndSync(true);
 				tab.refreshDisplay();
@@ -69,7 +70,7 @@ export function renderLocalServerSection(tab: LuminaSettingTab, el: HTMLElement,
 	tokenSetting.addButton(btn => {
 		btn.setButtonText(t('settings.mcp.localServer.token.regenerate'))
 			.onClick(async () => {
-				s.serverAuthToken = crypto.randomUUID();
+				s.serverAuthToken = generateUUID();
 				await tab.saveAndSync();
 				tab.refreshDisplay();
 			});

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
-import { TFolder, moment } from 'obsidian';
+import { Platform, TFolder, moment } from 'obsidian';
 import realMoment from 'moment';
 import { ProjectSettingsModal } from './ProjectSettingsModal';
 import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
@@ -340,5 +340,35 @@ describe('ProjectSettingsModal', () => {
 		await modal.saveProject();
 
 		expect(destroyMock).not.toHaveBeenCalled();
+	});
+
+	it('모바일에서 데스크탑 전용 기본 모델이 지정된 경우 [Deleted] 대신 데스크탑 전용 라벨로 표시한다', async () => {
+		const { t } = await import('../../../shared/locales/helpers');
+		const origIsMobile = (Platform as { isMobile: boolean }).isMobile;
+		(Platform as { isMobile: boolean }).isMobile = true;
+		try {
+			const { plugin } = createMockPlugin();
+			plugin.settings.connections.providers = [{
+				id: 'ollama-1',
+				type: 'ollama',
+				baseUrl: 'http://localhost:11434',
+				credential: '',
+				isVerified: true,
+				availableModels: ['qwen2.5'],
+			}];
+			const proj = plugin.settings.projects.list[0];
+			proj.defaultProviderId = 'ollama-1';
+			proj.defaultModelId = 'qwen2.5';
+
+			const modal = new ProjectSettingsModal(plugin, proj);
+			(modal as unknown as { app: unknown }).app = plugin.app;
+			modal.onOpen();
+
+			const optionTexts = Array.from(modal.contentEl.querySelectorAll('option')).map((o) => o.textContent ?? '');
+			expect(optionTexts.some((txt) => txt.includes(t('projects.settings.desktopOnlyModel')) && txt.includes('qwen2.5'))).toBe(true);
+			expect(optionTexts.some((txt) => txt.includes(t('projects.settings.deletedModel')))).toBe(false);
+		} finally {
+			(Platform as { isMobile: boolean }).isMobile = origIsMobile;
+		}
 	});
 });

@@ -70,11 +70,16 @@ export async function runVaultHealthScan(
 	}
 
 	opts.onProgress?.('broken-links', 35);
-	const brokenLinks = scanBrokenLinks(plugin.app, {
+	const brokenLinks = await scanBrokenLinks(plugin.app, {
 		excludedPaths,
 		ignoredFolders: effectiveIgnoredFolders,
 		ignoredTags: orphanPrefs.ignoredTags,
+		signal: opts.signal,
+		onProgress: (p) => opts.onProgress?.('broken-links', 35 + Math.round(p * 0.15)),
 	});
+	if (opts.signal?.aborted) {
+		throw new DOMException('Aborted', 'AbortError');
+	}
 
 	opts.onProgress?.('tags', 50);
 	const tagRes = scanTagHygiene(plugin.app, {

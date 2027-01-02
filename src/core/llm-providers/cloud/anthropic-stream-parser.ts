@@ -7,6 +7,7 @@ import type { AnthropicBlock, AnthropicStreamChunk, AnthropicResponse, Anthropic
 import { debugLogger } from '../../../shared/debugLogger';
 
 /** Anthropic usage 객체를 TokenUsage로 변환하며 0보다 큰 캐시 토큰만 선택적으로 포함합니다. */
+import { generateUUID } from '../../../shared/utils/uuid';
 function buildAnthropicTokenUsage(
 	usage: AnthropicUsagePayload,
 	prevUsage?: TokenUsage,
@@ -176,7 +177,7 @@ export class AnthropicStreamAccumulator {
 			if (block && block.type === 'tool_use') {
 				try {
 					toolCalls.push({
-						id: block.id || crypto.randomUUID(),
+						id: block.id || generateUUID(),
 						name: block.name || '',
 						arguments: block.input ? JSON.parse(block.input) as Record<string, unknown> : {},
 					});
@@ -252,7 +253,7 @@ export function parseAnthropicNonStreamResponse(rawBody: string, data: Anthropic
 			fullContent += block.text || '';
 		} else if (block.type === 'tool_use') {
 			toolCalls.push({
-				id: block.id || crypto.randomUUID(),
+				id: block.id || generateUUID(),
 				name: block.name || '',
 				arguments: block.input || {},
 			});

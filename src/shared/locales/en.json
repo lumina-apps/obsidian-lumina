@@ -1126,6 +1126,7 @@
     "agentToolError": "Tool \"{{name}}\" error: {{error}}",
     "agentToolExecuteError": "Error executing tool: {{error}}",
     "copiedToClipboard": "Copied to clipboard.",
+    "copyFailed": "Failed to copy to clipboard.",
     "contentInserted": "Content inserted into note.",
     "noActiveMarkdown": "No active Markdown window. Please click on a note first.",
     "editConfirm": "All messages after this will be deleted. Do you want to continue?",
@@ -1503,6 +1504,7 @@
       "systemPromptDesc": "The system prompt to use when starting a new chat in this project.",
       "systemPromptAuto": "Auto Select (First system prompt)",
       "deletedModel": "(Deleted) Model",
+      "desktopOnlyModel": "Desktop only",
       "deletedPrompt": "(Deleted) Prompt",
       "title": "Projects",
       "defaultDesc": "Default Project",
@@ -2149,6 +2151,7 @@
       "liveCaptionFailed": "Live transcription error (recording continues safely): {{error}}",
       "sessionAlreadyActive": "A voice recording or transcription is already in progress.",
       "recordingInterrupted": "Recording paused because the microphone was disconnected (screen lock, call, or app switch). Save or cancel to continue.",
+      "pauseUnsupported": "Pause is not supported on this device. Recording continues.",
       "mobileAudioTooLargeForSplit": "This audio file is too large to split safely on mobile. Save it to your vault and transcribe on desktop.",
       "mobileLargeAudioDeferred": "Audio file is too large for mobile splitting — queued for desktop transcription instead."
     },

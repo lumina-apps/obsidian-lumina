@@ -10,7 +10,9 @@ export { normalizeError } from './errorUtils';
 export {
 	buildEmbeddingModelOptions,
 	buildDedicatedModelOptions,
+	ensureCurrentModelOption,
 	parseProviderModelValue,
+	resolveUnavailableModelLabel,
 	toProviderModelValue,
 	sortModelOptionsWithFavorites,
 	warnIfReasoningModel,

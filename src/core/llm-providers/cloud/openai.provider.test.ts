@@ -127,6 +127,28 @@ describe('OpenAIProvider', () => {
 			await expect(provider.listModels()).rejects.toThrow('OpenAI');
 				});
 
+		it('모바일에서 listModels()는 throw: false로 요청하고 4xx/5xx 응답 본문 에러 메시지를 보존한다', async () => {
+			mockPlatform.isMobile = true;
+			try {
+				mockRequestUrl.mockResolvedValue({
+					status: 401,
+					text: JSON.stringify({ error: { message: 'Incorrect API key provided: sk-bad' } }),
+					json: { error: { message: 'Incorrect API key provided: sk-bad' } },
+					headers: {},
+				} as RequestUrlResponse);
+
+				await expect(provider.listModels()).rejects.toThrow('Incorrect API key provided: sk-bad');
+				expect(mockRequestUrl).toHaveBeenCalledWith(
+					expect.objectContaining({
+						url: 'https://api.openai.com/v1/models',
+						throw: false,
+					}),
+				);
+			} finally {
+				mockPlatform.isMobile = false;
+			}
+		});
+
 		it('should include o-series models (o1, o3)', async () => {
 			mockRequestUrl.mockResolvedValue({
 				json: {

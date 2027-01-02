@@ -557,6 +557,40 @@ describe('promptBarExtension', () => {
 		}
 	});
 
+	it('미니 아이콘 클릭 직전 iOS처럼 선택 영역이 해제돼도 표시 시점 스냅샷 범위로 프롬프트 바를 연다', () => {
+		vi.useFakeTimers();
+		try {
+			mockPlugin.settings.chat.enableSelectionMiniIcon = true;
+
+			view = new EditorView({
+				state: EditorState.create({
+					doc: 'Select this phrase cleanly',
+					extensions: [buildPromptBarExtension(mockPlugin)],
+				}),
+				parent,
+			});
+
+			const editor = createMockEditorForCm(view);
+			const mdView = { file: { path: 'Note.md' } as TFile, editor } as unknown as MarkdownView;
+			vi.mocked(mockPlugin.app.workspace.getActiveViewOfType).mockReturnValue(mdView);
+
+			view.dispatch({ selection: { anchor: 7, head: 18 } });
+			vi.advanceTimersByTime(200);
+
+			const miniBtn = view.dom.querySelector('.lumina-mini-trigger') as HTMLButtonElement | null;
+			expect(miniBtn).not.toBeNull();
+
+			// 클릭 시점에 에디터 선택이 커서(0)로 풀린 상황을 시뮬레이션
+			vi.spyOn(editor, 'getCursor').mockReturnValue({ line: 0, ch: 0 });
+			miniBtn?.click();
+
+			const highlightEl = view.dom.querySelector('.lumina-promptbar-target-highlight');
+			expect(highlightEl?.textContent).toBe('this phrase');
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it('선택 영역 미니 아이콘이 OFF일 때는 선택 시에도 미니 아이콘을 표시하지 않는다', () => {
 		vi.useFakeTimers();
 		try {

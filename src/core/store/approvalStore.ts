@@ -3,6 +3,7 @@ import { diffLines } from 'diff';
 import type { Change } from 'diff';
 import { debugLogger } from '../../shared/debugLogger';
 
+import { generateUUID } from '../../shared/utils/uuid';
 export interface DiffChunk {
 	id: string;
 	changes: Change[];
@@ -58,7 +59,7 @@ const initialState: ApprovalState = {
 export const approvalStore = writable<ApprovalState>(initialState);
 
 function generateId(): string {
-	return crypto.randomUUID();
+	return generateUUID();
 }
 
 /**

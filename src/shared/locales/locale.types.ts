@@ -1273,6 +1273,7 @@ export interface TranslationUiMessages {
   agentToolError: string;
   agentToolExecuteError: string;
   copiedToClipboard: string;
+  copyFailed: string;
   contentInserted: string;
   noActiveMarkdown: string;
   editConfirm: string;
@@ -1495,6 +1496,7 @@ export interface TranslationProjectsSettings {
   systemPromptDesc: string;
   systemPromptAuto: string;
   deletedModel: string;
+  desktopOnlyModel: string;
   deletedPrompt: string;
   chatHistoryRootPlaceholder: string;
   chatHistoryAutoPlaceholder: string;
@@ -2167,6 +2169,7 @@ export interface TranslationVoiceNote {
     customTemplateFallback: string;
     sessionAlreadyActive: string;
     recordingInterrupted: string;
+    pauseUnsupported: string;
     mobileAudioTooLargeForSplit: string;
     mobileLargeAudioDeferred: string;
   };

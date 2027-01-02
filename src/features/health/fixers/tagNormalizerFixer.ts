@@ -16,6 +16,7 @@ import { computeLineDiff } from '../../../shared/utils/lineDiff';
 import { assertVaultHealthPro } from '../healthProGuard';
 import { HealthPreviewStaleError, writePreviewsWithStaleCheck } from './previewApplyGuard';
 
+import { generateUUID } from '../../../shared/utils/uuid';
 export { HealthPreviewStaleError };
 
 /** 태그 정규화 단일 파일 미리보기 */
@@ -507,7 +508,7 @@ export async function applyTagNormalization(
 
 	if (snapshots.length > 0) {
 		addBatchHistoryEntry({
-			id: crypto.randomUUID(),
+			id: generateUUID(),
 			timestamp: Date.now(),
 			recipeId: 'frontmatter',
 			appliedCount: snapshots.length,

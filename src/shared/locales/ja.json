@@ -1126,6 +1126,7 @@
     "agentToolError": "ツール「{{name}}」のエラー: {{error}}",
     "agentToolExecuteError": "ツールの実行中にエラーが発生しました: {{error}}",
     "copiedToClipboard": "クリップボードにコピーしました。",
+    "copyFailed": "クリップボードへのコピーに失敗しました。",
     "contentInserted": "ノートに内容が挿入されました。",
     "noActiveMarkdown": "アクティブなMarkdownウィンドウがありません。先にノートをクリックしてください。",
     "editConfirm": "これ以降のメッセージはすべて削除されます。続行しますか？",
@@ -1503,6 +1504,7 @@
       "systemPromptDesc": "このプロジェクトで新しいチャットを開始する際に使用するシステムプロンプトです。",
       "systemPromptAuto": "自動選択（最初のシステムプロンプト）",
       "deletedModel": "[削除済み] モデル",
+      "desktopOnlyModel": "デスクトップ専用",
       "deletedPrompt": "[削除済み] プロンプト",
       "title": "プロジェクト",
       "defaultDesc": "デフォルトプロジェクト",
@@ -2149,6 +2151,7 @@
       "liveCaptionFailed": "リアルタイム音声認識エラー（録音は安全に継続されます）: {{error}}",
       "sessionAlreadyActive": "音声の録音または文字起こしがすでに進行中です。",
       "recordingInterrupted": "画面ロック・通話・アプリ切り替え等によりマイク接続が切断されたため一時停止しました。保存またはキャンセルしてください。",
+      "pauseUnsupported": "このデバイスでは一時停止がサポートされていないため、録音を継続します。",
       "mobileAudioTooLargeForSplit": "この音声ファイルはモバイルで安全に分割するには大きすぎます。Vaultに保存してデスクトップで文字起こししてください。",
       "mobileLargeAudioDeferred": "モバイルで安全に分割できないサイズのため、デスクトップ変換待ちとして保存しました。"
     },

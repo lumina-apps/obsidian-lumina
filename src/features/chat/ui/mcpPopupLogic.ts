@@ -12,6 +12,7 @@ import { syncSettingsStore } from "../../../core/store/settingsStore";
 // ─── 상태별 색상 ─────────────────────────────────────────────────────────────
 
 
+import { generateUUID } from '../../../shared/utils/uuid';
 export function getStatusColor(status: McpServerConfig["status"]): string {
 	switch (status) {
 		case "connected":
@@ -106,7 +107,7 @@ export async function toggleLocalServer(plugin: LuminaPlugin): Promise<ToggleLoc
 	plugin.settings.mcp.serverEnabled = !plugin.settings.mcp.serverEnabled;
 
 	if (plugin.settings.mcp.serverEnabled && !plugin.settings.mcp.serverAuthToken) {
-		plugin.settings.mcp.serverAuthToken = crypto.randomUUID();
+		plugin.settings.mcp.serverAuthToken = generateUUID();
 	}
 
 	try {

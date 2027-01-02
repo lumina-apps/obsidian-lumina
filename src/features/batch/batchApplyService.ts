@@ -34,6 +34,7 @@ import { applyProposedToFile } from './batchApplyHelper';
 import { findNextStagedPath } from './batchRunUtils';
 
 /** 현재 파일 적용(수락/일괄 수락) 진행 중인 동기 중복 실행 가드 */
+import { generateUUID } from '../../shared/utils/uuid';
 const inFlightApplyPaths = new Set<string>();
 let isBulkApplying = false;
 
@@ -76,7 +77,7 @@ function recordSnapshotsToHistory(
 	}
 
 	// 기존 activeRunHistoryId가 이미 롤백되었거나 없는 경우 반드시 새 고유 ID를 발급해 중복 키 충돌 방지
-	const nextId = crypto.randomUUID();
+	const nextId = generateUUID();
 	patchBatchState({ activeRunHistoryId: nextId });
 	addBatchHistoryEntry({
 		id: nextId,

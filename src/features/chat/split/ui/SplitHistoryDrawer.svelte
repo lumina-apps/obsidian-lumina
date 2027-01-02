@@ -624,12 +624,17 @@
 		flex-shrink: 0;
 	}
 
+	:global(body.is-mobile) .lumina-split-drawer__search-input,
+	:global(body.is-mobile) .lumina-split-drawer__rename-input {
+		font-size: 16px;
+	}
+
 	:global(body.is-mobile) .lumina-split-drawer__action-btn,
 	:global(body.is-mobile) .lumina-split-drawer__icon-btn {
-		width: 28px;
-		height: 28px;
-		min-width: 28px;
-		min-height: 28px;
+		width: 32px;
+		height: 32px;
+		min-width: 32px;
+		min-height: 32px;
 		padding: 0;
 	}
 </style>

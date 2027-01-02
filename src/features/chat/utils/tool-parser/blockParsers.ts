@@ -8,12 +8,13 @@ import { debugLogger } from '../../../../shared/debugLogger';
 
 // ─── 전략: JSON ──────────────────────────────────────────────────────────────
 
+import { generateUUID } from '../../../../shared/utils/uuid';
 function tryParseJsonBlock(blockContent: string): ToolCall | null {
 	try {
 		const json = JSON.parse(blockContent) as { name?: string; arguments?: Record<string, unknown> } | null;
 		if (json?.name) {
 			return {
-				id: crypto.randomUUID(),
+				id: generateUUID(),
 				name: json.name,
 				arguments: json.arguments || {},
 			};
@@ -30,7 +31,7 @@ function tryParsePythonBlock(blockContent: string): ToolCall | null {
 	const parsedPy = parsePythonCall(blockContent);
 	if (parsedPy) {
 		return {
-			id: crypto.randomUUID(),
+			id: generateUUID(),
 			name: parsedPy.name,
 			arguments: parsedPy.arguments,
 		};
@@ -84,7 +85,7 @@ function tryParseXmlBlock(blockContent: string): ToolCall | null {
 	}
 
 	return {
-		id: crypto.randomUUID(),
+		id: generateUUID(),
 		name: toolName,
 		arguments: toolArgs,
 	};

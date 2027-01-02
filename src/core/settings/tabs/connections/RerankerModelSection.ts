@@ -9,7 +9,9 @@ import type { LuminaSettingTab } from '../../settingTab';
 import { t } from '../../../../shared/locales/helpers';
 import {
 	buildDedicatedModelOptions,
+	ensureCurrentModelOption,
 	parseProviderModelValue,
+	resolveUnavailableModelLabel,
 	toProviderModelValue,
 	sortModelOptionsWithFavorites,
 } from '../../../../shared/utils/settingHelpers';
@@ -31,11 +33,16 @@ export function renderRerankerModelSection(tab: LuminaSettingTab, el: HTMLElemen
 		? toProviderModelValue(s.rerankerProviderId, s.rerankerModelId)
 		: '';
 	const noneSelectedLabel = t('settings.connections.rerankerModel.noneSelected') || '선택 안 함 (비활성화)';
-	const currentRerankerLabel = currentRerankerValue === '' 
-        ? noneSelectedLabel 
-        : (chatModelOptions.find(opt => opt.value === currentRerankerValue)?.label || currentRerankerValue);
+	const currentRerankerLabel = currentRerankerValue === ''
+		? noneSelectedLabel
+		: (chatModelOptions.find(opt => opt.value === currentRerankerValue)?.label
+			|| resolveUnavailableModelLabel(s.providers, s.rerankerProviderId, s.rerankerModelId));
 
-	const rerankerOptionsWithNone = [{ value: '', label: noneSelectedLabel }, ...chatModelOptions];
+	const rerankerOptionsWithNone = ensureCurrentModelOption(
+		[{ value: '', label: noneSelectedLabel }, ...chatModelOptions],
+		currentRerankerValue,
+		currentRerankerLabel,
+	);
 
 	tab.addModelSelector(
 		rerankerModelSetting,

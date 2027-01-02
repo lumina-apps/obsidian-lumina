@@ -365,4 +365,18 @@
 			flex-wrap: wrap;
 		}
 	}
+
+	/* 모바일 제한 안내 배너 버튼 터치 타겟 보정 */
+	:global(body.is-mobile) .lumina-voice-limit-hint__cta {
+		min-height: 32px;
+		height: auto;
+		padding: 4px 10px;
+	}
+
+	:global(body.is-mobile) .lumina-voice-limit-hint__close {
+		width: 32px;
+		height: 32px;
+		min-width: 32px;
+		min-height: 32px;
+	}
 </style>

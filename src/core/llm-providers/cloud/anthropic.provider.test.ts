@@ -176,6 +176,28 @@ describe('AnthropicProvider', () => {
 
 			await expect(provider.listModels()).rejects.toThrow('Anthropic');
 					});
+
+		it('모바일에서 listModels()는 throw: false로 요청하고 4xx/5xx 응답 본문 에러 메시지를 보존한다', async () => {
+			mockPlatform.isMobile = true;
+			try {
+				mockRequestUrl.mockResolvedValue({
+					status: 401,
+					text: JSON.stringify({ error: { message: 'invalid x-api-key' } }),
+					json: { error: { message: 'invalid x-api-key' } },
+					headers: {},
+				} as RequestUrlResponse);
+
+				await expect(provider.listModels()).rejects.toThrow('invalid x-api-key');
+				expect(mockRequestUrl).toHaveBeenCalledWith(
+					expect.objectContaining({
+						url: 'https://api.anthropic.com/v1/models?limit=1000',
+						throw: false,
+					}),
+				);
+			} finally {
+				mockPlatform.isMobile = false;
+			}
+		});
 			});
 
 	describe('embed', () => {

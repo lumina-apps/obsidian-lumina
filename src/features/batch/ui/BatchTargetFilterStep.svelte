@@ -684,9 +684,17 @@
 		color: var(--text-warning);
 	}
 
+	:global(body.is-mobile) .lumina-batch-segmented {
+		flex-wrap: wrap;
+		max-width: 100%;
+	}
+
 	:global(body.is-mobile) .lumina-batch-segmented button {
-		padding: 3px 10px;
-		line-height: 1.2;
+		min-height: 32px;
+		padding: 5px 10px;
+		line-height: 1.25;
+		white-space: normal;
+		text-align: center;
 	}
 
 	@container (max-width: 720px) {

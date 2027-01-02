@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { Platform } from 'obsidian';
 import { VoiceAudioRecorder } from '../audio/audioRecorder';
 import {
 	clearBackupSession,
@@ -280,7 +281,7 @@ describe('VoiceAudioRecorder', () => {
 		recorder.cancel();
 	});
 
-	it('iOS 등에서 MediaRecorder.pause/resume가 예외를 던져도 중단 없이 상태와 버퍼를 안전하게 처리한다', async () => {
+	it('iOS 등에서 MediaRecorder.pause가 예외를 던지면 false를 반환하고 녹음 상태와 버퍼를 유지한다', async () => {
 		vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(15);
 		vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
 
@@ -307,12 +308,118 @@ describe('VoiceAudioRecorder', () => {
 		createdWorkletNodes[0].port.onmessage?.({ data: voicedFrame1 } as MessageEvent<unknown>);
 		createdWorkletNodes[0].port.onmessage?.({ data: voicedFrame2 } as MessageEvent<unknown>);
 
-		expect(() => recorder.pause()).not.toThrow();
+		expect(recorder.pause()).toBe(false);
+		// 가짜 일시정지가 아니므로 버퍼를 즉시 플러시하지 않고 녹음을 계속 진행
+		expect(onSpeechChunk).not.toHaveBeenCalled();
+		expect(recorder.resume()).toBe(false);
+
+		const res = await recorder.stop();
 		expect(onSpeechChunk).toHaveBeenCalledTimes(1);
-		expect(() => recorder.resume()).not.toThrow();
+		expect(res.fullBlob.size).toBeGreaterThan(0);
+	});
+
+	it('MediaRecorder.pause 호출 후에도 state가 recording 그대로면 false를 반환한다', async () => {
+		vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(17);
+		vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+
+		const BaseRecorder = globalThis.MediaRecorder;
+		class NoopPauseRecorder extends BaseRecorder {
+			override pause() {
+				// state를 paused로 바꾸지 않고 조용히 무시하는 WebView 시뮬레이션
+			}
+		}
+		vi.stubGlobal('MediaRecorder', NoopPauseRecorder);
+
+		const recorder = new VoiceAudioRecorder();
+		await recorder.start();
+
+		expect(recorder.pause()).toBe(false);
 
 		const res = await recorder.stop();
 		expect(res.fullBlob.size).toBeGreaterThan(0);
+	});
+
+	it('초기 mimeType과 isTypeSupported가 비어 있어도 첫 청크의 audio/mp4 타입으로 MIME과 확장자를 확정한다', async () => {
+		vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(18);
+		vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+
+		class DelayedMimeRecorder {
+			static isTypeSupported = vi.fn().mockReturnValue(false);
+			mimeType = '';
+			state: 'inactive' | 'recording' | 'paused' = 'inactive';
+			ondataavailable: ((ev: { data: Blob }) => void) | null = null;
+			onstop: (() => void) | null = null;
+			start() {
+				this.state = 'recording';
+				this.ondataavailable?.({
+					data: new Blob([new Uint8Array([1, 2, 3, 4])], { type: 'audio/mp4' }),
+				});
+			}
+			pause() {
+				this.state = 'paused';
+			}
+			resume() {
+				this.state = 'recording';
+			}
+			stop() {
+				this.state = 'inactive';
+				this.onstop?.();
+			}
+		}
+		vi.stubGlobal('MediaRecorder', DelayedMimeRecorder);
+
+		const recorder = new VoiceAudioRecorder();
+		await recorder.start();
+		const res = await recorder.stop();
+
+		expect(res.mimeType).toBe('audio/mp4');
+		expect(res.extension).toBe('m4a');
+		expect(res.fullBlob.type).toBe('audio/mp4');
+	});
+
+	it('모든 MIME 출처가 비어 있을 때 iOS 앱에서는 audio/mp4(m4a)로 폴백한다', async () => {
+		vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(19);
+		vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+
+		const mutablePlatform = Platform as { isIosApp: boolean };
+		const origIsIosApp = mutablePlatform.isIosApp;
+		mutablePlatform.isIosApp = true;
+		try {
+			class EmptyMimeRecorder {
+				static isTypeSupported = vi.fn().mockReturnValue(false);
+				mimeType = '';
+				state: 'inactive' | 'recording' | 'paused' = 'inactive';
+				ondataavailable: ((ev: { data: Blob }) => void) | null = null;
+				onstop: (() => void) | null = null;
+				start() {
+					this.state = 'recording';
+					this.ondataavailable?.({
+						data: new Blob([new Uint8Array([5, 6, 7, 8])], { type: '' }),
+					});
+				}
+				pause() {
+					this.state = 'paused';
+				}
+				resume() {
+					this.state = 'recording';
+				}
+				stop() {
+					this.state = 'inactive';
+					this.onstop?.();
+				}
+			}
+			vi.stubGlobal('MediaRecorder', EmptyMimeRecorder);
+
+			const recorder = new VoiceAudioRecorder();
+			await recorder.start();
+			const res = await recorder.stop();
+
+			expect(res.mimeType).toBe('audio/mp4');
+			expect(res.extension).toBe('m4a');
+			expect(res.fullBlob.type).toBe('audio/mp4');
+		} finally {
+			mutablePlatform.isIosApp = origIsIosApp;
+		}
 	});
 
 	it('트랙 ended 이벤트 발생 시 녹음 중이면 onInterrupted를 호출하고 stop() 중에는 무시한다', async () => {

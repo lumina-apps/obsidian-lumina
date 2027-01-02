@@ -9,6 +9,7 @@ import { debugLogger } from '../../shared/debugLogger';
 // ── SSE 파싱 ──
 
 /** SSE 라인을 파싱하여 OpenAIStreamChunk로 변환. 실패 시 null */
+import { generateUUID } from '../../shared/utils/uuid';
 export function parseSSEChunk(line: string): OpenAIStreamChunk | null {
 	const cleanLine = line.trim();
 	if (!cleanLine || !cleanLine.startsWith('data: ')) return null;
@@ -80,7 +81,7 @@ export function convertOpenAIToolCalls(accumulated: OpenAIToolCallInfo[]): ToolC
 		if (!tc) continue;
 		try {
 			result.push({
-				id: tc.id || crypto.randomUUID(),
+				id: tc.id || generateUUID(),
 				name: tc.name || '',
 				arguments: tc.arguments ? (JSON.parse(tc.arguments) as Record<string, unknown>) : {},
 			});

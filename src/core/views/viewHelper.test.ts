@@ -124,4 +124,39 @@ describe('activateMainView', () => {
 		});
 		expect(revealLeaf).toHaveBeenCalledWith(fallbackLeaf);
 	});
+
+	it('createLeafInParent가 예외를 던져도 getLeaf("tab") / getLeaf(false) 폴백으로 안전하게 복구한다', async () => {
+		const fallbackLeaf = createMockLeaf();
+		const rootSplit = { id: 'root-split' };
+		const createLeafInParent = vi.fn(() => {
+			throw new Error('Internal rootSplit error');
+		});
+		const getLeaf = vi.fn((arg?: unknown) => {
+			if (arg === 'tab') {
+				throw new Error('No tab group found.');
+			}
+			return fallbackLeaf;
+		});
+		const revealLeaf = vi.fn().mockResolvedValue(undefined);
+		const workspace = {
+			getLeavesOfType: vi.fn(() => []),
+			rootSplit,
+			getMostRecentLeaf: vi.fn(() => null),
+			iterateRootLeaves: vi.fn(),
+			createLeafInParent,
+			getLeaf,
+			revealLeaf,
+		} as unknown as Workspace;
+
+		await activateMainView(workspace, 'lumina-split-chat');
+
+		expect(createLeafInParent).toHaveBeenCalledWith(rootSplit, 0);
+		expect(getLeaf).toHaveBeenNthCalledWith(1, 'tab');
+		expect(getLeaf).toHaveBeenNthCalledWith(2, false);
+		expect(fallbackLeaf.setViewState).toHaveBeenCalledWith({
+			type: 'lumina-split-chat',
+			active: true,
+		});
+		expect(revealLeaf).toHaveBeenCalledWith(fallbackLeaf);
+	});
 });

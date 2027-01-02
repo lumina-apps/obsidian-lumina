@@ -242,6 +242,44 @@ export function toProviderModelValue(providerId: string, modelId: string): strin
 	return `${providerId}::${modelId}`;
 }
 
+/**
+ * 현재 플랫폼 옵션 목록에 없는 모델의 사용자 친화적 라벨을 반환합니다.
+ * 프로바이더가 존재하지만 데스크탑 전용(로컬/CLI)이면 데스크탑 전용으로 구분 표시하고,
+ * 실제로 삭제된 경우에만 삭제됨 라벨을 반환합니다.
+ */
+export function resolveUnavailableModelLabel(
+	providers: readonly LLMProviderConfig[],
+	providerId: string,
+	modelId: string,
+): string {
+	const provider = providers.find((p) => p.id === providerId);
+	if (provider && !isProviderSupportedOnCurrentPlatform(provider.type)) {
+		const providerName = stripProviderSuffix(PROVIDER_LABELS[provider.type] || provider.type);
+		return `[${t('projects.settings.desktopOnlyModel')}] ${providerName} · ${modelId}`;
+	}
+	return `${t('projects.settings.deletedModel')} (${modelId})`;
+}
+
+/**
+ * 드롭다운/FuzzyModal 옵션 목록에 현재 선택 값이 없을 때 라벨과 함께 현재 항목을 보존 삽입합니다.
+ * 선두의 빈 값('') 또는 'auto' 옵션이 있으면 그 직후에 삽입합니다.
+ */
+export function ensureCurrentModelOption(
+	options: ModelOption[],
+	currentValue: string,
+	currentLabel: string,
+): ModelOption[] {
+	if (currentValue === '' || options.some((opt) => opt.value === currentValue)) {
+		return options;
+	}
+	const insertIdx = options[0]?.value === '' || options[0]?.value === 'auto' ? 1 : 0;
+	return [
+		...options.slice(0, insertIdx),
+		{ value: currentValue, label: currentLabel },
+		...options.slice(insertIdx),
+	];
+}
+
 /** 모델이 즐겨찾기에 포함되어 있는지 확인 */
 export function isFavoriteModel(
 	favoriteModels: FavoriteModel[] | undefined,

@@ -4,6 +4,7 @@ import { t } from '../../../../shared/locales/helpers';
 import type { McpServerConfig, McpSettings } from '../../../../shared/types/settings.types';
 import { renderMcpServerCard } from './McpServerCard';
 
+import { generateUUID } from '../../../../shared/utils/uuid';
 export function renderExternalServersSection(tab: LuminaSettingTab, el: HTMLElement, s: McpSettings): void {
 	tab.sectionHeading(el, t('settings.mcp.externalServer.sectionTitle'));
 	tab.infoBox(el, t('settings.mcp.externalServer.desc'), 'info');
@@ -23,7 +24,7 @@ export function renderExternalServersSection(tab: LuminaSettingTab, el: HTMLElem
 				.setCta()
 				.onClick(async () => {
 					const newServer: McpServerConfig = {
-						id: crypto.randomUUID(),
+						id: generateUUID(),
 						name: 'New Server',
 						transport: 'streamable-http',
 						url: '',

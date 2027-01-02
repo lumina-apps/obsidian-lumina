@@ -4,6 +4,7 @@ import { t } from '../../../../shared/locales/helpers';
 import { getActiveProject } from '../../../store/projectStore';
 import {
 	buildChatModelOptions,
+	resolveUnavailableModelLabel,
 	toProviderModelValue,
 	parseProviderModelValue,
 	sortModelOptionsWithFavorites,
@@ -31,7 +32,14 @@ export function renderDefaultChatModelSection(tab: LuminaSettingTab, el: HTMLEle
 			dropdown.addOption('', t('projects.settings.defaultModelAuto') || '자동 선택 (첫 번째 사용 가능한 모델)');
 			
 			if (isModelMissing) {
-				dropdown.addOption(currentModelValue, `${t('projects.settings.deletedModel') || '[삭제됨] 모델'} (${activeProject.defaultModelId})`);
+				dropdown.addOption(
+					currentModelValue,
+					resolveUnavailableModelLabel(
+						tab.plugin.settings.connections.providers,
+						activeProject.defaultProviderId,
+						activeProject.defaultModelId,
+					),
+				);
 			}
 			
 			chatModelOptions.forEach(opt => {

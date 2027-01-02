@@ -277,6 +277,10 @@
 	const sttInfo = $derived(
 		getResolvedVoiceSttInfo(liveSettings.connections?.providers ?? [], prefs),
 	);
+	// 모바일에서 명시적으로 데스크탑 지연 처리를 선택한 경우 클라우드 STT/LLM 미연결은 정상 구성
+	const isExplicitDeferToDesktop = $derived(
+		isMobile && prefs.mobileCaptureMode === "defer-to-desktop",
+	);
 	const sttLanguageBadge = $derived.by(() => {
 		void $tStore;
 		if (!sttInfo?.isLocal) return "";
@@ -403,7 +407,7 @@
 	</StudioHeader>
 
 	<!-- 조건부 배너 영역 -->
-	{#if !sttInfo || !llmInfo}
+	{#if !isExplicitDeferToDesktop && (!sttInfo || !llmInfo)}
 		<div class="lumina-voice-banners">
 			{#if !sttInfo}
 				<StudioModelWarningBanner

@@ -27,6 +27,7 @@ import { sanitizeDisplayContent } from '../../shared/utils/llmTextSanitizer';
 import { findSupportedProvider } from '../../shared/utils/modelUtils';
 import { resolveHistoryLocation, type ResolvedHistoryLocation } from './utils/historyLocation';
 
+import { generateUUID } from '../../shared/utils/uuid';
 export class ChatHistoryController {
 	private app: App;
 	private plugin: LuminaPlugin;
@@ -56,7 +57,7 @@ export class ChatHistoryController {
 		if (msgs.length === 0) return;
 
 		const currentId = get(currentSessionId);
-		const newId = currentId || crypto.randomUUID();
+		const newId = currentId || generateUUID();
 
 		// 비동기 타이틀 생성 대기 중 새 대화가 섞이지 않도록 세션 ID를 미리 확정
 		if (!currentId) {
@@ -219,7 +220,7 @@ export class ChatHistoryController {
 		}));
 
 		const session: ChatSession = {
-			id: get(currentSessionId) || crypto.randomUUID(),
+			id: get(currentSessionId) || generateUUID(),
 			title,
 			messages: sanitizedMsgs,
 			createdAt: msgs[0].timestamp,

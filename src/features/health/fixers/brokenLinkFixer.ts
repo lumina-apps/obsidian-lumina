@@ -21,6 +21,7 @@ import { replaceWikiLinkTargetInMarkdown } from './wikilinkRewriter';
 import { assertVaultHealthPro } from '../healthProGuard';
 import { HealthPreviewStaleError, writePreviewsWithStaleCheck } from './previewApplyGuard';
 
+import { generateUUID } from '../../../shared/utils/uuid';
 export { HealthPreviewStaleError };
 
 /** 깨진 링크 일괄 수정 단일 파일 미리보기 */
@@ -323,7 +324,7 @@ async function executeBrokenLinkFixPreviews(
 
 	if (snapshots.length > 0) {
 		addBatchHistoryEntry({
-			id: crypto.randomUUID(),
+			id: generateUUID(),
 			timestamp: Date.now(),
 			recipeId: 'autolink',
 			appliedCount: snapshots.length,

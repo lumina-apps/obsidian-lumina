@@ -14,7 +14,9 @@ import { initEmbeddingWorker, shutdownRagRuntime } from '../../../../features/ra
 import { debugLogger } from '../../../../shared/debugLogger';
 import {
 	buildEmbeddingModelOptions,
+	ensureCurrentModelOption,
 	parseProviderModelValue,
+	resolveUnavailableModelLabel,
 	toProviderModelValue,
 	normalizeError,
 } from '../../../../shared/utils/settingHelpers';
@@ -33,11 +35,14 @@ export function renderRagEngineSection(tab: LuminaSettingTab, el: HTMLElement): 
 	const customEmbeddingProvider = s.embedding.mode === 'custom'
 		? s.providers.find(p => p.id === s.embedding.providerId)
 		: undefined;
-	const isMobileUnsupportedCustom = Platform.isMobile
-		&& s.embedding.mode === 'custom'
-		&& customEmbeddingProvider !== undefined
-		&& !isProviderSupportedOnCurrentPlatform(customEmbeddingProvider.type);
-	const isMobileLocked = (Platform.isMobile && s.embedding.mode === 'auto') || isMobileUnsupportedCustom;
+	// isRagEffectiveOnCurrentPlatform과 동일하게 미지정/삭제/미지원 커스텀 임베딩까지 모바일에서 잠금
+	const isMobileLocked = Platform.isMobile && (
+		s.embedding.mode === 'auto'
+		|| !s.embedding.providerId
+		|| !s.embedding.modelId
+		|| !customEmbeddingProvider
+		|| !isProviderSupportedOnCurrentPlatform(customEmbeddingProvider.type)
+	);
 	if (Platform.isMobile) {
 		tab.infoBox(
 			el,
@@ -55,7 +60,7 @@ export function renderRagEngineSection(tab: LuminaSettingTab, el: HTMLElement): 
 			toggle.setValue(isMobileLocked ? false : s.ragEnabled).onChange(async (val) => {
 				s.ragEnabled = val;
 				await tab.saveAndSync();
-				if (val && !(Platform.isMobile && s.embedding.mode === 'auto')) {
+				if (val && !isMobileLocked) {
 					// 워커 초기화는 백그라운드에서 실행 (설정 시 UI 반복 방지)
 					initEmbeddingWorker(tab.plugin).catch((err: unknown) =>
 						debugLogger.logError('rag', normalizeError(err, `RAG 초기화 실패: ${String(err)}`))
@@ -108,13 +113,18 @@ function renderEmbeddingModelSelector(tab: LuminaSettingTab, el: HTMLElement): v
 	const currentEmbeddingValue = s.embedding.mode === 'auto'
 		? 'auto'
 		: (s.embedding.providerId && s.embedding.modelId ? toProviderModelValue(s.embedding.providerId, s.embedding.modelId) : '');
+	const matchedEmbeddingOpt = embeddingOptions.find(opt => opt.value === currentEmbeddingValue);
 	const currentEmbeddingLabel = s.embedding.mode === 'auto'
 		? t('settings.connections.customEmbedding.auto')
-		: (embeddingOptions.find(opt => opt.value === currentEmbeddingValue)?.label || currentEmbeddingValue || t('settings.connections.apiKey.selectModel'));
+		: matchedEmbeddingOpt
+			? matchedEmbeddingOpt.label
+			: (currentEmbeddingValue !== ''
+				? resolveUnavailableModelLabel(s.providers, s.embedding.providerId, s.embedding.modelId)
+				: t('settings.connections.apiKey.selectModel'));
 
 	const adjustedEmbeddingOptions = s.embedding.mode !== 'auto' && currentEmbeddingValue === ''
 		? [{ value: '', label: t('settings.connections.apiKey.selectModel') }, ...embeddingOptions]
-		: embeddingOptions;
+		: ensureCurrentModelOption(embeddingOptions, currentEmbeddingValue, currentEmbeddingLabel);
 
 	const onEmbeddingChange = async (val: string) => {
 		const prevMode = s.embedding.mode;
@@ -139,7 +149,10 @@ function renderEmbeddingModelSelector(tab: LuminaSettingTab, el: HTMLElement): v
 			: undefined;
 		const isMobileBlockedSelection = Platform.isMobile && (
 			s.embedding.mode === 'auto'
-			|| (selectedCustomProvider !== undefined && !isProviderSupportedOnCurrentPlatform(selectedCustomProvider.type))
+			|| !s.embedding.providerId
+			|| !s.embedding.modelId
+			|| !selectedCustomProvider
+			|| !isProviderSupportedOnCurrentPlatform(selectedCustomProvider.type)
 		);
 
 		if (isMobileBlockedSelection) {

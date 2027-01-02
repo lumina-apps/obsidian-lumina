@@ -42,6 +42,7 @@ import {
 } from './watchRuleMatcher';
 
 /** 429 Rate Limit 최대 재시도 횟수 */
+import { generateUUID } from '../../../shared/utils/uuid';
 const MAX_RATE_LIMIT_RETRIES = 2;
 /** 자동 스캔에서 동일 파일·동일 사유 스킵 로그 중복 억제 창 (ms) */
 const MIN_LENGTH_SKIP_DEDUP_MS = 5 * 60 * 1000;
@@ -159,7 +160,7 @@ export async function executeWatchJob(
 	const maxDaily = Math.max(1, ctx.plugin.settings.batchWatch?.dailyMaxItems ?? 30);
 	if (!isManual && getTodayProcessedCount() >= maxDaily) {
 		addWatchActivityLog({
-			id: crypto.randomUUID(),
+			id: generateUUID(),
 			timestamp: Date.now(),
 			ruleId: rule.id,
 			ruleName: rule.name,
@@ -200,7 +201,7 @@ export async function executeWatchJob(
 				);
 			if (!isDuplicateAutoSkip) {
 				addWatchActivityLog({
-					id: crypto.randomUUID(),
+					id: generateUUID(),
 					timestamp: now,
 					ruleId: rule.id,
 					ruleName: rule.name,
@@ -264,7 +265,7 @@ export async function executeWatchJob(
 
 			if (steps.length === 0 && !moveProposal) {
 				addWatchActivityLog({
-					id: crypto.randomUUID(),
+					id: generateUUID(),
 					timestamp: Date.now(),
 					ruleId: rule.id,
 					ruleName: rule.name,
@@ -283,7 +284,7 @@ export async function executeWatchJob(
 				);
 			}
 			upsertWatchStagedItem({
-				id: crypto.randomUUID(),
+				id: generateUUID(),
 				ruleId: rule.id,
 				ruleName: rule.name,
 				path: abstractFile.path,
@@ -295,7 +296,7 @@ export async function executeWatchJob(
 				tokensUsed: totalTokens,
 			});
 			addWatchActivityLog({
-				id: crypto.randomUUID(),
+				id: generateUUID(),
 				timestamp: Date.now(),
 				ruleId: rule.id,
 				ruleName: rule.name,
@@ -357,7 +358,7 @@ export async function executeWatchJob(
 
 		if (!didModify && !moved) {
 			addWatchActivityLog({
-				id: crypto.randomUUID(),
+				id: generateUUID(),
 				timestamp: Date.now(),
 				ruleId: rule.id,
 				ruleName: rule.name,
@@ -377,7 +378,7 @@ export async function executeWatchJob(
 		}
 		const primaryRecipe: BatchRecipeId = rule.recipes[0] ?? 'folder-move';
 		addBatchHistoryEntry({
-			id: crypto.randomUUID(),
+			id: generateUUID(),
 			timestamp: Date.now(),
 			recipeId: primaryRecipe,
 			appliedCount: 1,
@@ -399,7 +400,7 @@ export async function executeWatchJob(
 		});
 
 		addWatchActivityLog({
-			id: crypto.randomUUID(),
+			id: generateUUID(),
 			timestamp: Date.now(),
 			ruleId: rule.id,
 			ruleName: rule.name,
@@ -415,7 +416,7 @@ export async function executeWatchJob(
 			normalizeError(err, `Watch job failed (${filePath}): ${msg}`),
 		);
 		addWatchActivityLog({
-			id: crypto.randomUUID(),
+			id: generateUUID(),
 			timestamp: Date.now(),
 			ruleId: rule.id,
 			ruleName: rule.name,
@@ -449,7 +450,7 @@ export async function approveWatchStagedItemDetailed(
 	if (!(abstractFile instanceof TFile)) {
 		removeWatchStagedItem(stagedId);
 		addWatchActivityLog({
-			id: crypto.randomUUID(),
+			id: generateUUID(),
 			timestamp: Date.now(),
 			ruleId: item.ruleId,
 			ruleName: item.ruleName,
@@ -487,7 +488,7 @@ export async function approveWatchStagedItemDetailed(
 			debugLogger.logWarn('batch_watch', conflictMsg);
 			markWatchStagedConflict(stagedId, true);
 			addWatchActivityLog({
-				id: crypto.randomUUID(),
+				id: generateUUID(),
 				timestamp: Date.now(),
 				ruleId: item.ruleId,
 				ruleName: item.ruleName,
@@ -535,7 +536,7 @@ export async function approveWatchStagedItemDetailed(
 		if (didModify || moved) {
 			const primaryRecipe: BatchRecipeId = item.steps[0]?.recipeId ?? 'folder-move';
 			addBatchHistoryEntry({
-				id: crypto.randomUUID(),
+				id: generateUUID(),
 				timestamp: Date.now(),
 				recipeId: primaryRecipe,
 				appliedCount: 1,
@@ -559,7 +560,7 @@ export async function approveWatchStagedItemDetailed(
 
 		removeWatchStagedItem(stagedId);
 		addWatchActivityLog({
-			id: crypto.randomUUID(),
+			id: generateUUID(),
 			timestamp: Date.now(),
 			ruleId: item.ruleId,
 			ruleName: item.ruleName,
@@ -572,7 +573,7 @@ export async function approveWatchStagedItemDetailed(
 		const msg = formatLlmError(err);
 		debugLogger.logError('batch_watch', normalizeError(err, `Approve staged failed: ${msg}`));
 		addWatchActivityLog({
-			id: crypto.randomUUID(),
+			id: generateUUID(),
 			timestamp: Date.now(),
 			ruleId: item.ruleId,
 			ruleName: item.ruleName,

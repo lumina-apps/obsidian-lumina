@@ -368,8 +368,14 @@ export class VoiceRecordingController {
 	/** 녹음 일시정지 */
 	pauseRecording(): void {
 		if (!this.recorder || getVoiceState().status !== 'recording') return;
-		this.recorder.pause();
-		patchVoiceState({ status: 'paused', audioLevel: 0 });
+		const paused = this.recorder.pause();
+		if (!paused) {
+			new Notice(t('voiceNote.notices.pauseUnsupported'));
+			return;
+		}
+		if (getVoiceState().status === 'recording') {
+			patchVoiceState({ status: 'paused', audioLevel: 0 });
+		}
 	}
 
 	/** 일시정지된 녹음 재개 */

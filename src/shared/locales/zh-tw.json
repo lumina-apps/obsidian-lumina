@@ -1126,6 +1126,7 @@
     "agentToolError": "工具「{{name}}」出錯：{{error}}",
     "agentToolExecuteError": "執行工具時出錯：{{error}}",
     "copiedToClipboard": "已複製到剪貼簿。",
+    "copyFailed": "複製到剪貼簿失敗。",
     "contentInserted": "內容已插入筆記中。",
     "noActiveMarkdown": "沒有活動的 Markdown 視窗。請先點選一個筆記。",
     "editConfirm": "在此之後的所有訊息都將被刪除。是否繼續？",
@@ -1503,6 +1504,7 @@
       "systemPromptDesc": "在此專案中開始新聊天時使用的系統提示詞。",
       "systemPromptAuto": "自動選擇 (第一個系統提示詞)",
       "deletedModel": "[已刪除] 模型",
+      "desktopOnlyModel": "僅限桌面版",
       "deletedPrompt": "[已刪除] 提示詞",
       "title": "專案",
       "defaultDesc": "預設專案",
@@ -2149,6 +2151,7 @@
       "liveCaptionFailed": "即時語音辨識錯誤（錄音仍將安全繼續）：{{error}}",
       "sessionAlreadyActive": "語音錄製或轉寫正在進行中。",
       "recordingInterrupted": "由於麥克風已中斷（鎖定螢幕、來電或切換應用程式），錄音已暫停。請儲存或取消。",
+      "pauseUnsupported": "此裝置不支援暫停，將繼續錄音。",
       "mobileAudioTooLargeForSplit": "此音訊檔案過大，無法在行動裝置上安全分割。請儲存至 Vault 並在桌面端轉寫。",
       "mobileLargeAudioDeferred": "音訊檔案過大，無法在行動裝置上分割 — 已加入桌面端轉寫佇列。"
     },

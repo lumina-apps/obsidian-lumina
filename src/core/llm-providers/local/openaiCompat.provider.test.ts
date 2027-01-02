@@ -107,6 +107,28 @@ describe('OpenAICompatProvider', () => {
 
 			await expect(provider.listModels()).rejects.toThrow('Ollama');
 		});
+
+		it('모바일에서 Ollama listModels()는 throw: false로 요청하고 응답 본문 에러 메시지를 보존한다', async () => {
+			mockPlatform.isMobile = true;
+			try {
+				mockRequestUrl.mockResolvedValue({
+					status: 500,
+					text: JSON.stringify({ error: 'Ollama internal error' }),
+					json: { error: 'Ollama internal error' },
+					headers: {},
+				} as RequestUrlResponse);
+
+				await expect(provider.listModels()).rejects.toThrow('Ollama internal error');
+				expect(mockRequestUrl).toHaveBeenCalledWith(
+					expect.objectContaining({
+						url: 'http://localhost:11434/api/tags',
+						throw: false,
+					}),
+				);
+			} finally {
+				mockPlatform.isMobile = false;
+			}
+		});
 	});
 
 	describe('listModels (OpenAI Compat)', () => {
@@ -165,6 +187,27 @@ describe('OpenAICompatProvider', () => {
 			mockRequestUrl.mockRejectedValue({ status: 401, message: 'Unauthorized' });
 
 			await expect(compatProvider.listModels()).rejects.toThrow('custom');
+		});
+
+		it('모바일에서 OpenAI 호환 listModels()는 throw: false로 요청하고 응답 본문 에러 메시지를 보존한다', async () => {
+			mockPlatform.isMobile = true;
+			try {
+				mockRequestUrl.mockResolvedValue({
+					status: 429,
+					text: JSON.stringify({ error: { message: 'Quota exceeded for account' } }),
+					json: { error: { message: 'Quota exceeded for account' } },
+					headers: {},
+				} as RequestUrlResponse);
+
+				await expect(compatProvider.listModels()).rejects.toThrow('Quota exceeded for account');
+				expect(mockRequestUrl).toHaveBeenCalledWith(
+					expect.objectContaining({
+						throw: false,
+					}),
+				);
+			} finally {
+				mockPlatform.isMobile = false;
+			}
 		});
 	});
 

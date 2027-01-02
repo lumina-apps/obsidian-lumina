@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { EditorState } from '@codemirror/state';
 import { EditorView, runScopeHandlers } from '@codemirror/view';
+import { Platform } from 'obsidian';
 import {
 	autocompleteKeymap,
 	autocompleteStateField,
@@ -241,5 +242,58 @@ describe('autocompleteExtension', () => {
 		});
 		vi.advanceTimersByTime(500);
 		expect(handler.fetchSuggestion).not.toHaveBeenCalled();
+	});
+
+	it('태블릿에서는 고스트 텍스트에 is-touch-acceptable이 붙고 pointerdown으로 즉시 수락된다', () => {
+		const origIsTablet = (Platform as { isTablet?: boolean }).isTablet;
+		(Platform as { isTablet?: boolean }).isTablet = true;
+		try {
+			view = new EditorView({
+				state: EditorState.create({
+					doc: 'Hello',
+					selection: { anchor: 5 },
+					extensions: [autocompleteStateField, autocompleteKeymap],
+				}),
+				parent,
+			});
+
+			view.dispatch({ effects: setSuggestion.of({ text: ' tablet', pos: 5 }) });
+			const ghost = view.dom.querySelector('.lumina-autocomplete-ghost');
+			expect(ghost).not.toBeNull();
+			expect(ghost?.classList.contains('is-touch-acceptable')).toBe(true);
+			expect(ghost?.getAttribute('role')).toBe('button');
+
+			ghost?.dispatchEvent(new Event('pointerdown', { bubbles: true, cancelable: true }));
+			expect(view.state.doc.toString()).toBe('Hello tablet');
+			expect(view.state.field(autocompleteStateField)).toBeNull();
+		} finally {
+			(Platform as { isTablet?: boolean }).isTablet = origIsTablet;
+		}
+	});
+
+	it('데스크탑에서는 고스트 텍스트에 is-touch-acceptable이 없고 pointerdown으로 수락되지 않는다', () => {
+		const origIsTablet = (Platform as { isTablet?: boolean }).isTablet;
+		(Platform as { isTablet?: boolean }).isTablet = false;
+		try {
+			view = new EditorView({
+				state: EditorState.create({
+					doc: 'Hello',
+					selection: { anchor: 5 },
+					extensions: [autocompleteStateField, autocompleteKeymap],
+				}),
+				parent,
+			});
+
+			view.dispatch({ effects: setSuggestion.of({ text: ' desktop', pos: 5 }) });
+			const ghost = view.dom.querySelector('.lumina-autocomplete-ghost');
+			expect(ghost).not.toBeNull();
+			expect(ghost?.classList.contains('is-touch-acceptable')).toBe(false);
+
+			ghost?.dispatchEvent(new Event('pointerdown', { bubbles: true, cancelable: true }));
+			expect(view.state.doc.toString()).toBe('Hello');
+			expect(view.state.field(autocompleteStateField)).not.toBeNull();
+		} finally {
+			(Platform as { isTablet?: boolean }).isTablet = origIsTablet;
+		}
 	});
 });

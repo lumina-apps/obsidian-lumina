@@ -1126,6 +1126,7 @@
     "agentToolError": "Errore strumento \"{{name}}\": {{error}}",
     "agentToolExecuteError": "Errore durante l'esecuzione dello strumento: {{error}}",
     "copiedToClipboard": "Copiato negli appunti.",
+    "copyFailed": "Impossibile copiare negli appunti.",
     "contentInserted": "Contenuto inserito nella nota.",
     "noActiveMarkdown": "Nessuna finestra Markdown attiva. Per favore fai clic su una nota prima.",
     "editConfirm": "Tutti i messaggi successivi verranno eliminati. Vuoi continuare?",
@@ -1503,6 +1504,7 @@
       "systemPromptDesc": "Il prompt di sistema da utilizzare quando si avvia una nuova chat in questo progetto.",
       "systemPromptAuto": "Selezione automatica (Primo prompt di sistema)",
       "deletedModel": "[Eliminato] Modello",
+      "desktopOnlyModel": "Solo desktop",
       "deletedPrompt": "[Eliminato] Prompt",
       "title": "Progetti",
       "defaultDesc": "Progetto Predefinito",
@@ -2149,6 +2151,7 @@
       "liveCaptionFailed": "Errore di trascrizione in tempo reale (la registrazione continua al sicuro): {{error}}",
       "sessionAlreadyActive": "Una registrazione vocale o trascrizione è già in corso.",
       "recordingInterrupted": "Registrazione in pausa perché il microfono è stato disconnesso (blocco schermo, chiamata o cambio app). Salva o annulla per continuare.",
+      "pauseUnsupported": "La pausa non è supportata su questo dispositivo. La registrazione continua.",
       "mobileAudioTooLargeForSplit": "Questo file audio è troppo grande per essere diviso in sicurezza su mobile. Salvalo nel vault e trascrivilo su desktop.",
       "mobileLargeAudioDeferred": "File audio troppo grande per la divisione su mobile — messo in coda per la trascrizione su desktop."
     },

@@ -48,6 +48,8 @@ export interface OpenPromptBarPayload {
 
 export interface MiniIconAnchor {
 	pos: number;
+	from: number;
+	to: number;
 }
 
 export interface ResolvedPromptBarModel {
@@ -116,12 +118,24 @@ export function getCmEditorView(editor: Editor): EditorView | null {
 
 /**
  * 현재 선택 영역 또는(선택 없음 시) 커서가 위치한 줄의 오프셋·텍스트를 계산한다.
+ * `explicitRange`가 전달된 경우 iOS 탭 시 선택 해제로 인한 줄 전체 폴백을 막기 위해 해당 스냅샷 범위를 우선 사용한다.
  * 빈 줄이면 null을 반환한다.
  */
 export function resolveTargetRange(
 	editor: Editor,
 	cmView: EditorView,
+	explicitRange?: { from: number; to: number },
 ): { from: number; to: number; text: string } | null {
+	const docLen = cmView.state.doc.length;
+	if (explicitRange && explicitRange.from < explicitRange.to) {
+		const clampedFrom = Math.max(0, Math.min(explicitRange.from, docLen));
+		const clampedTo = Math.max(clampedFrom, Math.min(explicitRange.to, docLen));
+		const snapshotText = cmView.state.doc.sliceString(clampedFrom, clampedTo);
+		if (snapshotText && snapshotText.trim() !== '') {
+			return { from: clampedFrom, to: clampedTo, text: snapshotText };
+		}
+	}
+
 	const fromPos = editor.getCursor('from');
 	const toPos = editor.getCursor('to');
 	let from = editor.posToOffset(fromPos);
@@ -139,7 +153,6 @@ export function resolveTargetRange(
 		to = editor.posToOffset({ line: fromPos.line, ch: lineText.length });
 	}
 
-	const docLen = cmView.state.doc.length;
 	const clampedFrom = Math.max(0, Math.min(from, docLen));
 	const clampedTo = Math.max(clampedFrom, Math.min(to, docLen));
 	const text = cmView.state.doc.sliceString(clampedFrom, clampedTo);

@@ -245,7 +245,7 @@
 	}
 
 	:global(body.is-mobile) .lumina-debug__search-input {
-		font-size: 13px;
+		font-size: 16px;
 	}
 
 	:global(body.is-mobile) .lumina-debug__search-clear {

@@ -37,6 +37,7 @@
 	} from "../recipes/batchRecipes";
 	import BatchWatchRuleEditor from "./BatchWatchRuleEditor.svelte";
 	import BatchWatchStagedList from "./BatchWatchStagedList.svelte";
+import { generateUUID } from '../../../shared/utils/uuid';
 
 	let {
 		plugin,
@@ -94,7 +95,7 @@
 
 	function createBlankRule(): FolderWatchRule {
 		return {
-			id: crypto.randomUUID(),
+			id: generateUUID(),
 			name: "",
 			enabled: true,
 			sourceFolder: "",
@@ -132,7 +133,7 @@
 			editorInitialRule = {
 				...base,
 				...incoming,
-				id: crypto.randomUUID(),
+				id: generateUUID(),
 				recipes: incoming.recipes ? [...incoming.recipes] : base.recipes,
 				recipeOptions: {
 					...base.recipeOptions,

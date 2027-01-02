@@ -2035,4 +2035,77 @@ describe('VoiceStudioView', () => {
 			});
 		}
 	});
+
+	it('모바일 defer-to-desktop 모드에서는 클라우드 STT가 없어도 noSttAvailable 경고 배너를 표시하지 않는다', async () => {
+		const origIsMobile = (Platform as { isMobile: boolean }).isMobile;
+		(Platform as { isMobile: boolean }).isMobile = true;
+		const { leaf } = createMockLeaf();
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+		settings.connections.providers = [];
+		settings.voiceNote = {
+			...(settings.voiceNote ?? {}),
+			mobileCaptureMode: 'defer-to-desktop',
+		};
+		settingsStore.set(settings);
+		const plugin = createMockVoicePlugin({
+			leaf,
+			manager: createMockVoiceManager(),
+			settings,
+		});
+		patchVoiceState({ status: 'idle' });
+
+		const view = createView(leaf, plugin);
+		document.body.appendChild(view.contentEl);
+		try {
+			await view.onOpen();
+			flushSync();
+			expect(view.contentEl.textContent).not.toContain(t('voiceNote.notices.noSttAvailable'));
+		} finally {
+			await view.onClose();
+			view.contentEl.remove();
+			(Platform as { isMobile: boolean }).isMobile = origIsMobile;
+		}
+	});
+
+	it('모바일 VoiceOverlayController.openAudioFilePicker는 window focus 3초 경과 후에도 change 이벤트를 정상 처리하고 destroy() 시 정리한다', () => {
+		vi.useFakeTimers();
+		const origIsMobile = (Platform as { isMobile: boolean }).isMobile;
+		(Platform as { isMobile: boolean }).isMobile = true;
+		const mockApp = {
+			workspace: { getLeavesOfType: () => [] },
+			vault: {},
+		} as unknown as App;
+		const controller = new VoiceOverlayController(mockApp, {} as never, () => false);
+		const onFileSelected = vi.fn();
+
+		try {
+			controller.openAudioFilePicker(onFileSelected);
+			const input = document.body.querySelector<HTMLInputElement>('input.lumina-voice-file-input');
+			expect(input).not.toBeNull();
+
+			// iOS iCloud Drive 다운로드 지연(>3s) 시뮬레이션
+			window.dispatchEvent(new Event('focus'));
+			vi.advanceTimersByTime(5000);
+			expect(input?.isConnected).toBe(true);
+
+			const file = new File(['audio'], 'icloud.m4a', { type: 'audio/mp4' });
+			Object.defineProperty(input, 'files', {
+				configurable: true,
+				value: [file],
+			});
+			input?.dispatchEvent(new Event('change'));
+			expect(onFileSelected).toHaveBeenCalledWith(file);
+			expect(document.body.querySelector('input.lumina-voice-file-input')).toBeNull();
+
+			// 미완료 피커가 열린 상태에서 destroy() 호출 시 DOM 정리 확인
+			controller.openAudioFilePicker(onFileSelected);
+			expect(document.body.querySelector('input.lumina-voice-file-input')).not.toBeNull();
+			controller.destroy();
+			expect(document.body.querySelector('input.lumina-voice-file-input')).toBeNull();
+		} finally {
+			controller.destroy();
+			(Platform as { isMobile: boolean }).isMobile = origIsMobile;
+			vi.useRealTimers();
+		}
+	});
 });

@@ -241,6 +241,7 @@ describe('RagTab RAG settings safeguards', () => {
 		}>();
 		const toggles = new Map<string, {
 			value: boolean;
+			disabled: boolean;
 			trigger: (val: boolean) => void;
 		}>();
 
@@ -289,6 +290,7 @@ describe('RagTab RAG settings safeguards', () => {
 			let onChangeCb: ((val: boolean) => void) | undefined;
 			const entry = {
 				value: false,
+				disabled: false,
 				trigger: (val: boolean) => {
 					entry.value = val;
 					onChangeCb?.(val);
@@ -305,7 +307,10 @@ describe('RagTab RAG settings safeguards', () => {
 					return toggle;
 				}),
 				setTooltip: vi.fn().mockReturnThis(),
-				setDisabled: vi.fn().mockReturnThis(),
+				setDisabled: vi.fn().mockImplementation((disabled: boolean) => {
+					entry.disabled = disabled;
+					return toggle;
+				}),
 			};
 			this.controlEl.appendChild(toggleEl);
 			cb(toggle as unknown as ToggleComponent);
@@ -389,5 +394,33 @@ describe('RagTab RAG settings safeguards', () => {
 			expect(manualWrap?.style.display).toBe('none');
 			expect(tab.plugin.settings.rag.duplicateThreshold).toBe(0);
 		});
+	});
+
+	it('모바일에서 데스크탑 전용 Task 모델(Ollama)이 설정돼 있으면 queryOptimization/cragFallback 토글을 비활성화한다', async () => {
+		const { Platform } = await import('obsidian');
+		const origIsMobile = (Platform as { isMobile: boolean }).isMobile;
+		(Platform as { isMobile: boolean }).isMobile = true;
+		try {
+			const { toggles } = spySettingControls();
+			const tab = createRagTabMock({});
+			tab.plugin.settings.connections.providers = [{
+				id: 'ollama-task-1',
+				type: 'ollama',
+				baseUrl: 'http://localhost:11434',
+				credential: '',
+				isVerified: true,
+				availableModels: ['llama3'],
+			}];
+			tab.plugin.settings.connections.taskProviderId = 'ollama-task-1';
+			tab.plugin.settings.connections.taskModelId = 'llama3';
+
+			const el = document.createElement('div');
+			renderRagTab(tab, el);
+
+			expect(toggles.get(t('settings.rag.queryOptimization.name'))?.disabled).toBe(true);
+			expect(toggles.get(t('settings.rag.cragFallback.name'))?.disabled).toBe(true);
+		} finally {
+			(Platform as { isMobile: boolean }).isMobile = origIsMobile;
+		}
 	});
 });

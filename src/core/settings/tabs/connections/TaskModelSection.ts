@@ -9,7 +9,9 @@ import type { LuminaSettingTab } from '../../settingTab';
 import { t } from '../../../../shared/locales/helpers';
 import {
 	buildDedicatedModelOptions,
+	ensureCurrentModelOption,
 	parseProviderModelValue,
+	resolveUnavailableModelLabel,
 	toProviderModelValue,
 	sortModelOptionsWithFavorites,
 } from '../../../../shared/utils/settingHelpers';
@@ -31,11 +33,16 @@ export function renderTaskModelSection(tab: LuminaSettingTab, el: HTMLElement): 
 		? toProviderModelValue(s.taskProviderId, s.taskModelId)
 		: '';
 	const noneSelectedLabel = t('settings.connections.taskModel.noneSelected');
-	const currentTaskLabel = currentTaskValue === '' 
-        ? noneSelectedLabel 
-        : (chatModelOptions.find(opt => opt.value === currentTaskValue)?.label || currentTaskValue);
+	const currentTaskLabel = currentTaskValue === ''
+		? noneSelectedLabel
+		: (chatModelOptions.find(opt => opt.value === currentTaskValue)?.label
+			|| resolveUnavailableModelLabel(s.providers, s.taskProviderId, s.taskModelId));
 
-	const taskOptionsWithNone = [{ value: '', label: noneSelectedLabel }, ...chatModelOptions];
+	const taskOptionsWithNone = ensureCurrentModelOption(
+		[{ value: '', label: noneSelectedLabel }, ...chatModelOptions],
+		currentTaskValue,
+		currentTaskLabel,
+	);
 
 	tab.addModelSelector(
 		taskModelSetting,

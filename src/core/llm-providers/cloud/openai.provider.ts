@@ -1,7 +1,6 @@
 import type { ChatMessage, ChatOptions } from '../../../shared/types/llm.types';
-import { requestUrl } from 'obsidian';
 import { debugLogger } from '../../../shared/debugLogger';
-import { raiseApiError } from '../provider-helpers';
+import { raiseApiError, requestUrlWithAbort } from '../provider-helpers';
 import { BaseOpenAIProvider } from '../baseOpenAI.provider';
 import { extractRejectedParam } from '../param-rejection';
 import { resolveOpenAIReasoningEffort } from '../reasoning-config';
@@ -103,7 +102,7 @@ export class OpenAIProvider extends BaseOpenAIProvider {
 
 	async listModels(): Promise<string[]> {
 		try {
-			const res = await requestUrl({
+			const res = await requestUrlWithAbort({
 				url: `${this.baseUrl}/v1/models`,
 				method: 'GET',
 				headers: { Authorization: `Bearer ${this.apiKey}` },

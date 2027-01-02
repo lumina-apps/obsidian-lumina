@@ -16,6 +16,7 @@ import { isProviderSupportedOnCurrentPlatform } from '../../../../shared/utils/m
  * Obsidian 1.x API 기준으로 존재하는 메서드이지만, 타입 정의에 따라
  * 누락되었을 수 있으므로 안전하게 타입 확인 후 호출합니다.
  */
+import { generateUUID } from '../../../../shared/utils/uuid';
 function applyWarningStyle(btn: ButtonComponent): void {
 	const b = btn as unknown as Record<string, unknown>;
 	if (typeof b.setWarning === 'function') {
@@ -72,7 +73,8 @@ export function renderQuickActionSection(tab: LuminaSettingTab, el: HTMLElement)
 	);
 	const hasTaskModel = Boolean(tab.plugin.settings.connections.taskModelId) && !isTaskProviderUnsupported;
 	const isAutocompleteDisabledOnMobile = Platform.isMobile && !Platform.isTablet;
-	if (!isAutocompleteDisabledOnMobile && !hasTaskModel && s.enableAutocomplete) {
+	// 데스크탑 전용 Task 모델 때문에 모바일에서 비활성화된 경우에는 동기화 원본 설정을 덮어쓰지 않고 UI만 비활성 표시
+	if (!isAutocompleteDisabledOnMobile && !isTaskProviderUnsupported && !hasTaskModel && s.enableAutocomplete) {
 		s.enableAutocomplete = false;
 		void tab.saveAndSync();
 	}
@@ -87,7 +89,7 @@ export function renderQuickActionSection(tab: LuminaSettingTab, el: HTMLElement)
 		.setName(t('settings.chat.enableAutocomplete.name'))
 		.setDesc(autocompleteDesc)
 		.addToggle(toggle => {
-			toggle.setValue(isAutocompleteDisabledOnMobile ? false : s.enableAutocomplete)
+			toggle.setValue(isAutocompleteDisabledOnMobile || !hasTaskModel ? false : s.enableAutocomplete)
 				.setDisabled(isAutocompleteDisabledOnMobile || !hasTaskModel)
 				.onChange(async (val) => {
 					s.enableAutocomplete = val;
@@ -315,7 +317,7 @@ export function renderQuickActionSection(tab: LuminaSettingTab, el: HTMLElement)
 	const addActionBtn = addActionBtnContainer.createEl('button', { text: t('settings.chat.quickActions.add') });
 	addActionBtn.addEventListener('click', wrapAsync(async () => {
 		if (!s.quickActions) s.quickActions = [];
-		const newId = `qa-${crypto.randomUUID()}`;
+		const newId = `qa-${generateUUID()}`;
 		newlyAddedActionId = newId;
 		s.quickActions.push({
 			id: newId,

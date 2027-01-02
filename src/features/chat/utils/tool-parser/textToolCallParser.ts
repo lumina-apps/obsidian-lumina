@@ -10,6 +10,7 @@ import { tryParseBlock } from './blockParsers';
 // ─── 모듈 레벨 정규식 ────────────────────────────────────────────────────────
 
 /** 닫는 태그가 있는 완전한 블록 */
+import { generateUUID } from '../../../../shared/utils/uuid';
 const CLOSED_TAG_REGEX = new RegExp(
 	`[<$]*(${TOOL_CALL_TAG_ALT})[>]*\\s*([\\s\\S]*?)\\s*<\\/(?:${TOOL_CALL_TAG_ALT})>`,
 	'gi',
@@ -98,7 +99,7 @@ export function parseTextToolCalls(content: string): {
 					const args = JSON.parse(match[2]) as Record<string, unknown>;
 					parts.push(content.substring(lastEnd, match.index));
 					toolCalls.push({
-						id: crypto.randomUUID(),
+						id: generateUUID(),
 						name: toolName,
 						arguments: args,
 					});

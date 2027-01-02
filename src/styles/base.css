@@ -5937,6 +5937,7 @@ body.is-mobile .cm-tooltip.lumina-promptbar select.lumina-promptbar-model-select
 	min-height: 32px;
 	height: 32px;
 	line-height: 32px;
+	font-size: 16px;
 }
 
 body.is-mobile .lumina-memory-file-modal__textarea,
@@ -5962,6 +5963,7 @@ body.is-mobile .lumina-batch-view select,
 body.is-mobile .lumina-health-view textarea,
 body.is-mobile .lumina-health-view input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
 body.is-mobile .lumina-health-view select,
+body.is-mobile .lumina-model-selector__search,
 body.is-mobile .lumina-model-picker__search,
 body.is-mobile .lumina-prompt-picker__search,
 body.is-mobile .lumina-voice-select,
@@ -5986,4 +5988,26 @@ body.is-mobile .lumina-accordion-card__body {
 
 body.is-mobile .lumina-ribbon-chip {
 	padding: 5px 10px;
+}
+
+/* 태블릿 고스트 텍스트 인라인 자동완성 터치 수락 허용 (데스크탑 pointer-events: none 유지) */
+body.is-mobile .lumina-autocomplete-ghost.is-touch-acceptable {
+	pointer-events: auto;
+	cursor: pointer;
+}
+
+/* 프로젝트 설정 모달 내 태그 삭제 버튼 및 폴더 트리 토글 모바일 터치 타겟 보정 */
+body.is-mobile .lumina-tag-remove-btn {
+	width: 28px;
+	height: 28px;
+	min-width: 28px;
+	min-height: 28px;
+}
+
+body.is-mobile .lumina-tree-toggle {
+	min-width: 28px;
+	min-height: 28px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
 }

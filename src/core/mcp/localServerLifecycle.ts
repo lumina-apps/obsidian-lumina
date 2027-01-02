@@ -12,6 +12,7 @@ import type { McpSettings } from '../../shared/types/settings.types';
  */
 import { CliMcpSync } from './cliMcpSync';
 
+import { generateUUID } from '../../shared/utils/uuid';
 export class LocalServerLifecycle {
 	private plugin: LuminaPlugin;
 	public server: LuminaMcpServer | null = null;
@@ -37,7 +38,7 @@ export class LocalServerLifecycle {
 
 		// authToken 미설정 시 생성
 		if (!mcpSettings.serverAuthToken) {
-			mcpSettings.serverAuthToken = crypto.randomUUID();
+			mcpSettings.serverAuthToken = generateUUID();
 			await this.plugin.saveSettings();
 		}
 

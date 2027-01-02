@@ -51,13 +51,14 @@ import { buildSlotHistory, shuffleSlotIds } from './splitTurnProjection';
  * 공유 컨텍스트(첨부·RAG) 1회 준비, 다중 모델 병렬 실행, 개별/전체 중단,
  * 재시도, 히스토리 저장/복원, 단일 채팅 승격을 담당합니다.
  */
+import { generateUUID } from '../../../shared/utils/uuid';
 export class SplitChatController {
 	private app: App;
 	private plugin: LuminaPlugin;
 	private slotAbortControllers = new Map<string, AbortController>();
 	private ragAbortController: AbortController | null = null;
 	private turnSharedContextCache = new Map<string, SharedTurnContext>();
-	private attachmentCacheKey = crypto.randomUUID();
+	private attachmentCacheKey = generateUUID();
 	private historyService: SplitHistoryService;
 
 	constructor(plugin: LuminaPlugin) {
@@ -66,7 +67,7 @@ export class SplitChatController {
 		this.historyService = new SplitHistoryService(plugin, () => {
 			this.abortAll();
 			this.turnSharedContextCache.clear();
-			this.attachmentCacheKey = crypto.randomUUID();
+			this.attachmentCacheKey = generateUUID();
 		});
 	}
 
@@ -162,7 +163,7 @@ export class SplitChatController {
 			this.plugin.settings.chat.historyPath,
 		);
 
-		const turnId = crypto.randomUUID();
+		const turnId = generateUUID();
 		const now = Date.now();
 		const priorTurns = [...state.turns];
 
@@ -187,7 +188,7 @@ export class SplitChatController {
 		const newTurn: SplitTurn = {
 			id: turnId,
 			userMessage: {
-				id: crypto.randomUUID(),
+				id: generateUUID(),
 				role: 'user',
 				content: userText,
 				attachments: updatedAttachments,
@@ -467,7 +468,7 @@ export class SplitChatController {
 	destroy(): void {
 		this.abortAll();
 		this.turnSharedContextCache.clear();
-		this.attachmentCacheKey = crypto.randomUUID();
+		this.attachmentCacheKey = generateUUID();
 		this.historyService.destroy();
 	}
 }

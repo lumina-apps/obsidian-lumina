@@ -40,6 +40,7 @@ import {
 import { replaceWikiLinkTargetInMarkdown } from './wikilinkRewriter';
 import { assertVaultHealthPro } from '../healthProGuard';
 
+import { generateUUID } from '../../../shared/utils/uuid';
 export {
 	DEFAULT_DUPLICATE_ARCHIVE_FOLDER,
 	type AffectedBacklinkSummary,
@@ -599,7 +600,7 @@ export async function applyDuplicateMerge(
 
 	if (snapshots.length > 0) {
 		addBatchHistoryEntry({
-			id: crypto.randomUUID(),
+			id: generateUUID(),
 			timestamp: Date.now(),
 			recipeId: 'summary-callout',
 			appliedCount: snapshots.length,

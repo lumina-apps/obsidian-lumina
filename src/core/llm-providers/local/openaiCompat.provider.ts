@@ -2,7 +2,6 @@ import type { ProviderType } from '../../../shared/types/settings.types';
 import type { ChatMessage, ChatOptions, HttpRetryOptions } from '../../../shared/types/llm.types';
 import { t } from '../../../shared/locales/helpers';
 import { PROVIDER_CATEGORIES } from '../../../shared/types/settings.types';
-import { requestUrl } from 'obsidian';
 import { raiseApiError, requestUrlWithAbort } from '../provider-helpers';
 import { createHttpStatusError, extractHttpStatus, withHttpRetry } from '../retry-helper';
 import { BaseOpenAIProvider } from '../baseOpenAI.provider';
@@ -163,7 +162,7 @@ export class OpenAICompatProvider extends BaseOpenAIProvider {
 
 	private async listOllamaModels(): Promise<string[]> {
 		try {
-			const res = await requestUrl({
+			const res = await requestUrlWithAbort({
 				url: `${this.baseUrl}/api/tags`,
 				method: 'GET',
 			});
@@ -181,7 +180,7 @@ export class OpenAICompatProvider extends BaseOpenAIProvider {
 
 	private async listOpenAICompatModels(): Promise<string[]> {
 		try {
-			const res = await requestUrl({
+			const res = await requestUrlWithAbort({
 				url: `${this.baseUrl}/v1/models`,
 				method: 'GET',
 				headers: { Authorization: `Bearer ${this.apiKey}` },

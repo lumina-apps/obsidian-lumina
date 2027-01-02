@@ -6,6 +6,7 @@ import { DEFAULT_SETTINGS } from '../../defaultSettings';
 
 import { setIcon } from 'obsidian';
 
+import { generateUUID } from '../../../../shared/utils/uuid';
 const openPromptIds = new Set<string>();
 let newlyAddedPromptId: string | null = null;
 
@@ -172,7 +173,7 @@ export function renderSystemPromptSection(tab: LuminaSettingTab, el: HTMLElement
 
 	const addBtn = addBtnContainer.createEl('button', { text: t('settings.chat.systemPrompt.addPrompt') });
 	addBtn.addEventListener('click', wrapAsync(async () => {
-		const newId = crypto.randomUUID();
+		const newId = generateUUID();
 		newlyAddedPromptId = newId;
 		s.systemPrompts.push({
 			id: newId,

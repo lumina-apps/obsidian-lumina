@@ -423,6 +423,10 @@
 		box-sizing: border-box;
 	}
 
+	:global(body.is-mobile) .lumina-qs__select {
+		font-size: 16px;
+	}
+
 	:global(body.is-mobile) .lumina-qs__toggle-row {
 		min-height: 36px;
 		padding: 6px 8px;

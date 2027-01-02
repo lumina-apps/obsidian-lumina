@@ -52,6 +52,7 @@ import {
 } from './watchRuleMatcher';
 
 /** 시작 직후 초기 Sync 유입 이벤트를 무시하는 유예 시간 (ms) */
+import { generateUUID } from '../../../shared/utils/uuid';
 const DEFAULT_STARTUP_GRACE_MS = 8000;
 /** 신규 파일 생성 시 로컬 생성으로 간주하는 최대 mtime 경과 시간 (ms) */
 const DEFAULT_MTIME_MAX_AGE_MS = 10000;
@@ -777,7 +778,7 @@ export class FolderWatchManager {
 			this.syncQueuedCount();
 
 			addWatchActivityLog({
-				id: crypto.randomUUID(),
+				id: generateUUID(),
 				timestamp: now,
 				ruleId: rule.id,
 				ruleName: rule.name,

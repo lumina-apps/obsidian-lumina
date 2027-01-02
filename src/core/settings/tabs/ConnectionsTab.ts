@@ -17,6 +17,7 @@ import { getActiveProject } from '../../store/projectStore';
 /**
  * sanitizeHTMLToDom에 삽입되는 사용자 문자열이 HTML 태그로 해석되지 않도록 이스케이프합니다.
  */
+import { generateUUID } from '../../../shared/utils/uuid';
 export function escapeHtml(value: string): string {
 	return value
 		.replace(/&/g, '&amp;')
@@ -51,7 +52,7 @@ export function renderConnectionsTab(tab: LuminaSettingTab, el: HTMLElement): vo
 				.setCta()
 				.onClick(wrapAsync(async () => {
 					const newProvider: LLMProviderConfig = {
-						id: crypto.randomUUID(),
+						id: generateUUID(),
 						type: 'openai',
 						credential: '',
 						availableModels: [],

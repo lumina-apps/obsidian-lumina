@@ -1126,6 +1126,7 @@
     "agentToolError": "Tool \"{{name}}\" Fehler: {{error}}",
     "agentToolExecuteError": "Fehler beim Ausführen des Tools: {{error}}",
     "copiedToClipboard": "In die Zwischenablage kopiert.",
+    "copyFailed": "Kopieren in die Zwischenablage fehlgeschlagen.",
     "contentInserted": "Inhalt in Notiz eingefügt.",
     "noActiveMarkdown": "Kein aktives Markdown-Fenster. Bitte klicken Sie zuerst auf eine Notiz.",
     "editConfirm": "Alle Nachrichten nach dieser werden gelöscht. Möchten Sie fortfahren?",
@@ -1503,6 +1504,7 @@
       "systemPromptDesc": "Der System-Prompt, der beim Starten eines neuen Chats in diesem Projekt verwendet wird.",
       "systemPromptAuto": "Automatisch auswählen (Erster System-Prompt)",
       "deletedModel": "[Gelöscht] Modell",
+      "desktopOnlyModel": "Nur Desktop",
       "deletedPrompt": "[Gelöscht] Prompt",
       "title": "Projekte",
       "defaultDesc": "Standardprojekt",
@@ -2149,6 +2151,7 @@
       "liveCaptionFailed": "Fehler bei der Live-Transkription (Aufnahme läuft sicher weiter): {{error}}",
       "sessionAlreadyActive": "Eine Sprachaufnahme oder Transkription läuft bereits.",
       "recordingInterrupted": "Die Aufnahme wurde pausiert, da das Mikrofon getrennt wurde (Bildschirmsperre, Anruf oder App-Wechsel). Speichern oder abbrechen Sie, um fortzufahren.",
+      "pauseUnsupported": "Pause wird auf diesem Gerät nicht unterstützt. Die Aufnahme läuft weiter.",
       "mobileAudioTooLargeForSplit": "Diese Audiodatei ist zu groß, um sie auf Mobilgeräten sicher aufzuteilen. Speichern Sie sie im Vault und transkribieren Sie sie auf dem Desktop.",
       "mobileLargeAudioDeferred": "Die Audiodatei ist zu groß für die Aufteilung auf Mobilgeräten — stattdessen für die Desktop-Transkription eingereiht."
     },

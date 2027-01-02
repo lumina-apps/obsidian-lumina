@@ -8,7 +8,11 @@ import { indexingState, setIndexingStatus } from '../../store/ragStore';
 import { ConfirmModal } from '../../../shared/utils/modal';
 import { syncProjectStore } from '../../../core/store/projectStore';
 import { resolveHistoryBasePath, sanitizeHistorySubfolder } from '../../../shared/utils/historyPathUtils';
-import { isRagEffectiveOnCurrentPlatform, resolveActiveEmbeddingModelName } from '../../../shared/utils/modelUtils';
+import {
+	findSupportedProvider,
+	isRagEffectiveOnCurrentPlatform,
+	resolveActiveEmbeddingModelName,
+} from '../../../shared/utils/modelUtils';
 import { getDuplicateThreshold } from '../../../shared/utils/vectorUtils';
 import { resetQueryOptimizerCircuitBreaker } from '../../../features/rag/queryOptimizer';
 import { renderAccordionCard } from './accordionHelper';
@@ -588,7 +592,10 @@ export function renderRagTab(tab: LuminaSettingTab, el: HTMLElement): void {
 				}));
 		});
 
-	const hasTaskModel = Boolean(connections.taskProviderId && connections.taskModelId);
+	const hasTaskModel = Boolean(
+		connections.taskModelId &&
+		findSupportedProvider(connections.providers, connections.taskProviderId),
+	);
 	const noTaskModelNotice = hasTaskModel ? '' : ` (${t('settings.rag.taskModelRequiredHint')})`;
 
 	new Setting(chunkBody)
