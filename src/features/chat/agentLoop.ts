@@ -84,6 +84,7 @@ export interface AgentLoopResult {
 	tokenUsage: TokenUsage | undefined;
 	hasTokenLimitBeenHit: boolean;
 	thoughtSignature?: string;
+	reasoningContent?: string;
 }
 
 // ─── 공개 헬퍼 ───────────────────────────────────────────────────────────────
@@ -240,6 +241,7 @@ export async function runAgentLoop(opts: AgentLoopOptions): Promise<AgentLoopRes
 	let tokenUsage: TokenUsage | undefined;
 	let hasTokenLimitBeenHit = false;
 	let lastThoughtSignature: string | undefined;
+	let lastReasoningContent: string | undefined;
 	let aborted = false;
 	let hasNotifiedHardTruncate = false;
 
@@ -385,6 +387,9 @@ export async function runAgentLoop(opts: AgentLoopOptions): Promise<AgentLoopRes
 		if (rawResponse.thoughtSignature) {
 			lastThoughtSignature = rawResponse.thoughtSignature;
 		}
+		if (rawResponse.reasoningContent !== undefined) {
+			lastReasoningContent = rawResponse.reasoningContent;
+		}
 
 		// ── 토큰 한도 체크 ────────────────────────────────────────────────────
 		if (isTokenLimitReached(rawResponse.finishReason)) {
@@ -433,6 +438,7 @@ export async function runAgentLoop(opts: AgentLoopOptions): Promise<AgentLoopRes
 				tokenUsage,
 				hasTokenLimitBeenHit,
 				...(lastThoughtSignature ? { thoughtSignature: lastThoughtSignature } : {}),
+				...(lastReasoningContent !== undefined ? { reasoningContent: lastReasoningContent } : {}),
 			};
 		}
 
@@ -465,6 +471,7 @@ export async function runAgentLoop(opts: AgentLoopOptions): Promise<AgentLoopRes
 				useTextTools,
 				rawResponse.thinkingBlocks,
 				rawResponse.reasoningContent,
+				rawResponse.anthropicContentBlocks,
 			),
 		);
 

@@ -486,13 +486,15 @@
         "summarySplitMulti": "Se aplica según cada modelo Cloud compatible",
         "manualBudgetIgnoredHint": "El presupuesto manual solo aplica a Claude 3.7–4.6 y Gemini 2.5; este modelo usa nivel/esfuerzo.",
         "summaryOffAnthropicBetweenTools": "Anthropic Sonnet 5.5 · thinking: between_tools",
-        "summaryOffAnthropicUnsupported": "Anthropic Opus 5.5+ no permite desactivar thinking (omitido)",
+        "summaryOffAnthropicUnsupported": "Este modelo de Anthropic no permite desactivar el pensamiento (parámetro omitido)",
         "summaryOffDeepSeek": "DeepSeek · thinking: disabled",
         "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}",
         "summaryXaiEffort": "xAI · reasoning_effort: {{effort}}",
         "summaryOffXaiNone": "xAI · reasoning_effort: none",
+        "summaryOffXaiUnsupported": "Este modelo de xAI no permite desactivar el razonamiento (parámetro omitido)",
         "summaryGroqEffort": "Groq · reasoning_effort: {{effort}}",
-        "summaryOffGroqNone": "Groq · reasoning_effort: none"
+        "summaryOffGroqNone": "Groq · reasoning_effort: none",
+        "summaryOffGroqUnsupported": "Este modelo de Groq no permite desactivar el razonamiento (parámetro omitido)"
       },
       "longTermMemory": {
         "enableName": "Activar memoria IA",

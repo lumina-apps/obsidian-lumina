@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatGeminiMessages, getGeminiSystemInstruction } from './google-message-formatter';
+import { formatGeminiMessages, formatGeminiTools, getGeminiSystemInstruction } from './google-message-formatter';
 import type { ChatMessage } from '../../../shared/types/llm.types';
 
 describe('google-message-formatter', () => {
@@ -80,6 +80,7 @@ describe('google-message-formatter', () => {
 				parts: [
 					{
 						functionCall: {
+							id: 'call_1',
 							name: 'write_note',
 							args: { path: 'test.md', content: 'hello' },
 						},
@@ -92,6 +93,7 @@ describe('google-message-formatter', () => {
 				parts: [
 					{
 						functionResponse: {
+							id: 'call_1',
 							name: 'write_note',
 							response: { status: 'ok' },
 						},
@@ -135,12 +137,14 @@ describe('google-message-formatter', () => {
 		expect(formatted[2].parts).toEqual([
 			{
 				functionResponse: {
+					id: 'call_1',
 					name: 'read_note',
 					response: { content: 'Content of Note 1' },
 				},
 			},
 			{
 				functionResponse: {
+					id: 'call_2',
 					name: 'read_note',
 					response: { content: 'Content of Note 2' },
 				},
@@ -176,6 +180,29 @@ describe('google-message-formatter', () => {
 			role: 'model',
 			parts: [{ text: 'Detailed explanation', thoughtSignature: 'sig-text-1' }],
 		});
+	});
+
+	it('formatGeminiTools는 parametersJsonSchema 필드를 사용해 원본 JSON Schema를 보존한다', () => {
+		const schema = {
+			type: 'object' as const,
+			properties: { path: { type: 'string' } },
+			required: ['path'],
+			additionalProperties: false,
+		};
+		const tools = formatGeminiTools([
+			{ name: 'read_note', description: 'Read a note', inputSchema: schema },
+		]);
+		expect(tools).toEqual([
+			{
+				functionDeclarations: [
+					{
+						name: 'read_note',
+						description: 'Read a note',
+						parametersJsonSchema: schema,
+					},
+				],
+			},
+		]);
 	});
 });
 

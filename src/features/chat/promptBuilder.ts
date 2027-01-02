@@ -491,6 +491,12 @@ export function buildMessages(
 			(!opts.modelId || !m.model || m.model === opts.modelId)
 				? { thoughtSignature: m.thoughtSignature }
 				: {}),
+			...(m.role === 'assistant' &&
+			providerType === 'deepseek' &&
+			m.reasoningContent !== undefined &&
+			(!opts.modelId || !m.model || m.model === opts.modelId)
+				? { reasoningContent: m.reasoningContent }
+				: {}),
 		});
 	}
 

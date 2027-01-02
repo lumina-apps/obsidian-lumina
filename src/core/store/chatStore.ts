@@ -134,6 +134,13 @@ export function setMessageThoughtSignature(messageId: string, thoughtSignature: 
 	);
 }
 
+/** 메시지에 DeepSeek 원문 reasoningContent 정보 저장 */
+export function setMessageReasoningContent(messageId: string, reasoningContent: string): void {
+	messages.update(ms =>
+		ms.map(m => (m.id === messageId ? { ...m, reasoningContent } : m)),
+	);
+}
+
 /** 메시지에 RAG 출처 추가 */
 export function setMessageSources(messageId: string, sources: ChatRagSource[]): void {
 	messages.update(ms =>

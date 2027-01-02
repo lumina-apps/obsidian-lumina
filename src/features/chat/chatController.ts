@@ -222,7 +222,7 @@ export class ChatController {
 		}
 
 		// ── 6. LLM 호출 (요청/응답 디버그 로그는 executeLlmCall 및 runAgentLoop 내부에서 즉시 기록) ──
-		const { fullResponse, tokenUsage, hasTokenLimitBeenHit, thoughtSignature } =
+		const { fullResponse, tokenUsage, hasTokenLimitBeenHit, thoughtSignature, reasoningContent } =
 			await executeLlmCall(
 				this.plugin,
 				ctx,
@@ -245,7 +245,7 @@ export class ChatController {
 		}
 
 		// ── 7. 응답 후처리 ──────────────────────────────────────────────────
-		handleLlmResponse(assistantId, fullResponse, tokenUsage, hasTokenLimitBeenHit, thoughtSignature);
+		handleLlmResponse(assistantId, fullResponse, tokenUsage, hasTokenLimitBeenHit, thoughtSignature, reasoningContent);
 
 		// ── 7.5. 자동 요약 (백그라운드) ───────────────────────────────────────────
 		if (chat.memoryMethod === 'auto_summary') {

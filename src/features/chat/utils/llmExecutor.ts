@@ -47,6 +47,7 @@ export async function executeLlmCall(
 	tokenUsage: TokenUsage | undefined;
 	hasTokenLimitBeenHit: boolean;
 	thoughtSignature?: string;
+	reasoningContent?: string;
 }> {
 	// ── CLI 에이전트 분기 ────────────────
 	const isCli = isCliProvider(providerConfig.type);
@@ -105,6 +106,7 @@ export async function executeLlmCall(
 	let tokenUsage: TokenUsage | undefined;
 	let hasTokenLimitBeenHit: boolean;
 	let thoughtSignature: string | undefined;
+	let reasoningContent: string | undefined;
 
 	if (hasTools) {
 		debugLogger.logMcp('Loop Start', `MCP 툴 루프 시작`, {
@@ -143,6 +145,7 @@ export async function executeLlmCall(
 		tokenUsage = result.tokenUsage;
 		hasTokenLimitBeenHit = result.hasTokenLimitBeenHit;
 		thoughtSignature = result.thoughtSignature;
+		reasoningContent = result.reasoningContent;
 	} else {
 		const reqStart = Date.now();
 		const budgetResult = applyNonToolTokenBudget({
@@ -211,6 +214,7 @@ export async function executeLlmCall(
 				tokenUsage = streamRes?.usage;
 				finishReason = streamRes?.finishReason;
 				thoughtSignature = streamRes?.thoughtSignature;
+				reasoningContent = streamRes?.reasoningContent;
 				hasTokenLimitBeenHit = isTokenLimitReached(finishReason);
 			} else {
 				// ── Non-streaming (no tools) ──────────────────────────────────
@@ -219,6 +223,7 @@ export async function executeLlmCall(
 				tokenUsage = response?.usage;
 				finishReason = response.finishReason;
 				thoughtSignature = response.thoughtSignature;
+				reasoningContent = response.reasoningContent;
 				appendChunk(assistantId, fullResponse);
 				hasTokenLimitBeenHit = isTokenLimitReached(finishReason);
 			}
@@ -248,5 +253,6 @@ export async function executeLlmCall(
 		tokenUsage,
 		hasTokenLimitBeenHit,
 		...(thoughtSignature ? { thoughtSignature } : {}),
+		...(reasoningContent !== undefined ? { reasoningContent } : {}),
 	};
 }

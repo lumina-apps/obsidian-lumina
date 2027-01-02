@@ -15,7 +15,9 @@ export function isMockToolText(content: string): boolean {
 
 export interface FormatOpenAIMessagesOptions {
 	/** DeepSeek Thinking Mode 멀티턴 도구 루프에서 assistant 메시지의 reasoning_content를 직렬화할지 여부 */
-	includeReasoningContent?: boolean;
+	includeReasoningContent?: boolean | 'all_turns' | 'current_turn_only';
+	/** system 메시지의 직렬화 role (OpenAI 추론 모델은 'developer' 표준) */
+	systemRole?: 'system' | 'developer';
 }
 
 /**
@@ -54,9 +56,13 @@ export function formatOpenAIMessages(
 		sanitized.push(m);
 	}
 
-	// 마지막 user 메시지 이후(현재 도구 루프)의 assistant 메시지에만 reasoning_content를 재전송
+	const reasoningMode = options?.includeReasoningContent === true
+		? 'current_turn_only'
+		: options?.includeReasoningContent || false;
+
+	// 현재 턴만 포함 모드일 때 마지막 user 메시지 인덱스 탐색
 	let lastUserIdx = -1;
-	if (options?.includeReasoningContent) {
+	if (reasoningMode === 'current_turn_only') {
 		for (let i = sanitized.length - 1; i >= 0; i--) {
 			if (sanitized[i].role === 'user') {
 				lastUserIdx = i;
@@ -65,9 +71,11 @@ export function formatOpenAIMessages(
 		}
 	}
 
+	const systemRole = options?.systemRole ?? 'system';
+
 	return sanitized.map((m, idx) => {
 		if (m.role === 'system') {
-			return { role: 'system', content: m.content };
+			return { role: systemRole, content: m.content };
 		}
 		if (m.role === 'user') {
 			return { role: 'user', content: m.content };
@@ -85,7 +93,10 @@ export function formatOpenAIMessages(
 				role: 'assistant',
 				content: effectiveContent,
 			};
-			if (options?.includeReasoningContent && idx > lastUserIdx && m.reasoningContent !== undefined) {
+			const shouldAttachReasoning =
+				m.reasoningContent !== undefined &&
+				(reasoningMode === 'all_turns' || (reasoningMode === 'current_turn_only' && idx > lastUserIdx));
+			if (shouldAttachReasoning) {
 				payload.reasoning_content = m.reasoningContent;
 			}
 			if (hasToolCalls) {

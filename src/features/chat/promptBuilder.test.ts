@@ -212,6 +212,42 @@ describe('promptBuilder', () => {
 		expect(otherProvider[2].thoughtSignature).toBeUndefined();
 	});
 
+	it('DeepSeek 프로바이더에서 동일 모델의 assistant reasoningContent만 전달하고 모델 전환·타 프로바이더 시 생략한다', () => {
+		const dsHistory = [
+			{ id: 'd1', role: 'user' as const, content: 'Q1', isStreaming: false, timestamp: 1 },
+			{
+				id: 'd2',
+				role: 'assistant' as const,
+				content: 'A1',
+				model: 'deepseek-v4-pro',
+				reasoningContent: 'raw-ds-thought',
+				isStreaming: false,
+				timestamp: 2,
+			},
+		];
+
+		const sameModel = buildMessages(dsHistory, 'Q2', {
+			chat: mockChatSettings,
+			providerType: 'deepseek',
+			modelId: 'deepseek-v4-pro',
+		});
+		expect(sameModel[2].reasoningContent).toBe('raw-ds-thought');
+
+		const switchedModel = buildMessages(dsHistory, 'Q2', {
+			chat: mockChatSettings,
+			providerType: 'deepseek',
+			modelId: 'deepseek-v4-flash',
+		});
+		expect(switchedModel[2].reasoningContent).toBeUndefined();
+
+		const otherProvider = buildMessages(dsHistory, 'Q2', {
+			chat: mockChatSettings,
+			providerType: 'openai',
+			modelId: 'gpt-6-astra',
+		});
+		expect(otherProvider[2].reasoningContent).toBeUndefined();
+	});
+
 	it('should inject RAG context', () => {
 		const ragContext = 'This is a rag context chunk.';
 		const messages = buildMessages(mockHistory, 'What does the context say?', {

@@ -3,6 +3,7 @@ import { sanitizeDisplayContent, extractThinkBlocks } from "../../../shared/util
 import {
 	setMessageTokenUsage,
 	setMessageThoughtSignature,
+	setMessageReasoningContent,
 	syncMessageContent,
 	setMessageStreaming,
 	setMessageRagStep,
@@ -20,6 +21,7 @@ export function handleLlmResponse(
 	tokenUsage: TokenUsage | undefined,
 	hasTokenLimitBeenHit: boolean,
 	thoughtSignature?: string,
+	reasoningContent?: string,
 ): void {
 	// 토큰 사용량 기록
 	if (tokenUsage) {
@@ -27,6 +29,9 @@ export function handleLlmResponse(
 	}
 	if (thoughtSignature) {
 		setMessageThoughtSignature(assistantId, thoughtSignature);
+	}
+	if (reasoningContent !== undefined) {
+		setMessageReasoningContent(assistantId, reasoningContent);
 	}
 
 	// <think> 블록을 추출하여 message.thinking에 보존 (스트리밍 종료 후에도 UI에 표시)

@@ -17,10 +17,14 @@ const EXPIRY_SAFETY_BUFFER_MS = 15_000;
 /** 남은 TTL이 이 값 미만이면 백그라운드 PATCH 연장 (ms) */
 const RENEW_THRESHOLD_MS = 60_000;
 
+/** Google Gemini 공식 기본 호스트 */
+const DEFAULT_GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com';
+
 export interface GeminiCacheEntry {
 	name: string;
 	model: string;
 	apiKey: string;
+	baseUrl: string;
 	sessionKey: string;
 	expiresAt: number;
 }
@@ -35,6 +39,7 @@ export interface ExplicitCacheSplitResult {
 export interface ResolveExplicitCacheParams {
 	providerId: string;
 	apiKey: string;
+	baseUrl?: string;
 	model: string;
 	formattedContents: unknown[];
 	systemInstruction?: unknown;
@@ -264,6 +269,7 @@ export class GeminiContextCacheManager {
 		const {
 			providerId,
 			apiKey,
+			baseUrl,
 			model,
 			formattedContents,
 			systemInstruction,
@@ -272,6 +278,7 @@ export class GeminiContextCacheManager {
 			sessionKey = 'default',
 			signal,
 		} = params;
+		const normalizedBaseUrl = (baseUrl?.trim() || DEFAULT_GEMINI_BASE_URL).replace(/\/+$/, '');
 
 		if (!apiKey || !supportsGeminiExplicitCaching(model)) {
 			debugLogger.logSystem('prompt-cache', `Gemini explicit cache skipped (unsupported model: ${model})`);
@@ -291,6 +298,7 @@ export class GeminiContextCacheManager {
 		const hashSource = JSON.stringify({
 			providerId,
 			apiKeyHash: computeCacheHash(apiKey),
+			baseUrl: normalizedBaseUrl,
 			model: cleanModel,
 			systemInstruction: split.cacheSystemInstruction ?? null,
 			tools: formattedTools ?? null,
@@ -355,7 +363,7 @@ export class GeminiContextCacheManager {
 		const creationPromise = (async (): Promise<ResolvedExplicitCache | null> => {
 			try {
 				const res = await requestUrlWithAbort({
-					url: 'https://generativelanguage.googleapis.com/v1beta/cachedContents',
+					url: `${normalizedBaseUrl}/v1beta/cachedContents`,
 					method: 'POST',
 					headers: {
 						'Content-Type': 'application/json',
@@ -389,6 +397,7 @@ export class GeminiContextCacheManager {
 					name: data.name,
 					model: cleanModel,
 					apiKey,
+					baseUrl: normalizedBaseUrl,
 					sessionKey,
 					expiresAt,
 				});
@@ -455,7 +464,7 @@ export class GeminiContextCacheManager {
 		try {
 			const effectiveTtl = Math.max(60, ttlSeconds);
 			const res = await requestUrlWithAbort({
-				url: `https://generativelanguage.googleapis.com/v1beta/${entry.name}`,
+				url: `${entry.baseUrl}/v1beta/${entry.name}?updateMask=ttl`,
 				method: 'PATCH',
 				headers: {
 					'Content-Type': 'application/json',
@@ -479,7 +488,7 @@ export class GeminiContextCacheManager {
 	private async deleteRemoteCache(entry: GeminiCacheEntry): Promise<void> {
 		try {
 			await requestUrlWithAbort({
-				url: `https://generativelanguage.googleapis.com/v1beta/${entry.name}`,
+				url: `${entry.baseUrl}/v1beta/${entry.name}`,
 				method: 'DELETE',
 				headers: {
 					'x-goog-api-key': entry.apiKey,

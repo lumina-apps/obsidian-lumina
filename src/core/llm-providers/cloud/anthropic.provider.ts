@@ -3,6 +3,7 @@
  * Anthropic Claude API 프로바이더
  */
 import type {
+	AnthropicContentBlock,
 	AnthropicThinkingBlock,
 	ChatMessage,
 	ChatOptions,
@@ -33,7 +34,7 @@ import {
 	formatAnthropicTools,
 } from './anthropic-message-formatter';
 import { AnthropicStreamAccumulator, parseAnthropicNonStreamResponse } from './anthropic-stream-parser';
-import { resolveAnthropicThinking } from '../reasoning-config';
+import { isAnthropicAdaptiveOnlyModel, resolveAnthropicThinking } from '../reasoning-config';
 import { extractRejectedParam, rejectedParamCache } from '../param-rejection';
 import {
 	buildAnthropicOutputFormat,
@@ -130,13 +131,14 @@ export class AnthropicProvider implements ILLMProvider {
 
 	private async chatOnce(messages: ChatMessage[], options: ChatOptions, onChunk?: (chunk: string) => void): Promise<ChatResponse> {
 		if (onChunk) {
-			const { fullContent, toolCalls, thinkingBlocks, usage, finishReason } = await this.streamInternal(messages, options, onChunk);
+			const { fullContent, toolCalls, thinkingBlocks, anthropicContentBlocks, usage, finishReason } = await this.streamInternal(messages, options, onChunk);
 
 			return {
 				content: fullContent,
 				usage,
 				toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
 				...(thinkingBlocks ? { thinkingBlocks } : {}),
+				...(anthropicContentBlocks ? { anthropicContentBlocks } : {}),
 				finishReason,
 			};
 		}
@@ -203,6 +205,25 @@ export class AnthropicProvider implements ILLMProvider {
 		let data = res.json as AnthropicResponse;
 		let parsed = parseAnthropicNonStreamResponse(res.text, data);
 
+		// Claude 5.5+ 스키마 강제 실패(schema_enforcement_failed): 응답·도구 호출을 신뢰할 수 없으므로 폐기
+		if (parsed.finishReason === 'schema_enforcement_failed') {
+			if (hasStructuredOutput && !retriedStructured) {
+				debugLogger.logWarn(
+					'llm',
+					`Anthropic schema enforcement failed (${options.model}); retrying once without output_config.format`,
+				);
+				// 모델 미지원이 아닌 단발성 강제 실패이므로 structuredOutputFallbackCache에 기록하지 않음
+				const fallbackPayload = this.buildPayload({ ...options, responseFormat: undefined }, messages, false);
+				res = await runNonStreamingAttempt(fallbackPayload, false);
+				data = res.json as AnthropicResponse;
+				parsed = parseAnthropicNonStreamResponse(res.text, data);
+				retriedStructured = true;
+			}
+			if (parsed.finishReason === 'schema_enforcement_failed') {
+				throw new Error(`Anthropic schema enforcement failed for model ${options.model}.`);
+			}
+		}
+
 		if (
 			hasStructuredOutput &&
 			!retriedStructured &&
@@ -233,13 +254,14 @@ export class AnthropicProvider implements ILLMProvider {
 			}
 		}
 
-		const { fullContent, toolCalls, thinkingBlocks, usage, finishReason } = parsed;
+		const { fullContent, toolCalls, thinkingBlocks, anthropicContentBlocks, usage, finishReason } = parsed;
 
 		return {
 			content: fullContent,
 			usage,
 			toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
 			...(thinkingBlocks ? { thinkingBlocks } : {}),
+			...(anthropicContentBlocks ? { anthropicContentBlocks } : {}),
 			finishReason,
 		};
 	}
@@ -296,8 +318,8 @@ export class AnthropicProvider implements ILLMProvider {
 			stream,
 		};
 
-		// Claude 4.7+ / 5+ 모델 또는 thinking 활성 시 temperature 전송하면 HTTP 400 발생하므로 생략
-		const isTempDeprecated = /^claude-(?:(?:opus|sonnet|haiku)-)?(?:4[-.](?:[7-9]|\d{2})(?:[-._]|$)|[5-9](?:[-._]|$))/i.test(options.model);
+		// Claude 4.7+ / 5+ / Fable / Mythos 모델 또는 thinking 활성 시 temperature 전송하면 HTTP 400 발생하므로 생략
+		const isTempDeprecated = isAnthropicAdaptiveOnlyModel(options.model);
 		if (!resolvedThinking?.omitTemperature && !isTempDeprecated && !rejectedParamCache.has(this.providerId, options.model, 'temperature')) {
 			payload.temperature = options.temperature ?? 0.7;
 		}
@@ -350,6 +372,7 @@ export class AnthropicProvider implements ILLMProvider {
 				fullContent: string;
 				toolCalls: ToolCall[];
 				thinkingBlocks?: AnthropicThinkingBlock[];
+				anthropicContentBlocks?: AnthropicContentBlock[];
 				usage?: TokenUsage;
 				finishReason?: string;
 			};
@@ -428,6 +451,7 @@ export class AnthropicProvider implements ILLMProvider {
 		fullContent: string;
 		toolCalls: ToolCall[];
 		thinkingBlocks?: AnthropicThinkingBlock[];
+		anthropicContentBlocks?: AnthropicContentBlock[];
 		usage?: TokenUsage;
 		finishReason?: string;
 	}> {
@@ -482,6 +506,16 @@ export class AnthropicProvider implements ILLMProvider {
 		}
 
 		if (acquisition.kind === 'fallback') {
+			if (acquisition.parsed.finishReason === 'schema_enforcement_failed') {
+				debugLogger.logWarn(
+					'llm',
+					`Anthropic schema enforcement failed (${options.model}); discarding unverified tool calls`,
+				);
+				if (acquisition.parsed.fullContent) {
+					onChunk?.(acquisition.parsed.fullContent);
+				}
+				return { ...acquisition.parsed, toolCalls: [] };
+			}
 			if (acquisition.parsed.fullContent) {
 				onChunk?.(acquisition.parsed.fullContent);
 			}
@@ -502,6 +536,14 @@ export class AnthropicProvider implements ILLMProvider {
 			timeoutCtrl.cleanup();
 		}
 
-		return accumulator.getResult();
+		const result = accumulator.getResult();
+		if (result.finishReason === 'schema_enforcement_failed') {
+			debugLogger.logWarn(
+				'llm',
+				`Anthropic streaming schema enforcement failed (${options.model}); discarding unverified tool calls`,
+			);
+			return { ...result, toolCalls: [] };
+		}
+		return result;
 	}
 }

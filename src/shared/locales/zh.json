@@ -486,13 +486,15 @@
         "summarySplitMulti": "将按各支持的 Cloud 槽位模型自动应用",
         "manualBudgetIgnoredHint": "手动令牌预算仅适用于 Claude 3.7–4.6 和 Gemini 2.5；当前模型按级别/强度运行。",
         "summaryOffAnthropicBetweenTools": "Anthropic Sonnet 5.5 · thinking: between_tools",
-        "summaryOffAnthropicUnsupported": "Anthropic Opus 5.5+ 不支持关闭思考（已省略参数）",
+        "summaryOffAnthropicUnsupported": "此 Anthropic 模型不支持禁用思考（已省略参数）",
         "summaryOffDeepSeek": "DeepSeek · thinking: disabled",
         "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}",
         "summaryXaiEffort": "xAI · reasoning_effort: {{effort}}",
         "summaryOffXaiNone": "xAI · reasoning_effort: none",
+        "summaryOffXaiUnsupported": "此 xAI 模型不支持禁用推理（已省略参数）",
         "summaryGroqEffort": "Groq · reasoning_effort: {{effort}}",
-        "summaryOffGroqNone": "Groq · reasoning_effort: none"
+        "summaryOffGroqNone": "Groq · reasoning_effort: none",
+        "summaryOffGroqUnsupported": "此 Groq 模型不支持禁用推理（已省略参数）"
       },
       "longTermMemory": {
         "enableName": "启用 AI 记忆",

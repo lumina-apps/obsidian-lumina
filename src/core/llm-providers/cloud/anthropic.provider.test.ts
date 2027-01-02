@@ -877,5 +877,116 @@ describe('AnthropicProvider', () => {
 			);
 		});
 	});
+
+	describe('Jan 2027 spec compliance', () => {
+		it('claude-fable-5-2는 adaptive thinking을 사용하고 temperature를 생략한다', async () => {
+			mockRequestUrl.mockReset();
+			mockRequestUrl.mockResolvedValueOnce({
+				text: '{}',
+				json: { content: [{ type: 'text', text: 'Fable response' }], stop_reason: 'end_turn' },
+			} as RequestUrlResponse);
+
+			await provider.chat(
+				[{ role: 'user', content: 'analyze' }],
+				{ model: 'claude-fable-5-2', temperature: 0.5, reasoning: { effort: 'high' } },
+			);
+			const body = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
+			expect(body.temperature).toBeUndefined();
+			expect(body.thinking).toEqual({ type: 'adaptive', display: 'summarized' });
+			expect(body.output_config).toEqual({ effort: 'high' });
+		});
+
+		it('공백 없는 SSE 라인(data:{...})과 interleaved thinking 원본 순서를 보존한다', async () => {
+			const events = [
+				'data:{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}',
+				'data:{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"T1"}}',
+				'data:{"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"sig-1"}}',
+				'data:{"type":"content_block_start","index":1,"content_block":{"type":"text"}}',
+				'data:{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"Hi"}}',
+				'data:{"type":"content_block_start","index":2,"content_block":{"type":"tool_use","id":"tu-1","name":"read_note"}}',
+				'data:{"type":"content_block_delta","index":2,"delta":{"type":"input_json_delta","partial_json":"{\\"path\\":\\"a.md\\"}"}}',
+				'data:{"type":"message_delta","delta":{"stop_reason":"tool_use"}}',
+			].join('\n');
+			const stream = new ReadableStream({
+				start(controller) {
+					controller.enqueue(new TextEncoder().encode(events));
+					controller.close();
+				},
+			});
+			window.fetch = vi.fn().mockResolvedValue({ ok: true, body: stream });
+
+			const res = await provider.chat(
+				[{ role: 'user', content: 'go' }],
+				{ model: 'claude-sonnet-5-6' },
+				() => {},
+			);
+			expect(res.anthropicContentBlocks).toEqual([
+				{ type: 'thinking', thinking: 'T1', signature: 'sig-1' },
+				{ type: 'text', text: 'Hi' },
+				{ type: 'tool_use', id: 'tu-1', name: 'read_note', input: { path: 'a.md' } },
+			]);
+		});
+
+		it('schema_enforcement_failed 반환 시 비스트리밍은 스키마 제거 후 1회 재시도하고 캐시를 오염시키지 않으며, 스트리밍은 toolCalls를 폐기한다', async () => {
+			const responseFormat = {
+				type: 'json_schema' as const,
+				jsonSchema: { name: 'tags', schema: { type: 'object', properties: {} } },
+			};
+			mockRequestUrl.mockReset();
+			mockRequestUrl
+				.mockResolvedValueOnce({
+					text: '{}',
+					json: {
+						content: [{ type: 'tool_use', id: 'bad-tu', name: 'write_note', input: {} }],
+						stop_reason: 'schema_enforcement_failed',
+					},
+				} as RequestUrlResponse)
+				.mockResolvedValueOnce({
+					text: '{}',
+					json: { content: [{ type: 'text', text: 'recovered' }], stop_reason: 'end_turn' },
+				} as RequestUrlResponse);
+
+			const res = await provider.chat(
+				[{ role: 'user', content: 'extract' }],
+				{ model: 'claude-sonnet-5-6', responseFormat },
+			);
+			expect(res.content).toBe('recovered');
+			expect(mockRequestUrl).toHaveBeenCalledTimes(2);
+			// 캐시 미오염 확인: 다음 요청에도 output_config.format이 포함됨
+			mockRequestUrl.mockClear();
+			mockRequestUrl.mockResolvedValueOnce({
+				text: '{}',
+				json: { content: [{ type: 'text', text: '{}' }], stop_reason: 'end_turn' },
+			} as RequestUrlResponse);
+			await provider.chat(
+				[{ role: 'user', content: 'extract again' }],
+				{ model: 'claude-sonnet-5-6', responseFormat },
+			);
+			const nextBody = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as {
+				output_config?: Record<string, unknown>;
+			};
+			expect(nextBody.output_config?.format).toBeDefined();
+
+			// 스트리밍에서 schema_enforcement_failed면 검증되지 않은 toolCalls 폐기
+			const stream = new ReadableStream({
+				start(controller) {
+					controller.enqueue(new TextEncoder().encode([
+						'data: {"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"bad-s","name":"delete_note"}}',
+						'data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{}"}}',
+						'data: {"type":"message_delta","delta":{"stop_reason":"schema_enforcement_failed"}}',
+					].join('\n')));
+					controller.close();
+				},
+			});
+			window.fetch = vi.fn().mockResolvedValue({ ok: true, body: stream });
+			const streamRes = await provider.chat(
+				[{ role: 'user', content: 'go' }],
+				{ model: 'claude-sonnet-5-6' },
+				() => {},
+			);
+			expect(streamRes.toolCalls).toBeUndefined();
+			expect(streamRes.finishReason).toBe('schema_enforcement_failed');
+		});
+	});
 });
 

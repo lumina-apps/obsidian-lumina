@@ -2,7 +2,12 @@
  * anthropic-stream-parser.ts
  * Anthropic API 스트림 응답 파싱 및 non-streaming 응답 변환
  */
-import type { AnthropicThinkingBlock, TokenUsage, ToolCall } from '../../../shared/types/llm.types';
+import type {
+	AnthropicContentBlock,
+	AnthropicThinkingBlock,
+	TokenUsage,
+	ToolCall,
+} from '../../../shared/types/llm.types';
 import type { AnthropicBlock, AnthropicStreamChunk, AnthropicResponse, AnthropicUsagePayload } from './anthropic.types';
 import { debugLogger } from '../../../shared/debugLogger';
 
@@ -52,8 +57,9 @@ export class AnthropicStreamAccumulator {
 		const cleanLine = line.trim();
 		if (!cleanLine) return;
 
-		if (!cleanLine.startsWith('data: ')) return;
-		const dataStr = cleanLine.slice(6);
+		const dataMatch = cleanLine.match(/^data:\s?(.*)$/);
+		if (!dataMatch) return;
+		const dataStr = dataMatch[1];
 
 		try {
 			const chunk = JSON.parse(dataStr) as AnthropicStreamChunk;
@@ -68,6 +74,7 @@ export class AnthropicStreamAccumulator {
 		fullContent: string;
 		toolCalls: ToolCall[];
 		thinkingBlocks?: AnthropicThinkingBlock[];
+		anthropicContentBlocks?: AnthropicContentBlock[];
 		usage?: TokenUsage;
 		finishReason?: string;
 	} {
@@ -77,12 +84,13 @@ export class AnthropicStreamAccumulator {
 			this.fullContent += closeTag;
 			this.onChunk?.(closeTag);
 		}
-		const toolCalls = this.extractToolCalls();
+		const { toolCalls, anthropicContentBlocks } = this.extractToolCallsAndOrderedBlocks();
 		const thinkingBlocks = this.extractThinkingBlocks();
 		return {
 			fullContent: this.fullContent,
 			toolCalls,
 			...(thinkingBlocks ? { thinkingBlocks } : {}),
+			...(thinkingBlocks && anthropicContentBlocks ? { anthropicContentBlocks } : {}),
 			usage: this.usage,
 			finishReason: this.finishReason,
 		};
@@ -171,22 +179,50 @@ export class AnthropicStreamAccumulator {
 		}
 	}
 
-	private extractToolCalls(): ToolCall[] {
+	/**
+	 * tool_use 목록과 interleaved thinking 원본 순서를 보존한 content 블록 배열을 함께 추출합니다.
+	 * tool_use 블록의 id를 양쪽에서 동일하게 유지합니다.
+	 */
+	private extractToolCallsAndOrderedBlocks(): {
+		toolCalls: ToolCall[];
+		anthropicContentBlocks?: AnthropicContentBlock[];
+	} {
 		const toolCalls: ToolCall[] = [];
+		const orderedBlocks: AnthropicContentBlock[] = [];
 		for (const block of this.accumulatedBlocks) {
-			if (block && block.type === 'tool_use') {
+			if (!block) continue;
+			if (block.type === 'thinking' && block.signature) {
+				orderedBlocks.push({
+					type: 'thinking',
+					thinking: block.thinking || '',
+					signature: block.signature,
+				});
+			} else if (block.type === 'redacted_thinking' && block.data) {
+				orderedBlocks.push({
+					type: 'redacted_thinking',
+					data: block.data,
+				});
+			} else if (block.type === 'text' && block.text) {
+				orderedBlocks.push({
+					type: 'text',
+					text: block.text,
+				});
+			} else if (block.type === 'tool_use') {
 				try {
-					toolCalls.push({
-						id: block.id || generateUUID(),
-						name: block.name || '',
-						arguments: block.input ? JSON.parse(block.input) as Record<string, unknown> : {},
-					});
+					const id = block.id || generateUUID();
+					const name = block.name || '';
+					const args = block.input ? JSON.parse(block.input) as Record<string, unknown> : {};
+					toolCalls.push({ id, name, arguments: args });
+					orderedBlocks.push({ type: 'tool_use', id, name, input: args });
 				} catch {
 					debugLogger.logDebug('Anthropic Stream', `Failed to parse Anthropic tool arguments: ${block.input}`);
 				}
 			}
 		}
-		return toolCalls;
+		return {
+			toolCalls,
+			anthropicContentBlocks: orderedBlocks.length > 0 ? orderedBlocks : undefined,
+		};
 	}
 
 	/** 도구 호출 다중 턴 재전송을 위해 서명이 포함된 thinking/redacted_thinking 블록을 추출합니다. */
@@ -221,6 +257,7 @@ export function parseAnthropicNonStreamResponse(rawBody: string, data: Anthropic
 	fullContent: string;
 	toolCalls: ToolCall[];
 	thinkingBlocks?: AnthropicThinkingBlock[];
+	anthropicContentBlocks?: AnthropicContentBlock[];
 	usage?: TokenUsage;
 	finishReason?: string;
 } {
@@ -231,6 +268,7 @@ export function parseAnthropicNonStreamResponse(rawBody: string, data: Anthropic
 	let fullContent = '';
 	const toolCalls: ToolCall[] = [];
 	const thinkingBlocks: AnthropicThinkingBlock[] = [];
+	const orderedBlocks: AnthropicContentBlock[] = [];
 
 	for (const block of data.content) {
 		if (block.type === 'thinking') {
@@ -238,25 +276,33 @@ export function parseAnthropicNonStreamResponse(rawBody: string, data: Anthropic
 				fullContent += `<think>\n${block.thinking}\n</think>\n`;
 			}
 			if (block.signature) {
-				thinkingBlocks.push({
+				const thinkingBlock: AnthropicThinkingBlock = {
 					type: 'thinking',
 					thinking: block.thinking || '',
 					signature: block.signature,
-				});
+				};
+				thinkingBlocks.push(thinkingBlock);
+				orderedBlocks.push(thinkingBlock);
 			}
 		} else if (block.type === 'redacted_thinking' && block.data) {
-			thinkingBlocks.push({
+			const redactedBlock: AnthropicThinkingBlock = {
 				type: 'redacted_thinking',
 				data: block.data,
-			});
+			};
+			thinkingBlocks.push(redactedBlock);
+			orderedBlocks.push(redactedBlock);
 		} else if (block.type === 'text') {
-			fullContent += block.text || '';
+			const text = block.text || '';
+			fullContent += text;
+			if (text) {
+				orderedBlocks.push({ type: 'text', text });
+			}
 		} else if (block.type === 'tool_use') {
-			toolCalls.push({
-				id: block.id || generateUUID(),
-				name: block.name || '',
-				arguments: block.input || {},
-			});
+			const id = block.id || generateUUID();
+			const name = block.name || '';
+			const args = block.input || {};
+			toolCalls.push({ id, name, arguments: args });
+			orderedBlocks.push({ type: 'tool_use', id, name, input: args });
 		}
 	}
 
@@ -266,6 +312,7 @@ export function parseAnthropicNonStreamResponse(rawBody: string, data: Anthropic
 		fullContent,
 		toolCalls,
 		...(thinkingBlocks.length > 0 ? { thinkingBlocks } : {}),
+		...(thinkingBlocks.length > 0 && orderedBlocks.length > 0 ? { anthropicContentBlocks: orderedBlocks } : {}),
 		usage,
 		finishReason: data.stop_reason || undefined,
 	};

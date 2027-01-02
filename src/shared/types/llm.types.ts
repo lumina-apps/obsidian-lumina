@@ -8,6 +8,12 @@ export type AnthropicThinkingBlock =
 	| { type: 'thinking'; thinking: string; signature: string }
 	| { type: 'redacted_thinking'; data: string };
 
+/** Anthropic assistant 응답의 원형 블록 (interleaved thinking 순서 보존용) */
+export type AnthropicContentBlock =
+	| AnthropicThinkingBlock
+	| { type: 'text'; text: string }
+	| { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> };
+
 export interface ChatMessage {
 	role: 'system' | 'user' | 'assistant' | 'tool';
 	content: string | MultiModalContent[];
@@ -19,6 +25,8 @@ export interface ChatMessage {
 	reasoningContent?: string;
 	/** Anthropic extended/adaptive thinking 다중 턴 도구 루프용 원형 블록 (signature 포함) */
 	thinkingBlocks?: AnthropicThinkingBlock[];
+	/** Anthropic assistant 응답의 원형 블록 배열 (thinking/text/tool_use 원본 순서 보존) */
+	anthropicContentBlocks?: AnthropicContentBlock[];
 }
 
 // ─── Tool Calling ───────────────────────────────
@@ -132,6 +140,8 @@ export interface ChatResponse {
 	thoughtSignature?: string;
 	/** Anthropic extended/adaptive thinking 응답 블록 (후속 도구 라운드 패스스루용) */
 	thinkingBlocks?: AnthropicThinkingBlock[];
+	/** Anthropic assistant 응답의 원형 블록 배열 (interleaved thinking 원본 순서 보존용) */
+	anthropicContentBlocks?: AnthropicContentBlock[];
 }
 
 export interface ILLMProvider {
@@ -148,7 +158,7 @@ export interface ILLMProvider {
 		messages: ChatMessage[],
 		options: ChatOptions,
 		onChunk: (chunk: string) => void,
-	): Promise<{ usage?: TokenUsage; finishReason?: string; thoughtSignature?: string }>;
+	): Promise<{ usage?: TokenUsage; finishReason?: string; thoughtSignature?: string; reasoningContent?: string }>;
 
 	/** 임베딩 (벡터화) */
 	embed(texts: string[], options: { model: string; signal?: AbortSignal; retry?: HttpRetryOptions }): Promise<number[][]>;

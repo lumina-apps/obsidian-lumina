@@ -497,7 +497,20 @@ describe('OpenAIProvider', () => {
 				{ model: 'gpt-6.3-astra', reasoning: { effort: 'max' } },
 			);
 			const gpt6MaxBody = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
-			expect(gpt6MaxBody.reasoning_effort).toBe('max');
+			// gpt-6.3-astra Chat Completions는 max를 거부하므로 선제적으로 xhigh로 매핑
+			expect(gpt6MaxBody.reasoning_effort).toBe('xhigh');
+			// 추론 모델은 system 대신 developer role 사용
+			mockRequestUrl.mockClear();
+			await provider.chat(
+				[{ role: 'system', content: 'be concise' }, { role: 'user', content: 'hi' }],
+				{ model: 'gpt-6.2-sol', reasoning: { effort: 'max' } },
+			);
+			const gpt62Body = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as {
+				reasoning_effort?: string;
+				messages: Array<{ role: string; content: string }>;
+			};
+			expect(gpt62Body.reasoning_effort).toBe('max');
+			expect(gpt62Body.messages[0].role).toBe('developer');
 		});
 
 		it('GPT-6 Chat Completions에서 reasoning_effort="max"가 400으로 거부되면 xhigh로 하향 재시도 및 캐시하고, xhigh도 거부되면 파라미터를 제거한다', async () => {
@@ -515,7 +528,7 @@ describe('OpenAIProvider', () => {
 
 			const res1 = await gptProvider.chat(
 				[{ role: 'user', content: 'deep' }],
-				{ model: 'gpt-6.3-astra', reasoning: { effort: 'max' } },
+				{ model: 'gpt-6.2-sol', reasoning: { effort: 'max' } },
 			);
 			expect(res1.content).toBe('ok-xhigh');
 			expect(mockRequestUrl).toHaveBeenCalledTimes(2);
@@ -532,7 +545,7 @@ describe('OpenAIProvider', () => {
 			} as RequestUrlResponse);
 			await gptProvider.chat(
 				[{ role: 'user', content: 'deep again' }],
-				{ model: 'gpt-6.3-astra', reasoning: { effort: 'max' } },
+				{ model: 'gpt-6.2-sol', reasoning: { effort: 'max' } },
 			);
 			const cachedBody = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
 			expect(cachedBody.reasoning_effort).toBe('xhigh');
@@ -550,7 +563,7 @@ describe('OpenAIProvider', () => {
 				} as RequestUrlResponse);
 			const res3 = await gptProvider.chat(
 				[{ role: 'user', content: 'deep fallback' }],
-				{ model: 'gpt-6.3-astra', reasoning: { effort: 'max' } },
+				{ model: 'gpt-6.2-sol', reasoning: { effort: 'max' } },
 			);
 			expect(res3.content).toBe('ok-dropped');
 			const droppedBody = JSON.parse((mockRequestUrl.mock.calls[1][0] as { body: string }).body) as Record<string, unknown>;

@@ -3,7 +3,7 @@ import { debugLogger } from '../../../shared/debugLogger';
 import { raiseApiError, requestUrlWithAbort } from '../provider-helpers';
 import { BaseOpenAIProvider } from '../baseOpenAI.provider';
 import { extractRejectedParam } from '../param-rejection';
-import { resolveOpenAIReasoningEffort } from '../reasoning-config';
+import { isOpenAIReasoningParamStyleModel, resolveOpenAIReasoningEffort } from '../reasoning-config';
 
 export class OpenAIProvider extends BaseOpenAIProvider {
 	readonly providerId: string;
@@ -32,6 +32,11 @@ export class OpenAIProvider extends BaseOpenAIProvider {
 	/** OpenAI 공식 API는 max_tokens가 deprecated이므로 항상 max_completion_tokens를 사용합니다. */
 	protected override getDefaultMaxTokensParamName(): 'max_completion_tokens' {
 		return 'max_completion_tokens';
+	}
+
+	/** OpenAI 추론 모델(o1/o3/gpt-5+/gpt-6+)은 system 대신 developer role 표준을 사용합니다. */
+	protected override getSystemMessageRole(options: ChatOptions): 'system' | 'developer' {
+		return isOpenAIReasoningParamStyleModel(options.model) ? 'developer' : 'system';
 	}
 
 	/** 'max' → 'xhigh' 하향 캐시를 반영한 실효 reasoning_effort 값을 반환합니다. */

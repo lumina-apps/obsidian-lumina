@@ -74,8 +74,8 @@ export function isAnthropicStructuredOutputModel(model: string): boolean {
 	if (!trimmed) return false;
 	return (
 		/^claude-opus-4[-.]1(?:[-._]|$)/i.test(trimmed) ||
-		/^claude-(?:(?:opus|sonnet|haiku)-)?4[-.](?:[5-9]|\d{2})(?:[-._]|$)/i.test(trimmed) ||
-		/^claude-(?:(?:opus|sonnet|haiku)-)?[5-9](?:[-._]|$)/i.test(trimmed)
+		/^claude-(?:(?:opus|sonnet|haiku|fable|mythos)-)?4[-.](?:[5-9]|\d{2})(?:[-._]|$)/i.test(trimmed) ||
+		/^claude-(?:(?:opus|sonnet|haiku|fable|mythos)-)?[5-9](?:[-._]|$)/i.test(trimmed)
 	);
 }
 

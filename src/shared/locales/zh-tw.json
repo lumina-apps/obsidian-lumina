@@ -486,13 +486,15 @@
         "summarySplitMulti": "將依各支援的 Cloud 槽位模型自動套用",
         "manualBudgetIgnoredHint": "手動權杖預算僅適用於 Claude 3.7–4.6 與 Gemini 2.5；目前模型依等級/強度運作。",
         "summaryOffAnthropicBetweenTools": "Anthropic Sonnet 5.5 · thinking: between_tools",
-        "summaryOffAnthropicUnsupported": "Anthropic Opus 5.5+ 不支援關閉思考（已省略參數）",
+        "summaryOffAnthropicUnsupported": "此 Anthropic 模型不支援停用思考（已省略參數）",
         "summaryOffDeepSeek": "DeepSeek · thinking: disabled",
         "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}",
         "summaryXaiEffort": "xAI · reasoning_effort: {{effort}}",
         "summaryOffXaiNone": "xAI · reasoning_effort: none",
+        "summaryOffXaiUnsupported": "此 xAI 模型不支援停用推理（已省略參數）",
         "summaryGroqEffort": "Groq · reasoning_effort: {{effort}}",
-        "summaryOffGroqNone": "Groq · reasoning_effort: none"
+        "summaryOffGroqNone": "Groq · reasoning_effort: none",
+        "summaryOffGroqUnsupported": "此 Groq 模型不支援停用推理（已省略參數）"
       },
       "longTermMemory": {
         "enableName": "啟用 AI 記憶",

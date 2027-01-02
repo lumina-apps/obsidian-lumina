@@ -486,13 +486,15 @@
         "summarySplitMulti": "Wird je unterstütztem Cloud-Slot-Modell angewendet",
         "manualBudgetIgnoredHint": "Das manuelle Budget gilt nur für Claude 3.7–4.6 und Gemini 2.5; dieses Modell nutzt Stufe/Effort.",
         "summaryOffAnthropicBetweenTools": "Anthropic Sonnet 5.5 · thinking: between_tools",
-        "summaryOffAnthropicUnsupported": "Anthropic Opus 5.5+ kann Denken nicht deaktivieren (weggelassen)",
+        "summaryOffAnthropicUnsupported": "Dieses Anthropic-Modell kann Thinking nicht deaktivieren (Parameter ausgelassen)",
         "summaryOffDeepSeek": "DeepSeek · thinking: disabled",
         "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}",
         "summaryXaiEffort": "xAI · reasoning_effort: {{effort}}",
         "summaryOffXaiNone": "xAI · reasoning_effort: none",
+        "summaryOffXaiUnsupported": "Dieses xAI-Modell kann Reasoning nicht deaktivieren (Parameter ausgelassen)",
         "summaryGroqEffort": "Groq · reasoning_effort: {{effort}}",
-        "summaryOffGroqNone": "Groq · reasoning_effort: none"
+        "summaryOffGroqNone": "Groq · reasoning_effort: none",
+        "summaryOffGroqUnsupported": "Dieses Groq-Modell kann Reasoning nicht deaktivieren (Parameter ausgelassen)"
       },
       "longTermMemory": {
         "enableName": "KI-Speicher aktivieren",

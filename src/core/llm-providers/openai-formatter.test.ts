@@ -110,10 +110,28 @@ describe('openai-formatter', () => {
 		expect(defaultFormatted[1].reasoning_content).toBeUndefined();
 		expect(defaultFormatted[5].reasoning_content).toBeUndefined();
 
-		// DeepSeek(includeReasoningContent: true)에서는 마지막 user(Turn 2) 이후 assistant에만 포함
+		// DeepSeek 도구 미포함(current_turn_only / true)에서는 마지막 user(Turn 2) 이후 assistant에만 포함
 		const dsFormatted = formatOpenAIMessages(messages, { includeReasoningContent: true });
 		expect(dsFormatted[1].reasoning_content).toBeUndefined();
 		expect(dsFormatted[3].reasoning_content).toBeUndefined();
 		expect(dsFormatted[5].reasoning_content).toBe('turn-2 tool thought');
+
+		// DeepSeek 도구 포함(all_turns)에서는 이전 턴을 포함한 모든 assistant 메시지에 reasoning_content 재전송
+		const dsAllTurns = formatOpenAIMessages(messages, { includeReasoningContent: 'all_turns' });
+		expect(dsAllTurns[1].reasoning_content).toBe('turn-1 thought');
+		expect(dsAllTurns[3].reasoning_content).toBe('turn-1 final thought');
+		expect(dsAllTurns[5].reasoning_content).toBe('turn-2 tool thought');
+	});
+
+	it('systemRole="developer" 옵션 시 system 메시지를 developer role로 직렬화한다', () => {
+		const formatted = formatOpenAIMessages(
+			[
+				{ role: 'system', content: 'Rules' },
+				{ role: 'user', content: 'Hi' },
+			],
+			{ systemRole: 'developer' },
+		);
+		expect(formatted[0]).toEqual({ role: 'developer', content: 'Rules' });
+		expect(formatted[1]).toEqual({ role: 'user', content: 'Hi' });
 	});
 });

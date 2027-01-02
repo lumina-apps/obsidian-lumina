@@ -297,7 +297,7 @@ describe('GoogleProvider', () => {
 			expect(result.toolCalls![0].name).toBe('searchVault');
 			expect(result.toolCalls![0].arguments).toEqual({ query: 'test' });
 			expect(window.fetch).toHaveBeenCalledWith(
-				'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent',
+				'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent?alt=sse',
 				expect.objectContaining({
 					headers: expect.objectContaining({
 						'x-goog-api-key': API_KEY,
@@ -627,12 +627,13 @@ describe('GoogleProvider', () => {
 				{ model: 'gemini-4-carbon', reasoning: { effort: 'xhigh' } },
 			);
 			const body4Xhigh = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as {
-				generationConfig: { thinkingConfig?: Record<string, unknown> };
+				generationConfig: { thinkingConfig?: Record<string, unknown>; temperature?: number };
 			};
 			expect(body4Xhigh.generationConfig.thinkingConfig).toEqual({
-				thinkingLevel: 'xhigh',
+				thinkingLevel: 'high',
 				includeThoughts: true,
 			});
+			expect(body4Xhigh.generationConfig.temperature).toBeUndefined();
 		});
 
 		it('스트리밍 및 논스트리밍 응답의 part.thought=true를 <think> 블록으로 래핑한다', async () => {
@@ -880,9 +881,32 @@ describe('GoogleProvider', () => {
 			);
 			expect(streamRes.content).toBe('Streamed');
 			expect(fetchMock).toHaveBeenCalledWith(
-				'http://127.0.0.1:4001/v1beta/models/gemini-2.5-flash:streamGenerateContent',
+				'http://127.0.0.1:4001/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse',
 				expect.objectContaining({ method: 'POST' }),
 			);
+		});
+
+		it('응답의 functionCall.id가 존재하면 UUID로 덮어쓰지 않고 그대로 보존한다', async () => {
+			mockRequestUrl.mockResolvedValueOnce({
+				text: '{}',
+				json: {
+					candidates: [{
+						content: {
+							parts: [
+								{ functionCall: { id: 'fc-server-1', name: 'read_note', args: { path: 'a.md' } } },
+								{ functionCall: { id: 'fc-server-2', name: 'read_note', args: { path: 'b.md' } } },
+							],
+						},
+						finishReason: 'STOP',
+					}],
+				},
+			} as RequestUrlResponse);
+
+			const res = await provider.chat(
+				[{ role: 'user', content: 'read both' }],
+				{ model: 'gemini-3.8-flash' },
+			);
+			expect(res.toolCalls?.map((tc) => tc.id)).toEqual(['fc-server-1', 'fc-server-2']);
 		});
 
 		it('http/https가 아닌 baseUrl 스킴을 거부한다', () => {

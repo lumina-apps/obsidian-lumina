@@ -18,6 +18,7 @@ export interface GeminiStreamChunk {
 				/** Gemini 사고 요약 파트 여부 (includeThoughts: true 시 반환) */
 				thought?: boolean;
 				functionCall?: {
+					id?: string;
 					name: string;
 					args?: Record<string, unknown>;
 				};
@@ -44,6 +45,7 @@ export interface GeminiResponse {
 				/** Gemini 사고 요약 파트 여부 (includeThoughts: true 시 반환) */
 				thought?: boolean;
 				functionCall?: {
+					id?: string;
 					name: string;
 					args?: Record<string, unknown>;
 				};
@@ -66,7 +68,7 @@ export interface GeminiResponse {
 export const GOOGLE_MODELS = [
 	'gemini-4-carbon',
 	'gemini-4-neon',
-	'gemini-4-helium',
+	'gemini-helium',
 	'gemini-4-hydrogen',
 	'gemini-3.8-flash',
 	'gemini-3.7-flash',

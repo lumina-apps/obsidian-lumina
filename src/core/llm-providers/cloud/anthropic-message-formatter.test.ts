@@ -273,5 +273,46 @@ describe('anthropic-message-formatter', () => {
 			],
 		});
 	});
+
+	it('should preserve exact interleaved block order when anthropicContentBlocks is present', () => {
+		const interleaved = [
+			{ type: 'thinking' as const, thinking: 'Step 1', signature: 'sig-1' },
+			{ type: 'text' as const, text: 'Calling first tool.' },
+			{ type: 'tool_use' as const, id: 'tc-1', name: 'read_note', input: { path: 'a.md' } },
+			{ type: 'thinking' as const, thinking: 'Step 2', signature: 'sig-2' },
+			{ type: 'tool_use' as const, id: 'tc-2', name: 'read_note', input: { path: 'b.md' } },
+		];
+		const formatted = formatAnthropicMessages([
+			{ role: 'user', content: 'Inspect both' },
+			{
+				role: 'assistant',
+				content: 'Calling first tool.',
+				anthropicContentBlocks: interleaved,
+			},
+			{ role: 'tool', tool_call_id: 'tc-1', content: 'A' },
+			{ role: 'tool', tool_call_id: 'tc-2', content: 'B' },
+		]);
+		expect(formatted[1]).toEqual({ role: 'assistant', content: interleaved });
+	});
+
+	it('should preserve $defs, additionalProperties, and anyOf keywords in formatAnthropicTools', () => {
+		const complexSchema = {
+			type: 'object' as const,
+			$defs: { tag: { type: 'string' } },
+			properties: {
+				value: { anyOf: [{ type: 'string' }, { type: 'number' }] },
+			},
+			required: ['value'],
+			additionalProperties: false,
+		};
+		const formatted = formatAnthropicTools([
+			{
+				name: 'complex_tool',
+				description: 'Complex schema tool',
+				inputSchema: complexSchema,
+			},
+		]);
+		expect(formatted?.[0].input_schema).toEqual(complexSchema);
+	});
 });
 

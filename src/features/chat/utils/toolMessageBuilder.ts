@@ -4,7 +4,12 @@
  */
 
 import { stripThinkTags } from '../../../shared/utils/llmTextSanitizer';
-import type { AnthropicThinkingBlock, ChatMessage, ToolCall } from '../../../shared/types/llm.types';
+import type {
+	AnthropicContentBlock,
+	AnthropicThinkingBlock,
+	ChatMessage,
+	ToolCall,
+} from '../../../shared/types/llm.types';
 
 /** tool call이 포함된 라운드의 assistant 메시지 구성 */
 export function buildAssistantToolMessage(
@@ -13,6 +18,7 @@ export function buildAssistantToolMessage(
 	useTextTools: boolean,
 	thinkingBlocks?: AnthropicThinkingBlock[],
 	reasoningContent?: string,
+	anthropicContentBlocks?: AnthropicContentBlock[],
 ): ChatMessage {
 	let assistantContent = currentRoundText || '';
 
@@ -39,6 +45,9 @@ export function buildAssistantToolMessage(
 		content: assistantContent,
 		...(!useTextTools && thinkingBlocks && thinkingBlocks.length > 0
 			? { thinkingBlocks }
+			: {}),
+		...(!useTextTools && anthropicContentBlocks && anthropicContentBlocks.length > 0
+			? { anthropicContentBlocks }
 			: {}),
 		...(!useTextTools && reasoningContent !== undefined
 			? { reasoningContent }

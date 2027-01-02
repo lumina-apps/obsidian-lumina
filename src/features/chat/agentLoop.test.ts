@@ -340,6 +340,53 @@ describe('agentLoop', () => {
 			]);
 		});
 
+		it('Anthropic anthropicContentBlocks와 DeepSeek reasoningContent를 다음 라운드 및 최종 반환에 보존한다', async () => {
+			const interleaved = [
+				{ type: 'thinking' as const, thinking: 'T1', signature: 's1' },
+				{ type: 'text' as const, text: 'Mid' },
+				{ type: 'tool_use' as const, id: 'tc1', name: 'read_note', input: { path: 'x.md' } },
+			];
+			const capturedMessages: ChatMessage[][] = [];
+			let round = 0;
+			const mockProvider: ILLMProvider = {
+				chat: vi.fn().mockImplementation(async (msgs: ChatMessage[]) => {
+					capturedMessages.push(msgs.map((m) => ({ ...m })));
+					round++;
+					if (round === 1) {
+						return {
+							content: 'Mid',
+							toolCalls: [{ id: 'tc1', name: 'read_note', arguments: { path: 'x.md' } }],
+							anthropicContentBlocks: interleaved,
+							reasoningContent: 'r1-raw-reasoning',
+							finishReason: 'tool_use',
+						};
+					}
+					return {
+						content: 'Final reply',
+						toolCalls: [],
+						reasoningContent: 'r2-final-reasoning',
+						finishReason: 'end_turn',
+					};
+				}),
+			} as unknown as ILLMProvider;
+
+			const result = await runAgentLoop({
+				assistantId: 'msg-ordered-preserve',
+				messagesForLLM: [{ role: 'user', content: 'Check x.md' }],
+				chatOptions: {} as ChatOptions,
+				provider: mockProvider,
+				chatSettings: baseSettings,
+				mcpManager: null,
+				toolServerMap: {},
+				useTextTools: false,
+			});
+
+			const round2Assistant = capturedMessages[1].find((m) => m.role === 'assistant');
+			expect(round2Assistant?.anthropicContentBlocks).toEqual(interleaved);
+			expect(round2Assistant?.reasoningContent).toBe('r1-raw-reasoning');
+			expect(result.reasoningContent).toBe('r2-final-reasoning');
+		});
+
 		it('메모리 도구가 실행되어 onMemoryEvent가 호출되면 addMessageMemoryEvent로 기록한다', async () => {
 			const { addMessageMemoryEvent } = await import('../../core/store/chatStore');
 			const { executeToolCall } = await import('./utils/toolExecutor');

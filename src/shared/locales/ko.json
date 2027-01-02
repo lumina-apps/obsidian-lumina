@@ -486,13 +486,15 @@
         "summarySplitMulti": "지원되는 Cloud 슬롯 모델마다 자동 적용됩니다",
         "manualBudgetIgnoredHint": "수동 토큰 예산은 Claude 3.7~4.6 및 Gemini 2.5에만 적용되며, 현재 모델은 레벨/강도로 동작합니다.",
         "summaryOffAnthropicBetweenTools": "Anthropic Sonnet 5.5 · thinking: between_tools",
-        "summaryOffAnthropicUnsupported": "Anthropic Opus 5.5+는 사고를 끌 수 없습니다 (파라미터 생략)",
+        "summaryOffAnthropicUnsupported": "이 Anthropic 모델은 사고 비활성화를 지원하지 않습니다 (파라미터 생략)",
         "summaryOffDeepSeek": "DeepSeek · thinking: disabled",
         "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}",
         "summaryXaiEffort": "xAI · reasoning_effort: {{effort}}",
         "summaryOffXaiNone": "xAI · reasoning_effort: none",
+        "summaryOffXaiUnsupported": "이 xAI 모델은 추론 비활성화를 지원하지 않습니다 (파라미터 생략)",
         "summaryGroqEffort": "Groq · reasoning_effort: {{effort}}",
-        "summaryOffGroqNone": "Groq · reasoning_effort: none"
+        "summaryOffGroqNone": "Groq · reasoning_effort: none",
+        "summaryOffGroqUnsupported": "이 Groq 모델은 추론 비활성화를 지원하지 않습니다 (파라미터 생략)"
       },
       "longTermMemory": {
         "enableName": "AI 메모리 사용",

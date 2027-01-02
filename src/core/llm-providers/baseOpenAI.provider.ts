@@ -196,7 +196,7 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 		messages: ChatMessage[],
 		options: ChatOptions,
 		onChunk: (chunk: string) => void,
-	): Promise<{ usage?: TokenUsage; finishReason?: string }> {
+	): Promise<{ usage?: TokenUsage; finishReason?: string; reasoningContent?: string }> {
 		try {
 			return await this.streamOnce(messages, options, onChunk);
 		} catch (err: unknown) {
@@ -211,7 +211,7 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 		messages: ChatMessage[],
 		options: ChatOptions,
 		onChunk: (chunk: string) => void,
-	): Promise<{ usage?: TokenUsage; finishReason?: string }> {
+	): Promise<{ usage?: TokenUsage; finishReason?: string; reasoningContent?: string }> {
 		const url = `${this.baseUrl}/v1/chat/completions`;
 		const headers = this.buildHeaders();
 		const payload = this.buildStreamOnlyPayload(options, messages);
@@ -326,18 +326,27 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 		return false;
 	}
 
+	/** system 메시지 직렬화 role 결정 (OpenAI 추론 모델은 override하여 'developer' 반환) */
+	protected getSystemMessageRole(_options: ChatOptions): 'system' | 'developer' {
+		return 'system';
+	}
+
 	protected buildPayload(
 		options: ChatOptions,
 		messages: ChatMessage[],
 		stream: boolean,
 	): Record<string, unknown> {
 		const isReasoning = isOpenAIReasoningParamStyleModel(options.model);
+		const formattedTools = formatOpenAITools(options.tools);
 		const payload: Record<string, unknown> = {
 			model: options.model,
 			messages: formatOpenAIMessages(messages, {
-				includeReasoningContent: this.shouldIncludeReasoningContent(),
+				includeReasoningContent: this.shouldIncludeReasoningContent()
+					? (formattedTools ? 'all_turns' : 'current_turn_only')
+					: false,
+				systemRole: this.getSystemMessageRole(options),
 			}),
-			tools: formatOpenAITools(options.tools),
+			tools: formattedTools,
 			stream,
 		};
 
@@ -374,7 +383,10 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 		const payload: Record<string, unknown> = {
 			model: options.model,
 			messages: formatOpenAIMessages(messages, {
-				includeReasoningContent: this.shouldIncludeReasoningContent(),
+				includeReasoningContent: this.shouldIncludeReasoningContent()
+					? 'current_turn_only'
+					: false,
+				systemRole: this.getSystemMessageRole(options),
 			}),
 			stream: true,
 			stream_options: { include_usage: true },
@@ -561,7 +573,7 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 		onChunk: (chunk: string) => void,
 		buildFallbackPayload?: () => Record<string, unknown>,
 		modelForCache?: string,
-	): Promise<{ usage?: TokenUsage; finishReason?: string }> {
+	): Promise<{ usage?: TokenUsage; finishReason?: string; reasoningContent?: string }> {
 		const result = await this.handleStreamingChat(
 			url,
 			headers,
@@ -571,7 +583,11 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 			buildFallbackPayload,
 			modelForCache,
 		);
-		return { usage: result.usage, finishReason: result.finishReason };
+		return {
+			usage: result.usage,
+			finishReason: result.finishReason,
+			...(result.reasoningContent !== undefined ? { reasoningContent: result.reasoningContent } : {}),
+		};
 	}
 
 	private async handleNonStreamingChat(

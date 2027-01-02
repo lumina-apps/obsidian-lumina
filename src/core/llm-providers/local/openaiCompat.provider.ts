@@ -49,12 +49,12 @@ export class OpenAICompatProvider extends BaseOpenAIProvider {
 		return undefined;
 	}
 
-	/** OpenRouter 공식 권장 앱 식별 헤더(HTTP-Referer, X-Title)를 추가합니다. */
+	/** OpenRouter 공식 권장 앱 식별 헤더(HTTP-Referer, X-OpenRouter-Title)를 추가합니다. */
 	protected override buildHeaders(): Record<string, string> {
 		const headers = super.buildHeaders();
 		if (this.type === 'openrouter') {
 			headers['HTTP-Referer'] = 'https://github.com/lumina-apps';
-			headers['X-Title'] = 'Lumina';
+			headers['X-OpenRouter-Title'] = 'Lumina';
 		}
 		return headers;
 	}
@@ -91,6 +91,9 @@ export class OpenAICompatProvider extends BaseOpenAIProvider {
 				payload.reasoning_effort = groqResolved.reasoning_effort;
 				if (groqResolved.reasoning_format) {
 					payload.reasoning_format = groqResolved.reasoning_format;
+				}
+				if (groqResolved.include_reasoning !== undefined) {
+					payload.include_reasoning = groqResolved.include_reasoning;
 				}
 			}
 		} else if (this.isLocalTarget()) {

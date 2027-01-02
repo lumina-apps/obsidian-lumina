@@ -486,13 +486,15 @@
         "summarySplitMulti": "Применяется для каждого поддерживаемого Cloud-слота",
         "manualBudgetIgnoredHint": "Ручной бюджет применяется только к Claude 3.7–4.6 и Gemini 2.5; эта модель использует уровень/effort.",
         "summaryOffAnthropicBetweenTools": "Anthropic Sonnet 5.5 · thinking: between_tools",
-        "summaryOffAnthropicUnsupported": "Anthropic Opus 5.5+ не поддерживает отключение thinking (пропущено)",
+        "summaryOffAnthropicUnsupported": "Эта модель Anthropic не поддерживает отключение размышлений (параметр опущен)",
         "summaryOffDeepSeek": "DeepSeek · thinking: disabled",
         "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}",
         "summaryXaiEffort": "xAI · reasoning_effort: {{effort}}",
         "summaryOffXaiNone": "xAI · reasoning_effort: none",
+        "summaryOffXaiUnsupported": "Эта модель xAI не поддерживает отключение рассуждений (параметр опущен)",
         "summaryGroqEffort": "Groq · reasoning_effort: {{effort}}",
-        "summaryOffGroqNone": "Groq · reasoning_effort: none"
+        "summaryOffGroqNone": "Groq · reasoning_effort: none",
+        "summaryOffGroqUnsupported": "Эта модель Groq не поддерживает отключение рассуждений (параметр опущен)"
       },
       "longTermMemory": {
         "enableName": "Включить память ИИ",

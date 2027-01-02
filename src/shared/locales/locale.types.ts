@@ -503,8 +503,10 @@ export interface TranslationSettingsChatReasoning {
   summaryDeepSeekEffort: string;
   summaryXaiEffort: string;
   summaryOffXaiNone: string;
+  summaryOffXaiUnsupported: string;
   summaryGroqEffort: string;
   summaryOffGroqNone: string;
+  summaryOffGroqUnsupported: string;
   summarySplitMulti: string;
   manualBudgetIgnoredHint: string;
 }

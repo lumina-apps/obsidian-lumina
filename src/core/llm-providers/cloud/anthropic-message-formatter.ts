@@ -2,7 +2,12 @@
  * anthropic-message-formatter.ts
  * ChatMessage → Anthropic API 메시지 포맷 변환
  */
-import type { AnthropicThinkingBlock, ChatMessage, ToolDefinition } from '../../../shared/types/llm.types';
+import type {
+	AnthropicContentBlock,
+	AnthropicThinkingBlock,
+	ChatMessage,
+	ToolDefinition,
+} from '../../../shared/types/llm.types';
 import { isMockToolText } from '../openai-formatter';
 
 /**
@@ -46,6 +51,18 @@ export function formatAnthropicMessages(messages: ChatMessage[]) {
 			return { role: 'user', content: m.content };
 		}
 		if (m.role === 'assistant') {
+			// interleaved thinking 원형 블록 순서가 보존되어 있으면 재정렬 없이 그대로 재전송
+			if (m.anthropicContentBlocks && m.anthropicContentBlocks.length > 0) {
+				return {
+					role: 'assistant',
+					content: [...m.anthropicContentBlocks] as Array<
+						| AnthropicContentBlock
+						| AnthropicThinkingBlock
+						| { type: 'text'; text: string }
+						| { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> }
+					>,
+				};
+			}
 			const contentArray: Array<
 				| AnthropicThinkingBlock
 				| { type: 'text'; text: string }
@@ -279,6 +296,7 @@ export function formatAnthropicTools(tools?: ToolDefinition[], enableCaching = f
 		name: td.name,
 		description: td.description,
 		input_schema: {
+			...td.inputSchema,
 			type: 'object',
 			properties: td.inputSchema.properties,
 			required: td.inputSchema.required || [],

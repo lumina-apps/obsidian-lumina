@@ -1135,7 +1135,7 @@ claude-3-5-haiku
 
 				expect(AntigravityProvider.FALLBACK_MODELS).toContain('gemini-4-neon');
 				expect(AntigravityProvider.FALLBACK_MODELS).toContain('gemini-4-carbon');
-				expect(AntigravityProvider.FALLBACK_MODELS).toContain('gemini-4-helium');
+				expect(AntigravityProvider.FALLBACK_MODELS).toContain('gemini-helium');
 				expect(AntigravityProvider.FALLBACK_MODELS).toContain('claude-sonnet-5-5');
 				expect(AntigravityProvider.FALLBACK_MODELS).toContain('gemini-3.8-flash-medium');
 				expect(OpenCodeProvider.FALLBACK_MODELS).toContain('opencode/big-pickle');

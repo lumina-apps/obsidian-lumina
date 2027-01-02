@@ -74,4 +74,33 @@ describe('readGeminiStreamChunks', () => {
 		expect(chunks).toHaveLength(1);
 		expect(cancelSpy).toHaveBeenCalledTimes(1);
 	});
+
+	it('?alt=sse 표준 SSE 스트림(data: / data: 공백 없음 / [DONE])을 파싱한다', async () => {
+		const chunks: GeminiStreamChunk[] = [];
+		const encoder = new TextEncoder();
+		const ssePayload = [
+			': keep-alive',
+			'data: {"candidates":[{"content":{"parts":[{"text":"SSE "}]}}]}',
+			'data:{"candidates":[{"content":{"parts":[{"text":"OK"}]}}]}',
+			'data: [DONE]',
+			'',
+		].join('\n');
+		const stream = new ReadableStream({
+			start(controller) {
+				controller.enqueue(encoder.encode(ssePayload));
+				controller.close();
+			},
+		});
+		const response = new Response(stream, {
+			headers: { 'Content-Type': 'text/event-stream' },
+		});
+
+		await readGeminiStreamChunks(response, undefined, (chunk) => {
+			chunks.push(chunk);
+		});
+
+		expect(chunks).toHaveLength(2);
+		expect(chunks[0].candidates?.[0]?.content?.parts?.[0]?.text).toBe('SSE ');
+		expect(chunks[1].candidates?.[0]?.content?.parts?.[0]?.text).toBe('OK');
+	});
 });

@@ -79,7 +79,7 @@ export function formatGeminiMessages(messages: ChatMessage[]) {
 }
 
 /**
- * Gemini tools → [{ functionDeclarations }] 형식
+ * Gemini tools → [{ functionDeclarations }] 형식 (원본 JSON Schema 호환을 위해 parametersJsonSchema 사용)
  */
 export function formatGeminiTools(tools?: ToolDefinition[]) {
 	if (!tools || tools.length === 0) return undefined;
@@ -87,7 +87,7 @@ export function formatGeminiTools(tools?: ToolDefinition[]) {
 		functionDeclarations: tools.map(td => ({
 			name: td.name,
 			description: td.description,
-			parameters: td.inputSchema,
+			parametersJsonSchema: td.inputSchema,
 		}))
 	}];
 }
@@ -120,7 +120,7 @@ function formatUserMessage(m: ChatMessage) {
 function formatAssistantMessage(m: ChatMessage) {
 	const parts: Array<
 		| { text: string; thoughtSignature?: string }
-		| { functionCall: { name: string; args: Record<string, unknown> }; thoughtSignature?: string }
+		| { functionCall: { id?: string; name: string; args: Record<string, unknown> }; thoughtSignature?: string }
 	> = [];
 
 	const contentText = typeof m.content === 'string' ? m.content : '';
@@ -132,6 +132,7 @@ function formatAssistantMessage(m: ChatMessage) {
 		for (const tc of m.tool_calls) {
 			parts.push({
 				functionCall: {
+					...(tc.id ? { id: tc.id } : {}),
 					name: tc.name,
 					args: tc.arguments,
 				},
@@ -176,6 +177,7 @@ function formatToolMessage(m: ChatMessage) {
 		parts: [
 			{
 				functionResponse: {
+					...(m.tool_call_id ? { id: m.tool_call_id } : {}),
 					name: m.name || '',
 					response: responseObj,
 				},

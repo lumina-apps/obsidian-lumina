@@ -328,4 +328,69 @@ describe('gemini-cache-manager', () => {
 			}),
 		);
 	});
+
+	it('커스텀 baseUrl을 Explicit Cache 생성/갱신(?updateMask=ttl)/삭제에 일관되게 사용한다', async () => {
+		const largeText = 'x'.repeat(20_000);
+		// 만료 임계치(60s) 이내로 expireTime 설정해 백그라운드 PATCH TTL 갱신 트리거
+		const soonExpire = new Date(Date.now() + 30_000).toISOString();
+		mockRequestUrl
+			.mockResolvedValueOnce({
+				json: {
+					name: 'cachedContents/custom-1',
+					expireTime: soonExpire,
+				},
+			} as RequestUrlResponse)
+			.mockResolvedValue({
+				json: {
+					name: 'cachedContents/custom-1',
+					expireTime: new Date(Date.now() + 300_000).toISOString(),
+				},
+			} as RequestUrlResponse);
+
+		const created = await manager.getOrCreateCache({
+			providerId: 'g-proxy',
+			apiKey: 'proxy-key',
+			baseUrl: 'http://127.0.0.1:4001/',
+			model: 'gemini-2.5-flash',
+			formattedContents: [{ role: 'user', parts: [{ text: 'q1' }] }],
+			systemInstruction: { parts: [{ text: largeText }] },
+			sessionKey: 'sess-custom',
+			ttlSeconds: 300,
+		});
+		expect(created?.cacheName).toBe('cachedContents/custom-1');
+		expect(mockRequestUrl).toHaveBeenCalledWith(
+			expect.objectContaining({
+				url: 'http://127.0.0.1:4001/v1beta/cachedContents',
+				method: 'POST',
+			}),
+		);
+
+		// 재요청 시 TTL 갱신 PATCH가 커스텀 baseUrl + ?updateMask=ttl로 전송되어야 함
+		await manager.getOrCreateCache({
+			providerId: 'g-proxy',
+			apiKey: 'proxy-key',
+			baseUrl: 'http://127.0.0.1:4001',
+			model: 'gemini-2.5-flash',
+			formattedContents: [{ role: 'user', parts: [{ text: 'q2' }] }],
+			systemInstruction: { parts: [{ text: largeText }] },
+			sessionKey: 'sess-custom',
+			ttlSeconds: 300,
+		});
+		await vi.waitFor(() =>
+			expect(mockRequestUrl).toHaveBeenCalledWith(
+				expect.objectContaining({
+					url: 'http://127.0.0.1:4001/v1beta/cachedContents/custom-1?updateMask=ttl',
+					method: 'PATCH',
+				}),
+			),
+		);
+
+		await manager.clearSession('sess-custom');
+		expect(mockRequestUrl).toHaveBeenCalledWith(
+			expect.objectContaining({
+				url: 'http://127.0.0.1:4001/v1beta/cachedContents/custom-1',
+				method: 'DELETE',
+			}),
+		);
+	});
 });

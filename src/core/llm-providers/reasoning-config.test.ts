@@ -49,12 +49,13 @@ describe('reasoning-config', () => {
 			expect(resolveOpenAIReasoningEffort('gpt-5.2', { effort: 'xhigh' })).toBe('xhigh');
 		});
 
-		it('GPT-6 계열은 off 시 reasoning_effort를 생략하고 xhigh/max를 그대로 전달한다', () => {
+		it('GPT-6 계열은 off 시 reasoning_effort를 생략하고 gpt-6.3-astra의 max는 xhigh로 선제 매핑한다', () => {
 			expect(resolveOpenAIReasoningEffort('gpt-6-astra', { effort: 'off' })).toBeUndefined();
 			expect(resolveOpenAIReasoningEffort('gpt-6.1-sol', { effort: 'off' })).toBeUndefined();
 			expect(resolveOpenAIReasoningEffort('gpt-6.2-sol', { effort: 'off' })).toBeUndefined();
 			expect(resolveOpenAIReasoningEffort('gpt-6.3-astra', { effort: 'xhigh' })).toBe('xhigh');
-			expect(resolveOpenAIReasoningEffort('gpt-6.3-astra', { effort: 'max' })).toBe('max');
+			expect(resolveOpenAIReasoningEffort('gpt-6.3-astra', { effort: 'max' })).toBe('xhigh');
+			expect(resolveOpenAIReasoningEffort('gpt-6.2-sol', { effort: 'max' })).toBe('max');
 		});
 	});
 
@@ -78,8 +79,11 @@ describe('reasoning-config', () => {
 				thinking: { type: 'between_tools' },
 				omitTemperature: true,
 			});
-			// Claude Opus 5.5는 disabled/between_tools 모두 400이므로 생략
+			// Claude Opus 5.5 / Sonnet 5.6 / Fable 5.2 / Mythos 5.2는 disabled/between_tools 모두 400이므로 생략
 			expect(resolveAnthropicThinking('claude-opus-5-5', { effort: 'off' })).toBeUndefined();
+			expect(resolveAnthropicThinking('claude-sonnet-5-6', { effort: 'off' })).toBeUndefined();
+			expect(resolveAnthropicThinking('claude-fable-5-2', { effort: 'off' })).toBeUndefined();
+			expect(resolveAnthropicThinking('claude-mythos-5-2', { effort: 'off' })).toBeUndefined();
 		});
 
 		it('Claude 3.7~4.5는 enabled+budget_tokens를 사용하고 max_tokens를 안전 보정한다', () => {
@@ -114,8 +118,18 @@ describe('reasoning-config', () => {
 			});
 		});
 
-		it('Claude 4.6은 기본 adaptive이며 수동 budget 지정 시 enabled로 전환한다', () => {
+		it('Claude 4.6은 기본 adaptive이며 max를 허용하고 xhigh만 high로 하향하며, 수동 budget 지정 시 enabled로 전환한다', () => {
 			expect(resolveAnthropicThinking('claude-sonnet-4-6', { effort: 'high' }, 4000)).toEqual({
+				thinking: { type: 'adaptive' },
+				outputConfig: { effort: 'high' },
+				omitTemperature: true,
+			});
+			expect(resolveAnthropicThinking('claude-opus-4-6', { effort: 'max' }, 4000)).toEqual({
+				thinking: { type: 'adaptive' },
+				outputConfig: { effort: 'max' },
+				omitTemperature: true,
+			});
+			expect(resolveAnthropicThinking('claude-sonnet-4-6', { effort: 'xhigh' }, 4000)).toEqual({
 				thinking: { type: 'adaptive' },
 				outputConfig: { effort: 'high' },
 				omitTemperature: true,
@@ -127,6 +141,14 @@ describe('reasoning-config', () => {
 				thinking: { type: 'enabled', budget_tokens: 6000 },
 				omitTemperature: true,
 				adjustedMaxTokens: 10000,
+			});
+			// Claude 4.6 max_tokens 상한은 128K
+			expect(
+				resolveAnthropicThinking('claude-opus-4-6', { effort: 'max', budgetTokens: 80000 }, 4000),
+			).toEqual({
+				thinking: { type: 'enabled', budget_tokens: 80000 },
+				omitTemperature: true,
+				adjustedMaxTokens: 84000,
 			});
 		});
 
@@ -218,13 +240,22 @@ describe('reasoning-config', () => {
 				includeThoughts: true,
 			});
 
-			// Gemini 3에서 xhigh/max는 high로 안전 하향
+			// Gemini 3.8-flash는 minimal 미지원 → off 시 low, xhigh/max는 high로 안전 하향
+			expect(resolveGeminiThinkingConfig('gemini-3.8-flash', { effort: 'off' })).toEqual({
+				thinkingLevel: 'low',
+			});
+			expect(resolveGeminiThinkingConfig('gemini-3.7-flash', { effort: 'off' })).toEqual({
+				thinkingLevel: 'low',
+			});
+			expect(resolveGeminiThinkingConfig('gemini-3.6-flash', { effort: 'off' })).toEqual({
+				thinkingLevel: 'minimal',
+			});
 			expect(resolveGeminiThinkingConfig('gemini-3.8-flash', { effort: 'xhigh' })).toEqual({
 				thinkingLevel: 'high',
 				includeThoughts: true,
 			});
 
-			// Gemini 4는 minimal 미지원 → off 시 low, xhigh/max 시 xhigh 전송
+			// Gemini 4는 모델별 지원 범위 반영: carbon은 low~high만, neon/hydrogen은 low~xhigh, helium은 minimal~xhigh
 			expect(resolveGeminiThinkingConfig('gemini-4-neon', { effort: 'off' })).toEqual({
 				thinkingLevel: 'low',
 			});
@@ -232,7 +263,7 @@ describe('reasoning-config', () => {
 				thinkingLevel: 'low',
 			});
 			expect(resolveGeminiThinkingConfig('gemini-4-carbon', { effort: 'xhigh' })).toEqual({
-				thinkingLevel: 'xhigh',
+				thinkingLevel: 'high',
 				includeThoughts: true,
 			});
 			expect(resolveGeminiThinkingConfig('gemini-4-neon', { effort: 'max' })).toEqual({
@@ -240,11 +271,11 @@ describe('reasoning-config', () => {
 				includeThoughts: true,
 			});
 
-			// `-4-` 없는 Gemini 4 코드네임도 동일하게 처리
+			// `-4-` 없는 Gemini 4 코드네임도 동일하게 처리 (helium은 minimal/xhigh 모두 지원)
 			expect(isGemini4PlusModel('gemini-helium')).toBe(true);
 			expect(isGemini3PlusModel('gemini-helium')).toBe(true);
 			expect(resolveGeminiThinkingConfig('gemini-helium', { effort: 'off' })).toEqual({
-				thinkingLevel: 'low',
+				thinkingLevel: 'minimal',
 			});
 			expect(resolveGeminiThinkingConfig('gemini-helium', { effort: 'xhigh' })).toEqual({
 				thinkingLevel: 'xhigh',
@@ -315,11 +346,17 @@ describe('reasoning-config', () => {
 			expect(describeEffectiveReasoning('xai', 'grok-4.3', 'off')).toEqual({
 				key: 'summaryOffXaiNone',
 			});
+			expect(describeEffectiveReasoning('xai', 'grok-4.5', 'off')).toEqual({
+				key: 'summaryOffXaiUnsupported',
+			});
 			expect(describeEffectiveReasoning('xai', 'grok-4.3', 'max')).toEqual({
 				key: 'summaryXaiEffort',
 				params: { effort: 'high' },
 			});
 			expect(describeEffectiveReasoning('groq', 'openai/gpt-oss-120b', 'off')).toEqual({
+				key: 'summaryOffGroqUnsupported',
+			});
+			expect(describeEffectiveReasoning('groq', 'qwen/qwen3.6-27b', 'off')).toEqual({
 				key: 'summaryOffGroqNone',
 			});
 			expect(describeEffectiveReasoning('groq', 'qwen/qwen3.6-27b', 'medium')).toEqual({
@@ -330,24 +367,53 @@ describe('reasoning-config', () => {
 
 		it('xAI 및 Groq 추론 헬퍼가 지원 모델만 매핑하고 비지원 모델은 생략한다', () => {
 			expect(resolveXaiReasoningEffort('grok-4.3', { effort: 'off' })).toBe('none');
+			expect(resolveXaiReasoningEffort('grok-4.3', { effort: 'high' })).toBe('high');
 			expect(resolveXaiReasoningEffort('grok-4.3', { effort: 'max' })).toBe('high');
-			expect(resolveXaiReasoningEffort('grok-4.20', { effort: 'high' })).toBeUndefined();
+			expect(resolveXaiReasoningEffort('grok-4.5', { effort: 'off' })).toBeUndefined();
+			expect(resolveXaiReasoningEffort('grok-4.6', { effort: 'xhigh' })).toBe('xhigh');
+			expect(resolveXaiReasoningEffort('grok-4.7', { effort: 'max' })).toBe('xhigh');
+			expect(resolveXaiReasoningEffort('grok-5-beta', { effort: 'off' })).toBeUndefined();
+			expect(resolveXaiReasoningEffort('grok-5-beta', { effort: 'max' })).toBe('max');
+			expect(resolveXaiReasoningEffort('grok-4.20-multi-agent', { effort: 'high' })).toBe('high');
+			expect(resolveXaiReasoningEffort('grok-4.20-multi-agent', { effort: 'xhigh' })).toBe('xhigh');
+			expect(resolveXaiReasoningEffort('grok-4.20-multi-agent', { effort: 'off' })).toBeUndefined();
 			expect(resolveXaiReasoningEffort('grok-3', { effort: 'high' })).toBeUndefined();
 			expect(getModelReasoningSupport('xai', 'grok-4.3').supported).toBe(true);
+			expect(getModelReasoningSupport('xai', 'grok-4.20-multi-agent').supported).toBe(true);
 			expect(getModelReasoningSupport('xai', 'grok-3').supported).toBe(false);
 
-			expect(resolveGroqReasoning('openai/gpt-oss-120b', { effort: 'off' })).toEqual({
+			expect(resolveGroqReasoning('openai/gpt-oss-120b', { effort: 'off' })).toBeUndefined();
+			expect(resolveGroqReasoning('openai/gpt-oss-20b', { effort: 'high' })).toEqual({
+				reasoning_effort: 'high',
+				include_reasoning: true,
+			});
+			expect(resolveGroqReasoning('qwen/qwen3.6-27b', { effort: 'off' })).toEqual({
 				reasoning_effort: 'none',
 			});
 			expect(resolveGroqReasoning('qwen/qwen3.6-27b', { effort: 'xhigh' })).toEqual({
 				reasoning_effort: 'high',
 				reasoning_format: 'parsed',
 			});
+			expect(resolveGroqReasoning('minimaxai/minimax-m2.7', { effort: 'medium' })).toEqual({
+				reasoning_effort: 'medium',
+				reasoning_format: 'parsed',
+			});
+			expect(resolveGroqReasoning('meta-models/muse-spark-open', { effort: 'low' })).toEqual({
+				reasoning_effort: 'low',
+				reasoning_format: 'parsed',
+			});
+			expect(resolveGroqReasoning('deepseek-r1', { effort: 'high' })).toBeUndefined();
+			expect(resolveGroqReasoning('qwq-32b', { effort: 'high' })).toBeUndefined();
 			expect(resolveGroqReasoning('llama-3.3-70b-versatile', { effort: 'high' })).toBeUndefined();
 			expect(getModelReasoningSupport('groq', 'llama-3.3-70b-versatile').supported).toBe(false);
 			expect(getModelReasoningSupport('groq', 'openai/gpt-oss-120b').supported).toBe(true);
 			expect(formatReasoningForDebugLog('xai', 'grok-4.3', { effort: 'low' })).toBe('reasoning_effort=low');
+			expect(formatReasoningForDebugLog('xai', 'grok-4.5', { effort: 'off' })).toBe('off (omitted)');
+			expect(formatReasoningForDebugLog('groq', 'openai/gpt-oss-120b', { effort: 'off' })).toBe('off (omitted)');
 			expect(formatReasoningForDebugLog('groq', 'openai/gpt-oss-120b', { effort: 'high' })).toBe(
+				'reasoning_effort=high, include_reasoning=true',
+			);
+			expect(formatReasoningForDebugLog('groq', 'qwen/qwen3.6-27b', { effort: 'high' })).toBe(
 				'reasoning_effort=high, reasoning_format=parsed',
 			);
 		});
@@ -420,8 +486,11 @@ describe('reasoning-config', () => {
 			expect(isTemperatureOmittedForModel('cli-claude-code', 'claude-opus-5-5', 'auto')).toBe(true);
 			expect(isTemperatureOmittedForModel('cli-codex', 'o3', 'auto')).toBe(true);
 
-			// Google Gemini / 로컬 / 미선택은 temperature 유지
+			// Google Gemini: 2.5/3.0~3.4는 유지, 3.5+/4+는 생략
 			expect(isTemperatureOmittedForModel('google', 'gemini-2.5-pro', 'high')).toBe(false);
+			expect(isTemperatureOmittedForModel('google', 'gemini-3.8-flash', 'high')).toBe(true);
+			expect(isTemperatureOmittedForModel('google', 'gemini-4-carbon', 'auto')).toBe(true);
+			expect(isTemperatureOmittedForModel('google', 'gemini-helium', 'auto')).toBe(true);
 			expect(isTemperatureOmittedForModel('ollama', 'deepseek-r1', 'auto')).toBe(false);
 			expect(isTemperatureOmittedForModel(undefined, 'o3', 'auto')).toBe(false);
 		});

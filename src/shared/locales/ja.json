@@ -486,13 +486,15 @@
         "summarySplitMulti": "対応する Cloud スロットのモデルごとに適用されます",
         "manualBudgetIgnoredHint": "手動トークン予算は Claude 3.7〜4.6 と Gemini 2.5 のみに適用され、現在のモデルはレベル指定で動作します。",
         "summaryOffAnthropicBetweenTools": "Anthropic Sonnet 5.5 · thinking: between_tools",
-        "summaryOffAnthropicUnsupported": "Anthropic Opus 5.5+ は思考を無効化できません（パラメータ省略）",
+        "summaryOffAnthropicUnsupported": "この Anthropic モデルでは思考の無効化に対応していません（パラメータ省略）",
         "summaryOffDeepSeek": "DeepSeek · thinking: disabled",
         "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}",
         "summaryXaiEffort": "xAI · reasoning_effort: {{effort}}",
         "summaryOffXaiNone": "xAI · reasoning_effort: none",
+        "summaryOffXaiUnsupported": "この xAI モデルでは推論の無効化に対応していません（パラメータ省略）",
         "summaryGroqEffort": "Groq · reasoning_effort: {{effort}}",
-        "summaryOffGroqNone": "Groq · reasoning_effort: none"
+        "summaryOffGroqNone": "Groq · reasoning_effort: none",
+        "summaryOffGroqUnsupported": "この Groq モデルでは推論の無効化に対応していません（パラメータ省略）"
       },
       "longTermMemory": {
         "enableName": "AIメモリを有効にする",

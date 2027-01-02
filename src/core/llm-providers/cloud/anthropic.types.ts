@@ -80,6 +80,7 @@ export interface AnthropicResponse {
 
 /** Anthropic 공식 지원 모델 목록 (최신순) */
 export const ANTHROPIC_MODELS: readonly string[] = [
+	'claude-fable-5-2',
 	'claude-opus-5-6',
 	'claude-sonnet-5-6',
 	'claude-opus-5-5',

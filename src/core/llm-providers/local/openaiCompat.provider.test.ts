@@ -656,13 +656,13 @@ describe('OpenAICompatProvider', () => {
 			expect(offBody.thinking).toEqual({ type: 'disabled' });
 			expect(offBody.reasoning_effort).toBeUndefined();
 
-			// OpenRouter는 공식 권장 식별 헤더(HTTP-Referer, X-Title)를 포함한다
+			// OpenRouter는 공식 권장 식별 헤더(HTTP-Referer, X-OpenRouter-Title)를 포함한다
 			mockRequestUrl.mockClear();
 			const openrouterHeaders = new OpenAICompatProvider('or-hdr', 'openrouter', 'https://openrouter.ai/api', 'sk-or');
 			await openrouterHeaders.chat([{ role: 'user', content: 'hi' }], { model: 'anthropic/claude-sonnet-4-6' });
 			const reqHeaders = (mockRequestUrl.mock.calls[0][0] as { headers: Record<string, string> }).headers;
 			expect(reqHeaders['HTTP-Referer']).toBe('https://github.com/lumina-apps');
-			expect(reqHeaders['X-Title']).toBe('Lumina');
+			expect(reqHeaders['X-OpenRouter-Title']).toBe('Lumina');
 
 			// xAI Grok 4+는 stop 파라미터를 생략하고 4.3+는 reasoning_effort를 주입한다
 			mockRequestUrl.mockClear();
@@ -676,17 +676,27 @@ describe('OpenAICompatProvider', () => {
 			expect(xaiBody.reasoning_effort).toBe('high');
 			expect(xaiBody.max_completion_tokens).toBeUndefined();
 
-			// groq 추론 모델에는 DeepSeek 전용 thinking은 생략하고 Groq reasoning_effort/reasoning_format을 주입한다
+			// groq 추론 모델에는 DeepSeek 전용 thinking은 생략하고 모델별 파라미터(parsed vs include_reasoning)를 주입한다
 			mockRequestUrl.mockClear();
 			const groq = new OpenAICompatProvider('groq-1', 'groq', 'https://api.groq.com/openai', 'g-key');
 			await groq.chat(
 				[{ role: 'user', content: 'quick' }],
-				{ model: 'deepseek-r1', reasoning: { effort: 'max' } },
+				{ model: 'qwen/qwen3.6-27b', reasoning: { effort: 'max' } },
 			);
 			const groqBody = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
 			expect(groqBody.thinking).toBeUndefined();
 			expect(groqBody.reasoning_effort).toBe('high');
 			expect(groqBody.reasoning_format).toBe('parsed');
+
+			mockRequestUrl.mockClear();
+			await groq.chat(
+				[{ role: 'user', content: 'quick' }],
+				{ model: 'openai/gpt-oss-120b', reasoning: { effort: 'medium' } },
+			);
+			const groqOssBody = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
+			expect(groqOssBody.reasoning_effort).toBe('medium');
+			expect(groqOssBody.reasoning_format).toBeUndefined();
+			expect(groqOssBody.include_reasoning).toBe(true);
 
 			// Ollama에는 DeepSeek 전용 thinking 필드는 주입되지 않아야 함
 			mockRequestUrl.mockClear();

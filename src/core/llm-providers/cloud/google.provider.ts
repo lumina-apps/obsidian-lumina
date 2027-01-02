@@ -24,7 +24,7 @@ import {
 	geminiContextCacheManager,
 	type ResolvedExplicitCache,
 } from './gemini-cache-manager';
-import { resolveGeminiThinkingConfig } from '../reasoning-config';
+import { isGeminiTempDeprecatedModel, resolveGeminiThinkingConfig } from '../reasoning-config';
 import { isGoogleNonTextModel } from '../../../shared/utils/modelUtils';
 import {
 	buildGeminiResponseFormatConfig,
@@ -344,6 +344,7 @@ export class GoogleProvider implements ILLMProvider {
 		return geminiContextCacheManager.getOrCreateCache({
 			providerId: this.providerId,
 			apiKey: this.apiKey,
+			baseUrl: this.baseUrl,
 			model: options.model,
 			formattedContents,
 			systemInstruction,
@@ -362,7 +363,8 @@ export class GoogleProvider implements ILLMProvider {
 		explicitCache?: ResolvedExplicitCache,
 	): { url: string; headers: Record<string, string>; payload: Record<string, unknown>; hasResponseFormat: boolean } {
 		const cleanModel = options.model.replace(/^models\//, '');
-		const url = `${this.baseUrl}/v1beta/models/${cleanModel}:${method}`;
+		const querySuffix = method === 'streamGenerateContent' ? '?alt=sse' : '';
+		const url = `${this.baseUrl}/v1beta/models/${cleanModel}:${method}${querySuffix}`;
 
 		const headers: Record<string, string> = {
 			'Content-Type': 'application/json',
@@ -380,8 +382,10 @@ export class GoogleProvider implements ILLMProvider {
 		const responseFormatConfig = !structuredOutputFallbackCache.isUnsupported(this.providerId, options.model)
 			? buildGeminiResponseFormatConfig(options.model, options.responseFormat)
 			: undefined;
+		// Gemini 3.5+ / 4+ 모델은 temperature가 deprecated/무시되거나 일부 변형에서 400이므로 생략
+		const omitTemperature = isGeminiTempDeprecatedModel(options.model);
 		const generationConfig: Record<string, unknown> = {
-			temperature: options.temperature ?? 0.7,
+			...(omitTemperature ? {} : { temperature: options.temperature ?? 0.7 }),
 			maxOutputTokens: effectiveMaxOutputTokens,
 			...(options.stop?.length ? { stopSequences: options.stop } : {}),
 			...(thinkingConfig ? { thinkingConfig } : {}),
@@ -623,7 +627,7 @@ export class GoogleProvider implements ILLMProvider {
 									onChunk?.(closeTag);
 								}
 								accumulatedToolCalls.push({
-									id: generateUUID(),
+									id: part.functionCall.id || generateUUID(),
 									name: part.functionCall.name,
 									arguments: part.functionCall.args || {},
 									thoughtSignature: part.thoughtSignature,
@@ -701,7 +705,7 @@ function parseNonStreamingResponse(candidate: GeminiCandidate): {
 					fullContent += '\n</think>\n';
 				}
 				toolCalls.push({
-					id: generateUUID(),
+					id: part.functionCall.id || generateUUID(),
 					name: part.functionCall.name,
 					arguments: part.functionCall.args || {},
 					thoughtSignature: part.thoughtSignature,
