@@ -132,6 +132,12 @@ describe('Mobile Chat View Layout CSS Isolation & Completeness', () => {
 			'body.is-mobile .lumina-chat__context-badge',
 			'body.is-mobile .lumina-chat__reasoning-btn',
 			'body.is-mobile .lumina-chat__input-container > .lumina-popup-selector',
+			'body.is-mobile .view-content.lumina-voice-studio-view',
+			'body.is-mobile .view-content.lumina-health-view',
+			'body.is-mobile .lumina-voice-overlay-root.is-keyboard-open .lumina-voice-pill-wrap.is-mobile',
+			'body.is-mobile .lumina-voice-studio-view textarea',
+			'body.is-mobile .lumina-batch-view textarea',
+			'body.is-mobile .lumina-health-view textarea',
 		];
 
 		for (const snippet of requiredSnippets) {
@@ -437,6 +443,16 @@ describe('Mobile Chat View Layout CSS Isolation & Completeness', () => {
 			'utf8',
 		);
 		expect(focusModalContent).toContain('@media (max-width: 600px)');
+
+		// 가로 스크롤 모바일 툴바에 서랍 스와이프 충돌 방지 속성이 있어야 함
+		for (const swipeRelPath of [
+			'src/features/chat/split/ui/SplitHeader.svelte',
+			'src/features/chat/ui/ChatInputToolbar.svelte',
+			'src/features/chat/split/ui/SplitSlotBar.svelte',
+		]) {
+			const swipeContent = fs.readFileSync(path.join(rootDir, swipeRelPath), 'utf8');
+			expect(swipeContent, `${swipeRelPath}에 data-ignore-swipe="true" 누락`).toContain('data-ignore-swipe="true"');
+		}
 	});
 
 	it('styles.css에 Obsidian CSS 린트 경고 유발 구문(!important, column-gap, display: contents)이 없어야 한다', () => {

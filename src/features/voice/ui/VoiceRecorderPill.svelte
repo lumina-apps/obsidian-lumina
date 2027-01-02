@@ -21,6 +21,7 @@
 	let { manager }: { manager: VoiceNoteManager } = $props();
 
 	let captionsBoxEl = $state<HTMLDivElement | null>(null);
+	let isCollapsed = $state(false);
 	const captionsAutoScroll = useAutoScroll(() => captionsBoxEl, { bottomThreshold: 24 });
 	let wasCaptionsVisible = false;
 
@@ -82,6 +83,13 @@
 
 	// 10개 파형 막대의 시각적 가중치 곡선
 	const barWeights = [0.4, 0.65, 0.9, 1.0, 0.8, 0.95, 0.7, 0.85, 0.55, 0.45];
+
+	// 녹음/일시정지 상태를 벗어나면(오류/복구/처리 중) 접힘 상태를 자동 해제합니다.
+	$effect(() => {
+		if (!isRecordingOrPaused && isCollapsed) {
+			isCollapsed = false;
+		}
+	});
 
 	// 실시간 자막이 추가될 때 사용자가 위로 올리지 않았다면 맨 아래로 유지합니다.
 	$effect(() => {
@@ -250,6 +258,78 @@
 				</button>
 			</div>
 		{:else if isRecordingOrPaused}
+			{#if isCollapsed}
+				<div class="lumina-voice-pill lumina-voice-pill--collapsed">
+					<div class="lumina-voice-left">
+						<span
+							class="lumina-voice-dot"
+							class:is-paused={state.status === "paused"}
+							aria-label={state.status === "paused"
+								? $tStore("voiceNote.recorder.paused")
+								: $tStore("voiceNote.recorder.recording")}
+						></span>
+
+						<span
+							class="lumina-voice-timer"
+							class:is-warning={isFreeLimitWarning}
+							class:is-over-limit={isFreeLimitExtended}
+						>
+							{#if isFreeLimitExtended}
+								{formatTimestamp(state.elapsedSec)}
+							{:else}
+								{formatTimestamp(state.elapsedSec)}{#if !$isProVoice && !state.isDeferredCapture} / {formatTimestamp(FREE_MAX_VOICE_DURATION_SEC)}{/if}
+							{/if}
+						</span>
+					</div>
+
+					<div class="lumina-voice-controls">
+						{#if state.status === "recording"}
+							<button
+								type="button"
+								class="lumina-voice-btn lumina-voice-btn--icon"
+								data-voice-action="pause"
+								onclick={() => manager.pauseRecording()}
+								title={$tStore("common.pause")}
+								aria-label={$tStore("common.pause")}
+							>
+								<span use:icon={"pause"}></span>
+							</button>
+						{:else if !state.recordingInterrupted}
+							<button
+								type="button"
+								class="lumina-voice-btn lumina-voice-btn--icon"
+								data-voice-action="resume"
+								onclick={() => manager.resumeRecording()}
+								title={$tStore("common.resume")}
+								aria-label={$tStore("common.resume")}
+							>
+								<span use:icon={"play"}></span>
+							</button>
+						{/if}
+
+						<button
+							type="button"
+							class="lumina-voice-btn lumina-voice-btn--primary"
+							onclick={() => void manager.stopAndProcess()}
+						>
+							{state.isDeferredCapture
+								? $tStore("common.save")
+								: $tStore("common.done")}
+						</button>
+
+						<button
+							type="button"
+							class="lumina-voice-btn lumina-voice-btn--icon"
+							data-voice-action="expand"
+							onclick={() => (isCollapsed = false)}
+							title={$tStore("common.expand")}
+							aria-label={$tStore("common.expand")}
+						>
+							<span use:icon={"chevron-up"}></span>
+						</button>
+					</div>
+				</div>
+			{:else}
 			{#if showCaptions}
 				<div
 					class="lumina-voice-captions"
@@ -385,6 +465,17 @@
 					<button
 						type="button"
 						class="lumina-voice-btn lumina-voice-btn--icon"
+						data-voice-action="collapse"
+						onclick={() => (isCollapsed = true)}
+						title={$tStore("common.collapse")}
+						aria-label={$tStore("common.collapse")}
+					>
+						<span use:icon={"chevron-down"}></span>
+					</button>
+
+					<button
+						type="button"
+						class="lumina-voice-btn lumina-voice-btn--icon"
 						data-voice-action="cancel"
 						onclick={() => manager.cancelRecording()}
 						title={$tStore("common.cancel")}
@@ -424,6 +515,7 @@
 						: $tStore("voiceNote.recorder.mobileScreenHint")}
 				</div>
 			{/if}
+			{/if}
 		{/if}
 	</div>
 {/if}
@@ -434,7 +526,7 @@
 		bottom: 24px;
 		left: 50%;
 		transform: translateX(-50%);
-		z-index: var(--layer-modal, 60);
+		z-index: calc(var(--layer-modal, 50) - 5);
 		display: flex;
 		flex-direction: column;
 		align-items: center;
@@ -446,6 +538,26 @@
 	.lumina-voice-pill-wrap.is-mobile {
 		bottom: calc(64px + env(safe-area-inset-bottom, 0px));
 		max-width: min(680px, calc(100vw - 32px));
+	}
+
+	:global(.lumina-voice-overlay-root.is-keyboard-open) .lumina-voice-pill-wrap.is-mobile {
+		bottom: calc(12px + var(--lumina-voice-keyboard-offset, 0px));
+	}
+
+	:global(.lumina-voice-overlay-root.is-keyboard-open) .lumina-voice-captions {
+		max-height: min(96px, 18vh);
+	}
+
+	.lumina-voice-pill--collapsed,
+	.is-mobile .lumina-voice-pill--collapsed {
+		flex-wrap: nowrap;
+		gap: 8px;
+	}
+
+	.lumina-voice-pill.lumina-voice-pill--collapsed .lumina-voice-controls,
+	.is-mobile .lumina-voice-pill.lumina-voice-pill--collapsed .lumina-voice-controls {
+		flex-wrap: nowrap;
+		width: auto;
 	}
 
 	.lumina-voice-pill {

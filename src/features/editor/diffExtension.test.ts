@@ -18,7 +18,7 @@ vi.mock('obsidian', async (importOriginal) => {
 	};
 });
 
-import { diffDecorationField, diffStorePlugin, setDiffs } from './diffExtension';
+import { diffBannerField, diffDecorationField, diffStorePlugin, setDiffs } from './diffExtension';
 import { approvalStore, type ApprovalRequest, type EnrichedChange } from '../../core/store/approvalStore';
 import { t } from '../../shared/locales/helpers';
 
@@ -178,7 +178,56 @@ describe('diffDecorationField inline diff', () => {
 			const acceptBtn = actionDom?.querySelector('.lumina-diff-btn.accept');
 			expect(rejectBtn?.textContent).toBe(`✕ ${t('common.reject')}`);
 			expect(acceptBtn?.textContent).toBe(`✓ ${t('uiMessages.actionApproval.accept')}`);
+
+			// 모바일 탭 시 에디터 포커스/키보드 팝업을 차단하기 위해 ignoreEvent가 true여야 함
+			let actionWidget: { ignoreEvent?: (e: Event) => boolean } | null = null;
+			const widgetIter = decos.iter();
+			while (widgetIter.value) {
+				const spec = widgetIter.value.spec as { widget?: { constructor: { name: string }; ignoreEvent?: (e: Event) => boolean } };
+				if (spec.widget && spec.widget.constructor.name === 'DiffActionWidget') {
+					actionWidget = spec.widget;
+					break;
+				}
+				widgetIter.next();
+			}
+			expect(actionWidget?.ignoreEvent?.(new Event('mousedown'))).toBe(true);
 		} finally {
+			globalRecord.createDiv = origCreateDiv;
+		}
+	});
+
+	it('diffBannerField는 상단 고정 showPanel 배너를 렌더링하고 pointerdown/mousedown 전파를 차단한다', () => {
+		const globalRecord = globalThis as unknown as { createDiv?: (opts?: { cls?: string }) => HTMLElement };
+		const origCreateDiv = globalRecord.createDiv;
+		globalRecord.createDiv = (opts?: { cls?: string }) => document.body.createDiv(opts);
+
+		const parent = document.createElement('div');
+		document.body.appendChild(parent);
+		const view = new EditorView({
+			doc: '',
+			extensions: [diffDecorationField, diffBannerField],
+			parent,
+		});
+
+		try {
+			const request = createApprovalRequest('', 'new content\n');
+			view.dispatch({ effects: setDiffs.of(request) });
+
+			const banner = view.dom.querySelector('.cm-panels-top .lumina-diff-banner');
+			expect(banner).not.toBeNull();
+			const acceptBtn = banner?.querySelector<HTMLButtonElement>('.lumina-diff-banner-btn.accept');
+			expect(acceptBtn).not.toBeNull();
+
+			const pdEvent = new Event('pointerdown', { bubbles: true, cancelable: true });
+			acceptBtn!.dispatchEvent(pdEvent);
+			expect(pdEvent.defaultPrevented).toBe(true);
+
+			// 승인 요청 해제 시 배너 패널도 제거되어야 함
+			view.dispatch({ effects: setDiffs.of(null) });
+			expect(view.dom.querySelector('.lumina-diff-banner')).toBeNull();
+		} finally {
+			view.destroy();
+			parent.remove();
 			globalRecord.createDiv = origCreateDiv;
 		}
 	});

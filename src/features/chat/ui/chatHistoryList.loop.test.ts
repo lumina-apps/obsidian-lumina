@@ -152,6 +152,38 @@ describe('ChatHistoryList (regression: infinite loadSessions loop)', () => {
 		}
 	});
 
+	it('ignores Enter while IME is composing during rename', async () => {
+		const ctrl = makeCtrl();
+		const target = document.createElement('div');
+		document.body.appendChild(target);
+		let comp: Record<string, unknown> | null = null;
+		try {
+			comp = mount(ChatHistoryList, {
+				target,
+				props: { ctrl: ctrl as never, onSessionSelect: () => {}, onBack: () => {} },
+			});
+			await new Promise((r) => setTimeout(r, 60));
+
+			const renameBtn = target.querySelector('.lumina-history__action-btn') as HTMLButtonElement;
+			renameBtn.click();
+			await new Promise((r) => setTimeout(r, 30));
+
+			const input = target.querySelector('.lumina-history__rename-input') as HTMLInputElement;
+			input.value = '한글 조합중';
+			input.dispatchEvent(new Event('input'));
+
+			// IME 조합 중 Enter / Process 키 -> 저장되지 않아야 함
+			input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true }));
+			input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Process', bubbles: true }));
+			await new Promise((r) => setTimeout(r, 30));
+
+			expect(ctrl.renameSession).not.toHaveBeenCalled();
+		} finally {
+			if (comp) unmount(comp);
+			target.remove();
+		}
+	});
+
 	it('displays empty search state using common.noResults when query matches nothing', async () => {
 		const ctrl = makeCtrl();
 		const target = document.createElement('div');

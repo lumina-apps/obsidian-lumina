@@ -7,7 +7,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as obsidian from 'obsidian';
-import { App, Modal } from 'obsidian';
+import { App, Modal, Platform } from 'obsidian';
 import { t } from '../locales/helpers';
 import {
 	PRO_MODAL_COOLDOWN_MS,
@@ -418,5 +418,51 @@ describe('proUpgradeModal', () => {
 			reasonMessage: '쿨다운 만료 후 재오픈',
 		});
 		expect(openSpy).toHaveBeenCalledTimes(3);
+	});
+
+	it('모바일에서 visualViewport 축소 시 --lumina-pro-modal-max-height를 반영하고 onClose에서 정리한다', () => {
+		const origIsMobile = Platform.isMobile;
+		const origVv = window.visualViewport;
+		const vvListeners: Record<string, Set<EventListener>> = { resize: new Set(), scroll: new Set() };
+		const mockVv = {
+			height: 760,
+			offsetTop: 0,
+			addEventListener: (type: string, cb: EventListener) => {
+				vvListeners[type] = vvListeners[type] ?? new Set();
+				vvListeners[type].add(cb);
+			},
+			removeEventListener: (type: string, cb: EventListener) => {
+				vvListeners[type]?.delete(cb);
+			},
+		};
+		(Platform as { isMobile: boolean }).isMobile = true;
+		Object.defineProperty(window, 'visualViewport', {
+			configurable: true,
+			writable: true,
+			value: mockVv,
+		});
+
+		try {
+			const modal = new ProUpgradeModal(mockApp, 'batch-studio');
+			document.body.appendChild(modal.containerEl);
+			modal.open();
+
+			expect(modal.modalEl.style.getPropertyValue('--lumina-pro-modal-max-height')).toBe('736px');
+
+			mockVv.height = 440;
+			vvListeners.resize.forEach((fn) => fn(new Event('resize')));
+			expect(modal.modalEl.style.getPropertyValue('--lumina-pro-modal-max-height')).toBe('416px');
+
+			modal.close();
+			expect(vvListeners.resize.size).toBe(0);
+			expect(modal.modalEl.style.getPropertyValue('--lumina-pro-modal-max-height')).toBe('');
+		} finally {
+			(Platform as { isMobile: boolean }).isMobile = origIsMobile;
+			Object.defineProperty(window, 'visualViewport', {
+				configurable: true,
+				writable: true,
+				value: origVv,
+			});
+		}
 	});
 });

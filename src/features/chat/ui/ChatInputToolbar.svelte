@@ -185,7 +185,7 @@
 	}
 </script>
 
-<div class="lumina-chat__input-toolbar">
+<div class="lumina-chat__input-toolbar" data-ignore-swipe="true">
 	<div class="lumina-chat__toolbar-group">
 		<button
 			class="lumina-chat__toolbar-btn"

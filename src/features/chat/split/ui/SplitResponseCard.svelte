@@ -539,6 +539,11 @@
 		color: var(--interactive-accent);
 	}
 
+	.lumina-split-card__retry-inline:focus-visible {
+		outline: 2px solid var(--interactive-accent);
+		outline-offset: 1px;
+	}
+
 	.lumina-split-card__empty-aborted {
 		font-size: 12px;
 		color: var(--text-muted);
@@ -596,6 +601,11 @@
 	.lumina-split-card__pick-btn:hover {
 		border-color: var(--interactive-accent);
 		color: var(--text-normal);
+	}
+
+	.lumina-split-card__pick-btn:focus-visible {
+		outline: 2px solid var(--interactive-accent);
+		outline-offset: 1px;
 	}
 
 	.lumina-split-card__pick-btn.is-picked {

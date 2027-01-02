@@ -13,6 +13,7 @@ import {
 	PROTECTED_MAIN_VIEW_TYPES,
 	extractMarkdownFileFromLeaf,
 	openLinkTextSafely,
+	openOrFocusMarkdownFile,
 	resolveActiveMarkdownFile,
 	resolveSafeLeafTarget,
 	revealLeafOnMobile,
@@ -283,6 +284,26 @@ describe('workspaceNavUtils', () => {
 					null,
 				),
 			).toBeNull();
+		});
+		it('openOrFocusMarkdownFile은 모바일에서 openInNewTab: false로 새 파일을 열 때도 revealLeaf를 호출한다', async () => {
+			(Platform as { isMobile: boolean }).isMobile = true;
+			const targetFile = { path: 'Notes/New.md', extension: 'md' } as unknown as TFile;
+			const openedLeaf = {
+				openFile: vi.fn().mockResolvedValue(undefined),
+			} as unknown as WorkspaceLeaf;
+			const revealLeaf = vi.fn().mockResolvedValue(undefined);
+			const mockWorkspace = {
+				getLeavesOfType: vi.fn().mockReturnValue([]),
+				getLeaf: vi.fn().mockReturnValue(openedLeaf),
+				revealLeaf,
+			};
+			const app = { workspace: mockWorkspace } as unknown as App;
+
+			await openOrFocusMarkdownFile(app, targetFile, { openInNewTab: false });
+
+			expect(mockWorkspace.getLeaf).toHaveBeenCalledWith(false);
+			expect(openedLeaf.openFile).toHaveBeenCalledWith(targetFile);
+			expect(revealLeaf).toHaveBeenCalledWith(openedLeaf);
 		});
 	});
 });

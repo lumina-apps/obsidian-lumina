@@ -219,6 +219,9 @@
 		top: calc(100% + 8px);
 		right: 16px;
 		width: 260px;
+		max-height: min(480px, calc(100dvh - 120px));
+		overflow-y: auto;
+		overscroll-behavior: contain;
 		background: var(--background-primary);
 		border: 1px solid var(--background-modifier-border);
 		border-radius: 10px;

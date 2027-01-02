@@ -363,6 +363,7 @@
         "categoryTitle": "コンテキストタイプを選択",
         "urlInputPlaceholder": "URLを入力（例: https://...）",
         "urlInputPrompt": "EnterでURLを追加",
+        "urlInputInvalid": "有効な http(s) URL を入力してください。",
         "includeNote": "ノートを含める",
         "excludeNote": "ノートを除外",
         "activeNoteNone": "ノートなし",
@@ -954,7 +955,9 @@
     "openSettings": "設定を開く",
     "retry": "再試行",
     "insertVarTooltip": "クリックして挿入",
-    "templateSaved": "テンプレートを保存しました: {{path}}"
+    "templateSaved": "テンプレートを保存しました: {{path}}",
+    "collapse": "折りたたむ",
+    "expand": "展開"
   },
   "discovery": {
     "tabName": "スマートディスカバリー",

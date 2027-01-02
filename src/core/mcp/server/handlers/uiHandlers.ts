@@ -4,6 +4,7 @@ import type { PathGuard } from '../pathGuard';
 import { isSensitiveConfigPath } from '../../../../shared/utils/exclusions';
 import { sanitizeFilePath } from '../../../../shared/utils/fileUtils';
 import { applyReadLimit, blockIfPathNotAllowed, getNumberArg } from '../handlerHelpers';
+import { revealLeafOnMobile } from '../../../../shared/utils/workspaceNavUtils';
 
 export async function showNoticeHandler(args: ToolArguments): Promise<ToolResult> {
 	const message = typeof args.message === 'string' ? args.message : String(args.message ?? '');
@@ -58,6 +59,7 @@ export async function openNoteHandler(
 			const view = l.view as { file?: { path?: string } };
 			if (view.file?.path === file.path) {
 				ctx.plugin.app.workspace.setActiveLeaf(l, { focus: true });
+				await revealLeafOnMobile(ctx.plugin.app.workspace, l);
 				return {
 					content: [{ type: 'text', text: `Focused note "${path}" in existing editor leaf.` }],
 				};
@@ -68,6 +70,7 @@ export async function openNoteHandler(
 	const leaf = ctx.plugin.app.workspace.getLeaf(newTab ? 'tab' : false);
 	await leaf.openFile(file);
 	ctx.plugin.app.workspace.setActiveLeaf(leaf, { focus: true });
+	await revealLeafOnMobile(ctx.plugin.app.workspace, leaf);
 
 	return {
 		content: [{ type: 'text', text: `Opened note "${path}" in editor.` }],

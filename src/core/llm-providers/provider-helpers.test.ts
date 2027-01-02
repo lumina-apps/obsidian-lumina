@@ -25,6 +25,7 @@ import {
 	isMobileStreamingCorsFallbackError,
 	isStreamingCorsFallbackError,
 } from './provider-helpers';
+import { withHttpRetry } from './retry-helper';
 
 beforeEach(() => {
 	mockRequestUrl.mockReset();
@@ -208,6 +209,118 @@ describe('requestUrlWithAbort', () => {
 
 		await expect(requestUrlWithAbort({ url: 'http://example.com' }, undefined)).resolves.toBe(res);
 		expect(mockRequestUrl).toHaveBeenCalledWith({ url: 'http://example.com', throw: false });
+	});
+
+	it('모바일에서 비-JSON HTML 502 응답(signal 없음) 시 SyntaxError로 변질되지 않고 상태/본문/헤더를 보존한다', async () => {
+		mockPlatform.isMobile = true;
+		const htmlBody = '<html><body>502 Bad Gateway</body></html>';
+		const headers = { 'content-type': 'text/html', 'x-cf-ray': 'ray-123' };
+		const res = { status: 502, text: htmlBody, headers } as unknown as RequestUrlResponse;
+		Object.defineProperty(res, 'json', {
+			get() {
+				throw new SyntaxError('JSON Parse error: Unrecognized token "<"');
+			},
+		});
+		mockRequestUrl.mockResolvedValue(res);
+
+		let caught: unknown;
+		try {
+			await requestUrlWithAbort({ url: 'http://example.com' }, undefined);
+		} catch (err) {
+			caught = err;
+		}
+
+		expect(caught).toBeInstanceOf(Error);
+		expect(caught).not.toBeInstanceOf(SyntaxError);
+		expect(caught).toMatchObject({
+			status: 502,
+			text: htmlBody,
+			headers,
+			json: undefined,
+		});
+	});
+
+	it('모바일에서 비-JSON HTML 502 응답(signal 있음) 시 SyntaxError로 변질되지 않고 상태/본문/헤더를 보존한다', async () => {
+		mockPlatform.isMobile = true;
+		const htmlBody = '<html><body>502 Bad Gateway</body></html>';
+		const headers = { 'content-type': 'text/html' };
+		const res = { status: 502, text: htmlBody, headers } as unknown as RequestUrlResponse;
+		Object.defineProperty(res, 'json', {
+			get() {
+				throw new SyntaxError('JSON Parse error: Unrecognized token "<"');
+			},
+		});
+		mockRequestUrl.mockResolvedValue(res);
+		const controller = new AbortController();
+
+		let caught: unknown;
+		try {
+			await requestUrlWithAbort({ url: 'http://example.com' }, controller.signal);
+		} catch (err) {
+			caught = err;
+		}
+
+		expect(caught).toBeInstanceOf(Error);
+		expect(caught).not.toBeInstanceOf(SyntaxError);
+		expect(caught).toMatchObject({
+			status: 502,
+			text: htmlBody,
+			headers,
+			json: undefined,
+		});
+	});
+
+	it('모바일에서 res.text getter가 예외를 던져도 상태와 헤더를 보존해 HTTP 에러를 던진다', async () => {
+		mockPlatform.isMobile = true;
+		const headers = { 'retry-after': '1' };
+		const res = { status: 503, headers } as unknown as RequestUrlResponse;
+		Object.defineProperty(res, 'text', {
+			get() {
+				throw new Error('Failed to decode text');
+			},
+		});
+		Object.defineProperty(res, 'json', {
+			get() {
+				throw new SyntaxError('Unexpected end of JSON input');
+			},
+		});
+		mockRequestUrl.mockResolvedValue(res);
+
+		let caught: unknown;
+		try {
+			await requestUrlWithAbort({ url: 'http://example.com' }, undefined);
+		} catch (err) {
+			caught = err;
+		}
+
+		expect(caught).toBeInstanceOf(Error);
+		expect(caught).not.toBeInstanceOf(SyntaxError);
+		expect(caught).toMatchObject({
+			status: 503,
+			text: undefined,
+			json: undefined,
+			headers,
+		});
+	});
+
+	it('모바일에서 빈 본문 429 + Retry-After 응답(json getter 예외) 시 withHttpRetry가 정상 재시도한다', async () => {
+		mockPlatform.isMobile = true;
+		const errRes = { status: 429, text: '', headers: { 'retry-after': '0' } } as unknown as RequestUrlResponse;
+		Object.defineProperty(errRes, 'json', {
+			get() {
+				throw new SyntaxError('JSON Parse error: Unexpected EOF');
+			},
+		});
+		const okRes = { status: 200, text: '{"ok":true}', json: { ok: true }, headers: {} } as unknown as RequestUrlResponse;
+		mockRequestUrl.mockResolvedValueOnce(errRes).mockResolvedValueOnce(okRes);
+
+		const result = await withHttpRetry(
+			() => requestUrlWithAbort({ url: 'http://example.com' }, undefined),
+			{ maxRetries: 1, baseDelayMs: 0 },
+		);
+
+		expect(result).toBe(okRes);
+		expect(mockRequestUrl).toHaveBeenCalledTimes(2);
 	});
 });
 

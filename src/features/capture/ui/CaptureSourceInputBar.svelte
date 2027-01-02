@@ -9,6 +9,7 @@
 	} from "../../../shared/utils/captureUriUtils";
 	import { copyToClipboard } from "../../../shared/utils/clipboardUtils";
 	import { icon } from "../../../shared/utils/iconAction";
+	import { isImeComposingEvent } from "../../../shared/utils/imeUtils";
 	import type { CaptureController } from "../captureController";
 	import { CAPTURE_FILE_INPUT_ACCEPT } from "../extractors/documentExtractor";
 	import { normalizeSourceKey } from "../writer/duplicateSourceChecker";
@@ -94,6 +95,7 @@
 
 	function handleUrlKeydown(e: KeyboardEvent): void {
 		if (e.key === "Enter" && !e.shiftKey) {
+			if (isImeComposingEvent(e)) return;
 			e.preventDefault();
 			void handleAddUrls();
 		}

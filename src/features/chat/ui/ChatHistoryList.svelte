@@ -6,6 +6,7 @@
 	import { activeProjectId } from "../../../core/store/projectStore";
 	import { tStore } from "../../../shared/locales/index";
 	import { formatDate } from "../../../shared/utils/dateUtils";
+	import { isImeComposingEvent } from "../../../shared/utils/imeUtils";
 	import { confirmWithModal } from "../../../shared/utils/modal";
 	import {
 		SVG_BACK_ARROW,
@@ -220,6 +221,7 @@
 								onkeydown={(e) => {
 									e.stopPropagation();
 									if (e.key === 'Enter') {
+										if (isImeComposingEvent(e)) return;
 										e.preventDefault();
 										void saveRename(session.id);
 									} else if (e.key === 'Escape') {
@@ -417,6 +419,7 @@
 	}
 
 	.lumina-history__item:hover .lumina-history__actions,
+	.lumina-history__item:focus-within .lumina-history__actions,
 	:global(.is-mobile) .lumina-history__item .lumina-history__actions {
 		opacity: 1;
 	}

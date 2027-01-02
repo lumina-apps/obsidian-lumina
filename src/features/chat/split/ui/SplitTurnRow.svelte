@@ -453,6 +453,11 @@
 		background: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-secondary));
 	}
 
+	.lumina-split-turn__blind-tab:focus-visible {
+		outline: 2px solid var(--interactive-accent);
+		outline-offset: -2px;
+	}
+
 	.lumina-split-turn__blind-badge {
 		display: inline-flex;
 		align-items: center;
@@ -549,6 +554,11 @@
 	.lumina-split-turn__vote-btn:hover {
 		border-color: var(--interactive-accent);
 		color: var(--interactive-accent);
+	}
+
+	.lumina-split-turn__vote-btn:focus-visible {
+		outline: 2px solid var(--interactive-accent);
+		outline-offset: 1px;
 	}
 
 	.lumina-split-turn__vote-btn--reveal {

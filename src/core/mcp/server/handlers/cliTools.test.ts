@@ -5,7 +5,7 @@ import { grepSearchHandler, globFilesHandler } from './searchHandlers';
 import { dispatchToolHandler } from '../handlerRegistry';
 import { PathGuard } from '../pathGuard';
 import type { ToolHandlerContext } from '../toolTypes';
-import { TFile } from 'obsidian';
+import { Platform, TFile } from 'obsidian';
 
 function getText(res: { content: Array<{ type: string; text?: string }> }): string {
 	const first = res.content[0];
@@ -154,6 +154,27 @@ describe('Lumina CLI Parity MCP Tools', () => {
 			expect(res.isError).toBeFalsy();
 			expect(getText(res)).toContain('Focused note');
 			expect(ctx.plugin.app.workspace.setActiveLeaf).toHaveBeenCalledWith(mockLeaf, { focus: true });
+		});
+
+		it('모바일에서는 open_note 호출 시 기존 탭/새 탭 모두 revealLeaf를 호출해 드로어를 닫는다', async () => {
+			const origIsMobile = Platform.isMobile;
+			(Platform as { isMobile: boolean }).isMobile = true;
+			const revealLeaf = vi.fn().mockResolvedValue(undefined);
+			(ctx.plugin.app.workspace as any).revealLeaf = revealLeaf;
+
+			try {
+				await openNoteHandler({ path: 'Notes/Hello.md' }, ctx, pathGuard);
+				expect(revealLeaf).toHaveBeenCalledTimes(1);
+
+				const mockLeaf = { view: { file: { path: 'Notes/Hello.md' } } };
+				(ctx.plugin.app.workspace as any).getLeavesOfType = vi.fn().mockReturnValue([mockLeaf]);
+				revealLeaf.mockClear();
+
+				await openNoteHandler({ path: 'Notes/Hello.md' }, ctx, pathGuard);
+				expect(revealLeaf).toHaveBeenCalledWith(mockLeaf);
+			} finally {
+				(Platform as { isMobile: boolean }).isMobile = origIsMobile;
+			}
 		});
 	});
 

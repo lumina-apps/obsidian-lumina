@@ -15,7 +15,7 @@ import {
 import { autoLinkNoteHandler } from './autoLinkHandlers';
 import { PathGuard } from '../pathGuard';
 import type { ToolHandlerContext } from '../toolTypes';
-import { TFile } from 'obsidian';
+import { Platform, TFile } from 'obsidian';
 import { approvalManager } from '../../../store/approvalStore';
 
 vi.mock('../../../store/approvalStore', () => ({
@@ -653,6 +653,32 @@ describe('writeHandlers', () => {
 			expect(text).toContain('File was modified while waiting for approval');
 			// 원래 내용이 보존되어야 함
 			expect(mockFiles.get('test.md')?.content).toBe('Externally modified content in the background!');
+		});
+
+		it('모바일에서 승인 요청 직전에만 revealLeaf를 호출해 인라인 diff를 노출하고 완료 후에는 호출하지 않는다', async () => {
+			const origIsMobile = Platform.isMobile;
+			(Platform as { isMobile: boolean }).isMobile = true;
+			const revealLeaf = vi.fn().mockResolvedValue(undefined);
+			(ctx.plugin.app.workspace as any).revealLeaf = revealLeaf;
+			vi.mocked(approvalManager.requestApproval).mockImplementation(async (_path, _cur, proposed) => {
+				// 승인 대기 시점에는 이미 revealLeaf가 1회 호출되어 있어야 함
+				expect(revealLeaf).toHaveBeenCalledTimes(1);
+				return { approved: true, content: proposed };
+			});
+
+			try {
+				const res = await patchNoteHandler({
+					path: 'test.md',
+					target: 'placeholder',
+					replacement: 'new-val',
+				}, ctx, pathGuard);
+
+				expect(res.isError).toBeFalsy();
+				// 쓰기 완료 후에는 멀티파일 연속 작업을 가리지 않도록 추가 revealLeaf를 호출하지 않음
+				expect(revealLeaf).toHaveBeenCalledTimes(1);
+			} finally {
+				(Platform as { isMobile: boolean }).isMobile = origIsMobile;
+			}
 		});
 	});
 

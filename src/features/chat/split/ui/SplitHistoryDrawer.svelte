@@ -15,6 +15,7 @@
 	} from "../../../../shared/svgIcons";
 	import type { SplitSessionSummary } from "../../../../shared/types/splitChat.types";
 	import { formatDate } from "../../../../shared/utils/dateUtils";
+	import { isImeComposingEvent } from "../../../../shared/utils/imeUtils";
 	import { normalizeError } from "../../../../shared/utils/errorUtils";
 	import type { SplitChatController } from "../splitChatController";
 
@@ -237,6 +238,7 @@
 								onkeydown={(e) => {
 									e.stopPropagation();
 									if (e.key === "Enter") {
+										if (isImeComposingEvent(e)) return;
 										e.preventDefault();
 										void saveRename(session.id);
 									} else if (e.key === "Escape") {
@@ -425,6 +427,11 @@
 		opacity: 0.92;
 	}
 
+	.lumina-split-drawer__new-btn:focus-visible {
+		outline: 2px solid var(--interactive-accent);
+		outline-offset: -2px;
+	}
+
 	.lumina-split-drawer__search-box {
 		display: flex;
 		align-items: center;
@@ -542,6 +549,7 @@
 	}
 
 	.lumina-split-drawer__item:hover .lumina-split-drawer__actions,
+	.lumina-split-drawer__item:focus-within .lumina-split-drawer__actions,
 	:global(.is-mobile) .lumina-split-drawer__item .lumina-split-drawer__actions {
 		opacity: 1;
 	}

@@ -1,5 +1,5 @@
 import { StateField, StateEffect, RangeSetBuilder } from '@codemirror/state';
-import { EditorView, Decoration, WidgetType, ViewPlugin, ViewUpdate } from '@codemirror/view';
+import { EditorView, Decoration, WidgetType, ViewPlugin, ViewUpdate, showPanel, type Panel } from '@codemirror/view';
 import type { DecorationSet } from '@codemirror/view';
 import { editorInfoField, MarkdownView } from 'obsidian';
 import type { App } from 'obsidian';
@@ -48,24 +48,43 @@ class DiffAddedWidget extends WidgetType {
 }
 
 /**
+ * 모바일 탭 시 에디터 포커스 이동 및 가상 키보드 팝업을 방지하기 위해
+ * 버튼의 pointerdown/mousedown 기본 동작과 이벤트 전파를 차단합니다.
+ */
+function preventEditorFocusOnPress(el: HTMLElement): void {
+	const handler = (e: Event) => {
+		e.preventDefault();
+		e.stopPropagation();
+	};
+	el.addEventListener('pointerdown', handler);
+	el.addEventListener('mousedown', handler);
+}
+
+/**
  * Per-chunk Accept/Reject buttons shown inline in the editor,
  * so users can review diffs and decide without switching to chat.
  */
 class DiffActionWidget extends WidgetType {
 	constructor(public requestId: string, public chunkId: string) { super(); }
+	ignoreEvent(): boolean {
+		return true;
+	}
 	toDOM() {
 		const div = createDiv({ cls: 'lumina-diff-action-widget' });
+		preventEditorFocusOnPress(div);
 		
 		const rejectBtn = div.createEl('button', {
 			cls: 'lumina-diff-btn reject',
 			text: `✕ ${t('common.reject')}`,
 		});
+		preventEditorFocusOnPress(rejectBtn);
 		rejectBtn.onclick = () => approvalManager.rejectChunk(this.requestId, this.chunkId);
 		
 		const acceptBtn = div.createEl('button', {
 			cls: 'lumina-diff-btn accept',
 			text: `✓ ${t('uiMessages.actionApproval.accept')}`,
 		});
+		preventEditorFocusOnPress(acceptBtn);
 		acceptBtn.onclick = () => approvalManager.acceptChunk(this.requestId, this.chunkId);
 		
 		return div;
@@ -73,61 +92,82 @@ class DiffActionWidget extends WidgetType {
 }
 
 /**
- * Action bar at the top of the editor with Accept All / Reject All buttons
- * and an optional notice to switch to Source Mode when table diffs are present.
+ * 에디터 상단 고정 패널(showPanel)에 렌더링되는 모두 수락/모두 거부 배너 DOM을 생성합니다.
+ * 긴 문서 하단 편집 시에도 항상 노출되며, 표 변경 시 소스 모드 전환 안내를 포함합니다.
  */
-class DiffBannerWidget extends WidgetType {
-	constructor(
-		public requestId: string,
-		public hasTableChanges: boolean = false,
-		public app?: App,
-		public filePath?: string
-	) { super(); }
-	toDOM(view?: EditorView) {
-		const div = createDiv({ cls: 'lumina-diff-banner' });
-		
-		const rejectBtn = div.createEl('button', { cls: 'lumina-diff-banner-btn reject', text: t('uiMessages.actionApproval.rejectAll') });
-		rejectBtn.onclick = () => approvalManager.rejectAll(this.requestId);
-		
-		const acceptBtn = div.createEl('button', { cls: 'lumina-diff-banner-btn accept', text: t('uiMessages.actionApproval.acceptAll') });
-		acceptBtn.onclick = () => approvalManager.acceptAll(this.requestId);
+function buildDiffBannerDom(
+	request: ApprovalRequest,
+	view: EditorView,
+): HTMLElement {
+	const hasTableChanges = Boolean(request.chunks.some((c) => c.isTable));
+	const editorInfo = view.state.field(editorInfoField, false) as
+		| { app?: App; file?: { path: string } }
+		| null
+		| undefined;
+	const app = editorInfo?.app;
+	const filePath = request.filePath;
 
-		const isSourceMode = Boolean(
-			view?.dom?.closest?.('.markdown-source-view') && !view.dom.closest('.is-live-preview'),
-		);
+	const div = createDiv({ cls: 'lumina-diff-banner' });
+	preventEditorFocusOnPress(div);
 
-		if (this.hasTableChanges && !isSourceMode) {
-			const notice = div.createDiv({ cls: 'lumina-diff-banner-table-notice' });
-			notice.createSpan({
-				cls: 'lumina-diff-banner-table-text',
-				text: t('uiMessages.actionApproval.tableNotice') || '📊 Table modifications detected.'
+	const rejectBtn = div.createEl('button', {
+		cls: 'lumina-diff-banner-btn reject',
+		text: t('uiMessages.actionApproval.rejectAll'),
+	});
+	preventEditorFocusOnPress(rejectBtn);
+	rejectBtn.onclick = () => approvalManager.rejectAll(request.id);
+
+	const acceptBtn = div.createEl('button', {
+		cls: 'lumina-diff-banner-btn accept',
+		text: t('uiMessages.actionApproval.acceptAll'),
+	});
+	preventEditorFocusOnPress(acceptBtn);
+	acceptBtn.onclick = () => approvalManager.acceptAll(request.id);
+
+	const isSourceMode = Boolean(
+		view.dom?.closest?.('.markdown-source-view') && !view.dom.closest('.is-live-preview'),
+	);
+
+	if (hasTableChanges && !isSourceMode) {
+		const notice = div.createDiv({ cls: 'lumina-diff-banner-table-notice' });
+		notice.createSpan({
+			cls: 'lumina-diff-banner-table-text',
+			text: t('uiMessages.actionApproval.tableNotice') || '📊 Table modifications detected.',
+		});
+		if (app) {
+			const switchBtn = notice.createEl('button', {
+				cls: 'lumina-diff-banner-btn source-mode',
+				text: t('uiMessages.actionApproval.switchToSourceMode') || 'Switch to Source Mode',
 			});
-			if (this.app) {
-				const switchBtn = notice.createEl('button', {
-					cls: 'lumina-diff-banner-btn source-mode',
-					text: t('uiMessages.actionApproval.switchToSourceMode') || 'Switch to Source Mode'
-				});
-				switchBtn.onclick = (e) => {
-					e.preventDefault();
-					e.stopPropagation();
-					const activeView = this.app?.workspace.getActiveViewOfType(MarkdownView);
-					const leaves = this.app?.workspace.getLeavesOfType('markdown') ?? [];
-					for (const leaf of leaves) {
-						const view = leaf.view as MarkdownView;
-						if (view.file?.path === this.filePath || (activeView && view === activeView)) {
-							const state = view.getState();
-							state.mode = 'source';
-							state.source = true;
-							void view.setState(state, { history: false });
-							break;
-						}
+			preventEditorFocusOnPress(switchBtn);
+			switchBtn.onclick = (e) => {
+				e.preventDefault();
+				e.stopPropagation();
+				const activeView = app.workspace.getActiveViewOfType(MarkdownView);
+				const leaves = app.workspace.getLeavesOfType('markdown') ?? [];
+				for (const leaf of leaves) {
+					const mdView = leaf.view as MarkdownView;
+					if (mdView.file?.path === filePath || (activeView && mdView === activeView)) {
+						const state = mdView.getState();
+						state.mode = 'source';
+						state.source = true;
+						void mdView.setState(state, { history: false });
+						break;
 					}
-				};
-			}
+				}
+			};
 		}
-		
-		return div;
 	}
+
+	return div;
+}
+
+/** CM6 상단 고정 배너 패널 생성기 */
+function buildDiffBannerPanel(view: EditorView, request: ApprovalRequest): Panel {
+	return {
+		top: true,
+		dom: buildDiffBannerDom(request, view),
+	};
 }
 
 const removedLineDeco = Decoration.line({ class: 'lumina-diff-removed-line' });
@@ -184,22 +224,11 @@ export const diffDecorationField = StateField.define<DecorationSet>({
 
 				let docLine = 1;
 				const processedChunks = new Set<string>();
-				const hasTableChanges = Boolean(request.chunks.some(c => c.isTable));
-				const editorInfo = tr.state.field(editorInfoField, false) as { app?: App; file?: { path: string } } | null | undefined;
 				const inlineMaps = buildInlineMap(request.allChanges);
 				/** 추가 변경 인덱스별로 삭제 줄에 병합 완료된 추가 줄 인덱스 */
 				const mergedAddedLines = new Map<number, Set<number>>();
 
 				try {
-					// Add banner widget at the very top of the document
-					if (doc.length > 0) {
-						builder.add(0, 0, Decoration.widget({
-							widget: new DiffBannerWidget(request.id, hasTableChanges, editorInfo?.app, request.filePath),
-							block: true,
-							side: -10
-						}));
-					}
-
 					for (let changeIdx = 0; changeIdx < request.allChanges.length; changeIdx++) {
 						const change = request.allChanges[changeIdx];
 						const lines = change.value.split('\n');
@@ -393,4 +422,26 @@ export const diffStorePlugin = ViewPlugin.fromClass(class {
 	}
 });
 
-export const inlineDiffExtension = [diffDecorationField, diffStorePlugin];
+/**
+ * 에디터 상단 고정 배너 패널(Accept All / Reject All)을 제어하는 상태 필드.
+ * 문서가 비어 있거나 스크롤 위치가 하단일 때도 배너를 상단에 유지합니다.
+ */
+export const diffBannerField = StateField.define<ApprovalRequest | null>({
+	create() {
+		return null;
+	},
+	update(value, tr) {
+		for (const e of tr.effects) {
+			if (e.is(setDiffs)) {
+				return e.value;
+			}
+		}
+		return value;
+	},
+	provide: (f) =>
+		showPanel.from(f, (req) =>
+			req ? (view) => buildDiffBannerPanel(view, req) : null,
+		),
+});
+
+export const inlineDiffExtension = [diffDecorationField, diffBannerField, diffStorePlugin];

@@ -8,6 +8,7 @@ import type { PathGuard } from '../../pathGuard';
 import { createBackup } from '../../../../../features/backup/backupManager';
 import { approvalManager } from '../../../../store/approvalStore';
 import type { ActionType } from '../../../../store/approvalStore';
+import { revealLeafOnMobile } from '../../../../../shared/utils/workspaceNavUtils';
 
 export const DEFAULT_REJECTION_MESSAGE = 'User explicitly rejected the change. DO NOT retry this action. Acknowledge the rejection and ask the user how to proceed.';
 
@@ -19,7 +20,11 @@ export const getRejectionResult = (message: string): ToolResult => ({
 	content: [{ type: 'text', text: message }]
 });
 
-async function openFileInWorkspace(app: App, path: string) {
+async function openFileInWorkspace(
+	app: App,
+	path: string,
+	options?: { revealOnMobile?: boolean },
+) {
 	const file = app.vault.getAbstractFileByPath(path);
 	if (file instanceof TFile) {
 		const leaves = app.workspace.getLeavesOfType('markdown');
@@ -27,11 +32,17 @@ async function openFileInWorkspace(app: App, path: string) {
 			const view = leaf.view as { file?: { path?: string } };
 			if (view.file?.path === path) {
 				app.workspace.setActiveLeaf(leaf, { focus: true });
+				if (options?.revealOnMobile) {
+					await revealLeafOnMobile(app.workspace, leaf);
+				}
 				return;
 			}
 		}
 		const leaf = app.workspace.getLeaf('tab');
 		await leaf.openFile(file);
+		if (options?.revealOnMobile) {
+			await revealLeafOnMobile(app.workspace, leaf);
+		}
 	}
 }
 
@@ -115,9 +126,8 @@ export const safeModifyFile = async (
 			content: [{ type: 'text', text: `Writing to hidden or configuration paths is not allowed: ${path}` }],
 		};
 	}
-	// Open and focus the target file before asking for approval,
-	// so the diff decorations are visible in the editor.
-	await openFileInWorkspace(ctx.plugin.app, path);
+	// 승인 요청 전에 대상 파일을 열고 모바일에서는 드로어를 닫아 인라인 diff를 바로 보여줍니다.
+	await openFileInWorkspace(ctx.plugin.app, path, { revealOnMobile: true });
 
 	const result = await approvalManager.requestApproval(
 		path,

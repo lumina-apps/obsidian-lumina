@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
-import { MarkdownRenderer, TFile, type WorkspaceLeaf } from 'obsidian';
+import { MarkdownRenderer, Platform, TFile, type App, type WorkspaceLeaf } from 'obsidian';
 import type LuminaPlugin from '../../../main';
 import {
 	resetEntitlementState,
@@ -18,6 +18,7 @@ import { VaultMarkdownSuggestModal } from '../../../shared/utils/vaultMarkdownSu
 import VoicePostActionBar from '../ui/VoicePostActionBar.svelte';
 import VoiceRecorderPill from '../ui/VoiceRecorderPill.svelte';
 import { VoiceStudioView } from '../ui/VoiceStudioView';
+import { VoiceOverlayController } from '../voiceOverlayController';
 
 function createMockLeaf(): { leaf: WorkspaceLeaf; detach: ReturnType<typeof vi.fn> } {
 	const detach = vi.fn();
@@ -2454,6 +2455,134 @@ describe('VoiceStudioView', () => {
 		} finally {
 			await view.onClose();
 			view.contentEl.remove();
+		}
+	});
+
+	it('VoiceRecorderPill은 녹음 중 접기/펼치기 토글을 지원하고 오류/처리 중에는 자동 펼침한다', () => {
+		const host = document.createElement('div');
+		document.body.appendChild(host);
+		patchVoiceState({
+			status: 'recording',
+			isStudioVisible: false,
+			captionsEnabled: true,
+			elapsedSec: 12,
+		});
+
+		const mounted = mount(VoiceRecorderPill, {
+			target: host,
+			props: {
+				manager: {
+					setTemplateId: vi.fn(),
+					setCaptionsEnabled: vi.fn(),
+					openStudioView: vi.fn(),
+					pauseRecording: vi.fn(),
+					resumeRecording: vi.fn(),
+					stopAndProcess: vi.fn(),
+					cancelRecording: vi.fn(),
+				} as never,
+			},
+		});
+		try {
+			flushSync();
+			expect(host.querySelector('.lumina-voice-captions')).not.toBeNull();
+			expect(host.querySelector('.lumina-voice-pill--collapsed')).toBeNull();
+
+			const collapseBtn = host.querySelector<HTMLButtonElement>('[data-voice-action="collapse"]');
+			expect(collapseBtn).not.toBeNull();
+			collapseBtn!.click();
+			flushSync();
+
+			expect(host.querySelector('.lumina-voice-pill--collapsed')).not.toBeNull();
+			expect(host.querySelector('.lumina-voice-captions')).toBeNull();
+			expect(host.querySelector('.lumina-voice-mobile-hint')).toBeNull();
+
+			const expandBtn = host.querySelector<HTMLButtonElement>('[data-voice-action="expand"]');
+			expect(expandBtn).not.toBeNull();
+			expandBtn!.click();
+			flushSync();
+
+			expect(host.querySelector('.lumina-voice-pill--collapsed')).toBeNull();
+			expect(host.querySelector('.lumina-voice-captions')).not.toBeNull();
+
+			// 다시 접은 뒤 처리 중 상태로 전환하면 자동 펼침
+			host.querySelector<HTMLButtonElement>('[data-voice-action="collapse"]')?.click();
+			flushSync();
+			expect(host.querySelector('.lumina-voice-pill--collapsed')).not.toBeNull();
+
+			patchVoiceState({ status: 'processing' });
+			flushSync();
+			expect(host.querySelector('.lumina-voice-pill--collapsed')).toBeNull();
+			expect(host.querySelector('.lumina-voice-pill--processing')).not.toBeNull();
+		} finally {
+			void unmount(mounted);
+			host.remove();
+		}
+	});
+
+	it('VoiceOverlayController는 모바일 키보드 높이 변화를 오버레이 루트에 반영하고 unmount 시 정리한다', () => {
+		const origIsMobile = Platform.isMobile;
+		const origVv = window.visualViewport;
+		const origInnerHeight = window.innerHeight;
+		const vvListeners: Record<string, Set<EventListener>> = { resize: new Set(), scroll: new Set() };
+		const mockVv = {
+			height: 800,
+			offsetTop: 0,
+			addEventListener: (type: string, cb: EventListener) => {
+				vvListeners[type] = vvListeners[type] ?? new Set();
+				vvListeners[type].add(cb);
+			},
+			removeEventListener: (type: string, cb: EventListener) => {
+				vvListeners[type]?.delete(cb);
+			},
+		};
+		(Platform as { isMobile: boolean }).isMobile = true;
+		Object.defineProperty(window, 'innerHeight', {
+			configurable: true,
+			writable: true,
+			value: 800,
+		});
+		Object.defineProperty(window, 'visualViewport', {
+			configurable: true,
+			writable: true,
+			value: mockVv,
+		});
+
+		const mockApp = {
+			workspace: { getLeavesOfType: () => [] },
+			vault: {},
+		} as unknown as App;
+		const controller = new VoiceOverlayController(mockApp, {} as never, () => false);
+
+		try {
+			patchVoiceState({ status: 'recording', isStudioVisible: false });
+			controller.ensureOverlayMounted();
+
+			const root = document.querySelector<HTMLElement>('.lumina-voice-overlay-root');
+			expect(root).not.toBeNull();
+			expect(root?.classList.contains('is-keyboard-open')).toBe(false);
+			expect(root?.style.getPropertyValue('--lumina-voice-keyboard-offset')).toBe('0px');
+
+			mockVv.height = 500;
+			vvListeners.resize.forEach((fn) => fn(new Event('resize')));
+			expect(root?.classList.contains('is-keyboard-open')).toBe(true);
+			expect(root?.style.getPropertyValue('--lumina-voice-keyboard-offset')).toBe('300px');
+
+			controller.unmountOverlay();
+			expect(vvListeners.resize.size).toBe(0);
+			expect(document.querySelector('.lumina-voice-overlay-root')).toBeNull();
+		} finally {
+			controller.unmountOverlay();
+			(Platform as { isMobile: boolean }).isMobile = origIsMobile;
+			Object.defineProperty(window, 'innerHeight', {
+				configurable: true,
+				writable: true,
+				value: origInnerHeight,
+			});
+			Object.defineProperty(window, 'visualViewport', {
+				configurable: true,
+				writable: true,
+				value: origVv,
+			});
 		}
 	});
 });

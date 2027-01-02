@@ -15,6 +15,11 @@ import {
 	extractMarkdownFileFromLeaf,
 	resolveActiveMarkdownFile,
 } from '../../shared/utils/workspaceNavUtils';
+import {
+	KEYBOARD_OPEN_THRESHOLD_PX,
+	getVisibleViewportMetrics,
+	subscribeMobileViewportEvents,
+} from '../../shared/utils/mobileViewportUtils';
 import VoicePostActionBar from './ui/VoicePostActionBar.svelte';
 import VoiceRecorderPill from './ui/VoiceRecorderPill.svelte';
 import type { VoiceNoteManager } from './voiceManager';
@@ -57,6 +62,7 @@ export class VoiceOverlayController {
 	private activeLeafChangeRef: EventRef | null = null;
 	private fileOpenRef: EventRef | null = null;
 	private unsubVoiceStore: (() => void) | null = null;
+	private unsubscribeMobileViewport: (() => void) | null = null;
 	private lastReviewTargetPath: string | null = null;
 
 	constructor(app: App, manager: VoiceNoteManager, isDestroyed: () => boolean) {
@@ -233,7 +239,29 @@ export class VoiceOverlayController {
 				target: this.reviewHostEl,
 				props: { manager: this.manager },
 			});
+
+			if (Platform.isMobile && !this.unsubscribeMobileViewport) {
+				this.syncMobileKeyboardOffset();
+				this.unsubscribeMobileViewport = subscribeMobileViewportEvents(
+					() => {
+						this.syncMobileKeyboardOffset();
+					},
+					{ observeRootStyle: true },
+				);
+			}
 		}
+	}
+
+	/** 모바일 가상 키보드 높이를 측정해 오버레이 루트의 위치 CSS 변수와 클래스를 갱신합니다. */
+	private syncMobileKeyboardOffset(): void {
+		if (!this.overlayContainerEl || !Platform.isMobile) return;
+		const { keyboardHeight } = getVisibleViewportMetrics();
+		const isKeyboardOpen = keyboardHeight >= KEYBOARD_OPEN_THRESHOLD_PX;
+		this.overlayContainerEl.classList.toggle('is-keyboard-open', isKeyboardOpen);
+		this.overlayContainerEl.style.setProperty(
+			'--lumina-voice-keyboard-offset',
+			`${isKeyboardOpen ? keyboardHeight : 0}px`,
+		);
 	}
 
 	/**
@@ -252,6 +280,8 @@ export class VoiceOverlayController {
 	 * 마운트된 오버레이 컴포넌트와 DOM 컨테이너를 즉시 정리합니다.
 	 */
 	unmountOverlay(): void {
+		this.unsubscribeMobileViewport?.();
+		this.unsubscribeMobileViewport = null;
 		if (this.mountedPill) {
 			try {
 				void unmount(this.mountedPill);

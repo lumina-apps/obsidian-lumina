@@ -59,7 +59,7 @@
 	const isAtProSlotLimit = $derived(isPro && slotCount >= maxSlots);
 </script>
 
-<div class="lumina-split-header">
+<div class="lumina-split-header" data-ignore-swipe="true">
 	<div class="lumina-split-header__left">
 		<button
 			type="button"
@@ -293,6 +293,11 @@
 		background: var(--background-modifier-hover);
 	}
 
+	.lumina-split-header__seg-btn:focus-visible {
+		outline: 2px solid var(--interactive-accent);
+		outline-offset: 1px;
+	}
+
 	.lumina-split-header__seg-btn.is-active {
 		color: var(--text-on-accent);
 		background: var(--interactive-accent);
@@ -325,6 +330,11 @@
 		cursor: pointer;
 		transition: all 0.15s ease;
 		white-space: nowrap;
+	}
+
+	.lumina-split-header__add-btn:focus-visible {
+		outline: 2px solid var(--interactive-accent);
+		outline-offset: 1px;
 	}
 
 	.lumina-split-header__rag-btn {

@@ -4,6 +4,10 @@ import { Platform, Scope } from 'obsidian';
 import type LuminaPlugin from '../../../main';
 import type { QuickAction } from '../../../shared/types/settings.types';
 import {
+	getVisibleViewportMetrics,
+	subscribeMobileViewportEvents,
+} from '../../../shared/utils/mobileViewportUtils';
+import {
 	closePromptBarEffect,
 	sessionPromptBarModeMap,
 	sessionPromptBarModelMap,
@@ -45,6 +49,9 @@ export class PromptBarTooltipView implements TooltipView {
 	private mountTimerId: number | null = null;
 	private outsideListenerTimerId: number | null = null;
 	private focusTimerId: number | null = null;
+	private viewportSettleTimerId: number | null = null;
+	private viewportLateSettleTimerId: number | null = null;
+	private unsubscribeViewport: (() => void) | null = null;
 
 	private isComposing = false;
 	private destroyed = false;
@@ -76,8 +83,11 @@ export class PromptBarTooltipView implements TooltipView {
 	}
 
 	private bindEvents(): void {
-		// 툴팁 내부 마우스다운 시 에디터 포커스 탈취·선택 변경 방지
+		// 툴팁 내부 마우스다운/포인터다운 시 에디터 포커스 탈취·선택 변경 방지
 		this.dom.addEventListener('mousedown', (e) => {
+			e.stopPropagation();
+		});
+		this.dom.addEventListener('pointerdown', (e) => {
 			e.stopPropagation();
 		});
 
@@ -201,7 +211,23 @@ export class PromptBarTooltipView implements TooltipView {
 			this.refs.textareaEl.focus();
 			const len = this.refs.textareaEl.value.length;
 			this.refs.textareaEl.setSelectionRange(len, len);
+			if (Platform.isMobile) {
+				this.updateMobileViewportBounds();
+				this.scheduleMobileViewportSettle();
+			}
 		}, 0);
+
+		if (Platform.isMobile) {
+			this.updateMobileViewportBounds();
+			this.unsubscribeViewport = subscribeMobileViewportEvents(
+				() => {
+					if (this.destroyed) return;
+					this.updateMobileViewportBounds();
+					this.scheduleMobileViewportSettle();
+				},
+				{ observeRootStyle: true },
+			);
+		}
 
 		// 열기 클릭 이벤트 버블링 이후 바깥 클릭 감지 등록
 		this.outsidePointerHandler = (e: PointerEvent) => {
@@ -273,6 +299,17 @@ export class PromptBarTooltipView implements TooltipView {
 			window.clearTimeout(this.focusTimerId);
 			this.focusTimerId = null;
 		}
+		if (this.viewportSettleTimerId !== null) {
+			window.clearTimeout(this.viewportSettleTimerId);
+			this.viewportSettleTimerId = null;
+		}
+		if (this.viewportLateSettleTimerId !== null) {
+			window.clearTimeout(this.viewportLateSettleTimerId);
+			this.viewportLateSettleTimerId = null;
+		}
+		this.unsubscribeViewport?.();
+		this.unsubscribeViewport = null;
+		this.dom.style.removeProperty('--lumina-promptbar-max-height');
 		this.actionRunner.destroy();
 		if (this.outsidePointerHandler) {
 			document.removeEventListener('pointerdown', this.outsidePointerHandler, true);
@@ -291,6 +328,39 @@ export class PromptBarTooltipView implements TooltipView {
 
 	private getState(): PromptBarInternalState | null {
 		return this.view.state.field(this.field, false)?.state ?? null;
+	}
+
+	/** 모바일 가상 키보드 높이에 맞춰 프롬프트 바 최대 높이를 갱신하고 CM6 툴팁 위치 재측정을 요청한다. */
+	private updateMobileViewportBounds(): void {
+		if (this.destroyed || !Platform.isMobile) return;
+		const metrics = getVisibleViewportMetrics();
+		const visibleHeight = Math.max(0, metrics.visibleBottom - metrics.viewportOffsetTop);
+		const fallbackHeight = typeof window !== 'undefined' ? window.innerHeight || 0 : 0;
+		const effectiveHeight = visibleHeight > 0 ? visibleHeight : fallbackHeight;
+		if (effectiveHeight > 0) {
+			const maxHeight = Math.max(160, Math.floor(effectiveHeight - 24));
+			this.dom.style.setProperty('--lumina-promptbar-max-height', `${maxHeight}px`);
+		}
+		this.view.requestMeasure();
+	}
+
+	/** 모바일 키보드 열림/닫힘 애니메이션 종료 시점에 툴팁 높이·위치를 재보정한다. */
+	private scheduleMobileViewportSettle(): void {
+		if (this.viewportSettleTimerId !== null) {
+			window.clearTimeout(this.viewportSettleTimerId);
+		}
+		this.viewportSettleTimerId = window.setTimeout(() => {
+			this.viewportSettleTimerId = null;
+			this.updateMobileViewportBounds();
+		}, 180);
+
+		if (this.viewportLateSettleTimerId !== null) {
+			window.clearTimeout(this.viewportLateSettleTimerId);
+		}
+		this.viewportLateSettleTimerId = window.setTimeout(() => {
+			this.viewportLateSettleTimerId = null;
+			this.updateMobileViewportBounds();
+		}, 360);
 	}
 
 	private autoResizeTextarea = (): void => {

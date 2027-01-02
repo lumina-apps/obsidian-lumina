@@ -363,6 +363,7 @@
         "categoryTitle": "Selecionar tipo de contexto",
         "urlInputPlaceholder": "Inserir URL (ex. https://...)",
         "urlInputPrompt": "Pressione Enter para adicionar URL",
+        "urlInputInvalid": "Insira uma URL http(s) válida.",
         "includeNote": "Incluir Nota",
         "excludeNote": "Excluir Nota",
         "activeNoteNone": "Sem nota ativa",
@@ -954,7 +955,9 @@
     "openSettings": "Abrir configurações",
     "retry": "Tentar novamente",
     "insertVarTooltip": "Clique para inserir",
-    "templateSaved": "Modelo salvo: {{path}}"
+    "templateSaved": "Modelo salvo: {{path}}",
+    "collapse": "Recolher",
+    "expand": "Expandir"
   },
   "discovery": {
     "tabName": "Descoberta Inteligente",

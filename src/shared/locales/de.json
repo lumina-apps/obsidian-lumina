@@ -363,6 +363,7 @@
         "categoryTitle": "Kontexttyp auswählen",
         "urlInputPlaceholder": "URL eingeben (z. B. https://...)",
         "urlInputPrompt": "Enter drücken, um URL hinzuzufügen",
+        "urlInputInvalid": "Bitte gib eine gültige http(s)-URL ein.",
         "includeNote": "Notiz einschließen",
         "excludeNote": "Notiz ausschließen",
         "activeNoteNone": "Keine Notiz",
@@ -954,7 +955,9 @@
     "openSettings": "Einstellungen öffnen",
     "retry": "Erneut versuchen",
     "insertVarTooltip": "Zum Einfügen klicken",
-    "templateSaved": "Vorlage gespeichert: {{path}}"
+    "templateSaved": "Vorlage gespeichert: {{path}}",
+    "collapse": "Einklappen",
+    "expand": "Ausklappen"
   },
   "discovery": {
     "tabName": "Smart Discovery",

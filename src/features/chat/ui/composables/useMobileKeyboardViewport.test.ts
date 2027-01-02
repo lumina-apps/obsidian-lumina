@@ -339,9 +339,45 @@ describe("useMobileKeyboardViewport", () => {
 
 		expect(viewContent.classList.contains("is-keyboard-open")).toBe(true);
 		expect(container.style.getPropertyValue("--lumina-keyboard-offset")).toBe("300px");
+		expect(container.style.getPropertyValue("--lumina-popup-max-height")).toBe("280px");
 
 		ctrl.destroy();
 		expect(viewContent.classList.contains("is-keyboard-open")).toBe(false);
+		expect(container.style.getPropertyValue("--lumina-popup-max-height")).toBe("");
 		viewContent.remove();
+	});
+
+	it("입력창 상단 가용 공간이 좁을 때 --lumina-popup-max-height를 가용 높이 안으로 제한한다", () => {
+		const container = document.createElement("div");
+		const textarea = document.createElement("textarea");
+		container.appendChild(textarea);
+		document.body.appendChild(container);
+
+		vi.spyOn(container, "getBoundingClientRect").mockReturnValue({
+			top: 210,
+			bottom: 290,
+			left: 0,
+			right: 390,
+			width: 390,
+			height: 80,
+			x: 0,
+			y: 210,
+			toJSON: () => ({}),
+		});
+
+		const ctrl = setupMobileKeyboardViewport({
+			getContainerEl: () => container,
+			getInputEl: () => textarea,
+		});
+
+		mockViewport.offsetTop = 20;
+		mockViewport.height = 420;
+		ctrl.update();
+
+		// availableAbove = 210 - 20 = 190 -> max-height = 190 - 16 = 174px
+		expect(container.style.getPropertyValue("--lumina-popup-max-height")).toBe("174px");
+
+		ctrl.destroy();
+		container.remove();
 	});
 });

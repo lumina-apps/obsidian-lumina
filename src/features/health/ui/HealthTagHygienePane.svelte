@@ -18,6 +18,7 @@
 	import BatchDiffPreview from "../../../shared/ui/BatchDiffPreview.svelte";
 	import { normalizeError } from "../../../shared/utils/errorUtils";
 	import { icon } from "../../../shared/utils/iconAction";
+	import { isImeComposingEvent } from "../../../shared/utils/imeUtils";
 	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
 	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
 	import {
@@ -520,6 +521,7 @@
 						bind:value={newRequiredKeyInput}
 						onkeydown={(e) => {
 							if (e.key === "Enter") {
+								if (isImeComposingEvent(e)) return;
 								e.preventDefault();
 								handleAddRequiredKey();
 							}

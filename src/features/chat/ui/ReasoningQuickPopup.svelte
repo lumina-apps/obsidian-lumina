@@ -177,6 +177,11 @@
 		background: var(--background-modifier-hover);
 	}
 
+	.lumina-reasoning-popup__btn-settings:focus-visible {
+		outline: 2px solid var(--interactive-accent);
+		outline-offset: 1px;
+	}
+
 	.lumina-reasoning-popup__btn-settings :global(svg) {
 		width: 14px;
 		height: 14px;

@@ -185,10 +185,24 @@ export async function requestUrlWithAbort(params: RequestUrlParam, signal?: Abor
 	}
 
 	const createMobileHttpError = (res: RequestUrlResponse): Error => {
-		const parsedJson: unknown = res.json;
+		let responseText: string | undefined;
+		try {
+			responseText = res.text;
+		} catch {
+			responseText = undefined;
+		}
+
+		// Obsidian의 res.json getter는 비-JSON 본문(HTML/빈 응답 등)에서 동기 SyntaxError를 던지므로 안전하게 평가
+		let parsedJson: unknown;
+		try {
+			parsedJson = res.json;
+		} catch {
+			parsedJson = undefined;
+		}
+
 		return Object.assign(new Error(`Request failed, status ${res.status}`), {
 			status: res.status,
-			text: res.text,
+			text: responseText,
 			json: parsedJson,
 			headers: res.headers,
 		});

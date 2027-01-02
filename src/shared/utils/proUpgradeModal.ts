@@ -1,6 +1,10 @@
-import { App, Modal, Notice, setIcon } from 'obsidian';
+import { App, Modal, Notice, Platform, setIcon } from 'obsidian';
 import { t } from '../locales/helpers';
 import type { ProFeatureId, ProLicenseUiHandlers } from '../types/entitlement.types';
+import {
+	getVisibleViewportMetrics,
+	subscribeMobileViewportEvents,
+} from './mobileViewportUtils';
 
 /** 업그레이드 모달 닫기 후 재오픈을 토스트로 완화하는 쿨다운 기간 (5분) */
 export const PRO_MODAL_COOLDOWN_MS = 5 * 60 * 1000;
@@ -61,6 +65,8 @@ export class ProUpgradeModal extends Modal {
 	private reasonMessage?: string;
 	private activatedInModal = false;
 	private wasAlreadyActive = false;
+	private unsubscribeMobileViewport: (() => void) | null = null;
+	private mobileKeyInputEl: HTMLInputElement | null = null;
 
 	constructor(app: App, focusFeatureOrOptions?: ProFeatureId | ProUpgradeModalOptions) {
 		super(app);
@@ -412,6 +418,12 @@ export class ProUpgradeModal extends Modal {
 					autocomplete: 'off',
 				},
 			});
+			this.mobileKeyInputEl = keyInput;
+			if (Platform.isMobile) {
+				keyInput.addEventListener('focus', () => {
+					this.scrollKeyInputIntoView();
+				});
+			}
 			const activateBtn = inputRow.createEl('button', {
 				text: t('proUpgrade.activateBtn'),
 				cls: 'lumina-pro-upgrade-modal__activate-btn',
@@ -520,9 +532,51 @@ export class ProUpgradeModal extends Modal {
 		closeBtn.addEventListener('click', () => {
 			this.close();
 		});
+
+		// 모바일에서 가상 키보드가 올라올 때 모달 높이를 가시 영역에 맞추고 입력칸을 화면 안으로 스크롤합니다.
+		if (Platform.isMobile) {
+			this.syncMobileModalMaxHeight();
+			this.unsubscribeMobileViewport = subscribeMobileViewportEvents(
+				() => {
+					this.syncMobileModalMaxHeight();
+					if (
+						this.mobileKeyInputEl &&
+						typeof document !== 'undefined' &&
+						document.activeElement === this.mobileKeyInputEl
+					) {
+						this.scrollKeyInputIntoView();
+					}
+				},
+				{ observeRootStyle: true },
+			);
+		}
+	}
+
+	/** 모바일 가시 뷰포트 높이를 반영해 모달 최대 높이 CSS 변수를 갱신합니다. */
+	private syncMobileModalMaxHeight(): void {
+		const metrics = getVisibleViewportMetrics();
+		const visibleHeight = Math.max(0, metrics.visibleBottom - metrics.viewportOffsetTop);
+		const fallbackHeight = typeof window !== 'undefined' ? window.innerHeight || 0 : 0;
+		const effectiveHeight = visibleHeight > 0 ? visibleHeight : fallbackHeight;
+		if (effectiveHeight > 0) {
+			const maxHeight = Math.max(240, Math.floor(effectiveHeight - 24));
+			this.modalEl.style.setProperty('--lumina-pro-modal-max-height', `${maxHeight}px`);
+		}
+	}
+
+	/** 모바일 라이선스 입력창이 키보드 뒤에 가려지지 않도록 스크롤 위치를 보정합니다. */
+	private scrollKeyInputIntoView(): void {
+		const input = this.mobileKeyInputEl;
+		if (input && typeof input.scrollIntoView === 'function') {
+			input.scrollIntoView({ block: 'nearest' });
+		}
 	}
 
 	onClose(): void {
+		this.unsubscribeMobileViewport?.();
+		this.unsubscribeMobileViewport = null;
+		this.mobileKeyInputEl = null;
+		this.modalEl.style.removeProperty('--lumina-pro-modal-max-height');
 		// 활성화 성공이나 이미 활성 상태가 아닌 단순 닫기인 경우 쿨다운 시작
 		if (!this.activatedInModal && !this.wasAlreadyActive) {
 			lastDismissedAt = Date.now();

@@ -127,6 +127,12 @@
 		background-color: var(--background-modifier-hover);
 	}
 
+	.lumina-popup-selector__fav-btn:focus-visible {
+		opacity: 1;
+		outline: 2px solid var(--interactive-accent);
+		outline-offset: 1px;
+	}
+
 	.lumina-popup-selector__fav-btn.is-favorite {
 		opacity: 1;
 		color: var(--text-warning, #e5a00d);

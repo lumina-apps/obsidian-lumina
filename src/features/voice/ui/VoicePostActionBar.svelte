@@ -175,13 +175,17 @@
 		bottom: 24px;
 		left: 50%;
 		transform: translateX(-50%);
-		z-index: var(--layer-modal, 60);
+		z-index: calc(var(--layer-modal, 50) - 5);
 		max-width: calc(100vw - 24px);
 	}
 
 	.lumina-voice-review-wrap.is-mobile {
 		bottom: calc(64px + env(safe-area-inset-bottom, 0px));
 		max-width: min(680px, calc(100vw - 32px));
+	}
+
+	:global(.lumina-voice-overlay-root.is-keyboard-open) .lumina-voice-review-wrap.is-mobile {
+		bottom: calc(12px + var(--lumina-voice-keyboard-offset, 0px));
 	}
 
 	.lumina-voice-review-bar {

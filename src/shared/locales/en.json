@@ -363,6 +363,7 @@
         "categoryTitle": "Select Context Type",
         "urlInputPlaceholder": "Enter URL (e.g., https://...)",
         "urlInputPrompt": "Press Enter to add URL",
+        "urlInputInvalid": "Please enter a valid http(s) URL.",
         "includeNote": "Include Note",
         "excludeNote": "Exclude Note",
         "activeNoteNone": "No Active Note",
@@ -954,7 +955,9 @@
     "openSettings": "Open Settings",
     "retry": "Retry",
     "insertVarTooltip": "Click to insert",
-    "templateSaved": "Saved template: {{path}}"
+    "templateSaved": "Saved template: {{path}}",
+    "collapse": "Collapse",
+    "expand": "Expand"
   },
   "discovery": {
     "tabName": "Smart Discovery",

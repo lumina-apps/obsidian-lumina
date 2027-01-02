@@ -324,6 +324,11 @@
 		background-color: var(--background-secondary-alt);
 	}
 
+	.lumina-model-selector__trigger:focus-visible {
+		outline: 2px solid var(--interactive-accent);
+		outline-offset: 1px;
+	}
+
 	.lumina-model-selector__trigger-text {
 		overflow: hidden;
 		text-overflow: ellipsis;

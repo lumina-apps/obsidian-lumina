@@ -216,7 +216,7 @@ export async function openOrFocusMarkdownFile(
 
 	const leaf = options?.openInNewTab ? workspace.getLeaf('tab') : workspace.getLeaf(false);
 	await leaf?.openFile?.(file);
-	if (options?.openInNewTab && !options?.skipMobileReveal) {
+	if (!options?.skipMobileReveal) {
 		await revealLeafOnMobile(workspace, leaf);
 	}
 	return leaf ?? null;

@@ -39,6 +39,7 @@
 	let listEl: HTMLDivElement | null = $state(null);
 	let urlInputEl: HTMLInputElement | null = $state(null);
 	let urlText = $state("");
+	let urlError = $state("");
 
 	// Navigation state: 'categories' | 'items' | 'url_input'
 	let view = $state<"categories" | "items" | "url_input">("categories");
@@ -106,6 +107,7 @@
 			view = "url_input";
 			activeCategory = "url";
 			urlText = searchQuery;
+			urlError = "";
 			nav.resetIndex();
 			tick().then(() => urlInputEl?.focus());
 			return;
@@ -166,13 +168,18 @@
 				if (isValidUrl(withHttps)) {
 					targetUrl = withHttps;
 				} else {
+					urlError = $tStore("settings.chat.context.urlInputInvalid");
+					urlInputEl?.focus();
 					return;
 				}
 			} else {
+				urlError = $tStore("settings.chat.context.urlInputInvalid");
+				urlInputEl?.focus();
 				return;
 			}
 		}
 
+		urlError = "";
 		selectItem({
 			type: "url",
 			path: targetUrl,
@@ -187,6 +194,7 @@
 			submitUrl();
 		} else if (e.key === "Escape") {
 			e.preventDefault();
+			urlError = "";
 			view = "categories";
 			activeCategory = null;
 			onFocusTextarea?.();
@@ -367,7 +375,7 @@
 	{:else if view === 'url_input'}
 		<div class="lumina-context-selector__url-input-area">
 			<div class="lumina-popup-selector__header">
-				<button class="lumina-context-selector__back-btn" onclick={() => { view = 'categories'; activeCategory = null; }} type="button">
+				<button class="lumina-context-selector__back-btn" onclick={() => { urlError = ''; view = 'categories'; activeCategory = null; }} type="button">
 					<span use:icon={"arrow-left"}></span>
 					<span>{$tStore('common.back')}</span>
 				</button>
@@ -378,14 +386,28 @@
 					bind:this={urlInputEl}
 					type="url"
 					class="lumina-context-selector__url-input"
+					class:is-invalid={Boolean(urlError)}
+					aria-invalid={Boolean(urlError)}
 					bind:value={urlText}
 					placeholder={$tStore('settings.chat.context.urlInputPlaceholder')}
+					oninput={() => {
+						if (urlError) urlError = "";
+					}}
 					onkeydown={handleUrlKeydown}
 				/>
-				<button class="lumina-context-selector__url-submit" onclick={submitUrl} type="button" aria-label="Submit URL">
+				<button
+					class="lumina-context-selector__url-submit"
+					disabled={!urlText.trim()}
+					onclick={submitUrl}
+					type="button"
+					aria-label="Submit URL"
+				>
 					<span use:icon={"corner-down-right"}></span>
 				</button>
 			</div>
+			{#if urlError}
+				<div class="lumina-context-selector__url-error" role="alert">{urlError}</div>
+			{/if}
 			<div class="lumina-context-selector__url-hint">{$tStore('settings.chat.context.urlInputPrompt')}</div>
 		</div>
 	{/if}
@@ -416,6 +438,11 @@
 	.lumina-context-selector__back-btn:hover {
 		color: var(--text-normal);
 		background: var(--background-modifier-hover);
+	}
+
+	.lumina-context-selector__back-btn:focus-visible {
+		outline: 2px solid var(--interactive-accent);
+		outline-offset: 1px;
 	}
 
 	.lumina-context-selector__back-btn :global(svg) {
@@ -486,6 +513,11 @@
 		box-shadow: 0 0 0 1px var(--interactive-accent);
 	}
 
+	.lumina-context-selector__url-input.is-invalid {
+		border-color: var(--text-error);
+		box-shadow: 0 0 0 1px var(--text-error);
+	}
+
 	.lumina-context-selector__url-input::placeholder {
 		color: var(--text-muted);
 	}
@@ -509,9 +541,27 @@
 		background: var(--background-modifier-hover);
 	}
 
+	.lumina-context-selector__url-submit:focus-visible {
+		outline: 2px solid var(--interactive-accent);
+		outline-offset: 1px;
+	}
+
+	.lumina-context-selector__url-submit:disabled {
+		opacity: 0.4;
+		cursor: not-allowed;
+		color: var(--text-faint);
+		background: transparent;
+	}
+
 	.lumina-context-selector__url-submit :global(svg) {
 		width: 16px;
 		height: 16px;
+	}
+
+	.lumina-context-selector__url-error {
+		font-size: 11px;
+		color: var(--text-error);
+		padding: 0 12px 4px;
 	}
 
 	.lumina-context-selector__url-hint {

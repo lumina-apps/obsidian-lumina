@@ -9,6 +9,7 @@ import { ChatController } from './chatController';
 import {
 	resetChat,
 	getMessages,
+	messages,
 	isLoading,
 } from '../../core/store/chatStore';
 import { executeLlmCall } from './utils/llmExecutor';
@@ -141,6 +142,62 @@ describe('ChatController - Abort 가드', () => {
 
 		const assistantMsg = getMessages().find((m) => m.role === 'assistant');
 		expect(assistantMsg?.isStreaming).toBe(false);
+
+		ctrl.destroy();
+	});
+});
+
+describe('ChatController - editMessageAndResend 빈 본문 가드', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		resetChat();
+	});
+
+	afterEach(() => {
+		resetChat();
+	});
+
+	it('첨부파일 없는 메시지를 공백으로 수정하면 기존 대화를 절단하거나 전송하지 않는다', async () => {
+		const plugin = createMockPlugin();
+		const ctrl = new ChatController(plugin);
+		messages.set([
+			{ id: 'u1', role: 'user', content: 'first', timestamp: 1, attachments: [], isStreaming: false },
+			{ id: 'a1', role: 'assistant', content: 'reply', timestamp: 2, isStreaming: false },
+		]);
+
+		await ctrl.editMessageAndResend('u1', '   \n  ', 'p1', 'gpt-4o', undefined);
+
+		expect(getMessages()).toHaveLength(2);
+		expect(getMessages()[0].content).toBe('first');
+		expect(executeLlmCall).not.toHaveBeenCalled();
+
+		ctrl.destroy();
+	});
+
+	it('유효한 첨부파일이 있는 메시지는 본문이 비어도 재전송한다', async () => {
+		const plugin = createMockPlugin();
+		const ctrl = new ChatController(plugin);
+		vi.mocked(executeLlmCall).mockResolvedValueOnce({
+			fullResponse: 'ok',
+			tokenUsage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+			hasTokenLimitBeenHit: false,
+		});
+		messages.set([
+			{
+				id: 'u1',
+				role: 'user',
+				content: 'caption',
+				timestamp: 1,
+				attachments: [{ type: 'file', path: 'note.md', name: 'note.md' }],
+				isStreaming: false,
+			},
+			{ id: 'a1', role: 'assistant', content: 'reply', timestamp: 2, isStreaming: false },
+		]);
+
+		await ctrl.editMessageAndResend('u1', '   ', 'p1', 'gpt-4o', undefined);
+
+		expect(executeLlmCall).toHaveBeenCalledTimes(1);
+		expect(getMessages()[0].content).toBe('   ');
 
 		ctrl.destroy();
 	});

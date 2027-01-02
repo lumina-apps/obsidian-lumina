@@ -244,6 +244,11 @@
 		background: var(--background-modifier-hover);
 	}
 
+	.lumina-mcp-popup__btn-settings:focus-visible {
+		outline: 2px solid var(--interactive-accent);
+		outline-offset: 1px;
+	}
+
 	.lumina-mcp-popup__btn-settings :global(svg) {
 		width: 14px;
 		height: 14px;
@@ -302,6 +307,11 @@
 	.lumina-mcp-popup__advanced-toggle:hover {
 		color: var(--text-normal);
 		background: var(--background-modifier-hover);
+	}
+
+	.lumina-mcp-popup__advanced-toggle:focus-visible {
+		outline: 2px solid var(--interactive-accent);
+		outline-offset: -2px;
 	}
 	.lumina-mcp-popup__advanced-arrow {
 		display: inline-block;

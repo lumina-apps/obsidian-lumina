@@ -363,6 +363,7 @@
         "categoryTitle": "選擇上下文類型",
         "urlInputPlaceholder": "輸入網址（例：https://...）",
         "urlInputPrompt": "按 Enter 新增網址",
+        "urlInputInvalid": "請輸入有效的 http(s) URL。",
         "includeNote": "包含筆記",
         "excludeNote": "排除筆記",
         "activeNoteNone": "無目前筆記",
@@ -954,7 +955,9 @@
     "openSettings": "開啟設定",
     "retry": "重試",
     "insertVarTooltip": "點擊插入",
-    "templateSaved": "已儲存範本：{{path}}"
+    "templateSaved": "已儲存範本：{{path}}",
+    "collapse": "收合",
+    "expand": "展開"
   },
   "discovery": {
     "tabName": "智能探索",

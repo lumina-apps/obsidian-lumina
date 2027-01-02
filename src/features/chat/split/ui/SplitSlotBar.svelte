@@ -96,7 +96,7 @@
 		{:else if isCompact}
 			<!-- 좁은 화면/모바일: 상단 세그먼트 탭 + 활성 슬롯 모델 컨트롤 -->
 			<div class="lumina-split-slotbar__mobile">
-				<div class="lumina-split-slotbar__mobile-tabs">
+				<div class="lumina-split-slotbar__mobile-tabs" data-ignore-swipe="true">
 					{#each slots as slot (slot.slotId)}
 						{@const status = getSlotStatusDot(slot.slotId)}
 						<button
@@ -471,6 +471,11 @@
 		background: var(--background-modifier-hover);
 	}
 
+	.lumina-split-slotbar__temp-reset:focus-visible {
+		outline: 2px solid var(--interactive-accent);
+		outline-offset: 1px;
+	}
+
 	.lumina-split-slotbar__blind-banner {
 		display: flex;
 		align-items: center;
@@ -495,6 +500,11 @@
 		background: var(--interactive-accent);
 		color: var(--text-on-accent);
 		cursor: pointer;
+	}
+
+	.lumina-split-slotbar__reveal-btn:focus-visible {
+		outline: 2px solid var(--interactive-accent);
+		outline-offset: 1px;
 	}
 
 	.lumina-split-slotbar__mobile {
@@ -532,6 +542,11 @@
 		color: var(--text-normal);
 		border-color: var(--interactive-accent);
 		background: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-secondary));
+	}
+
+	.lumina-split-slotbar__mobile-tab:focus-visible {
+		outline: 2px solid var(--interactive-accent);
+		outline-offset: -2px;
 	}
 
 	.lumina-split-slotbar__dot {

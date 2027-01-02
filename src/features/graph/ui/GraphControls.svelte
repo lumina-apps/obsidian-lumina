@@ -187,6 +187,8 @@
 		top: 10px;
 		right: 10px;
 		width: 260px;
+		max-height: calc(100% - 20px);
+		overflow: hidden;
 		background: var(--background-secondary);
 		border: 1px solid var(--background-modifier-border);
 		border-radius: 8px;
@@ -232,6 +234,10 @@
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
+		flex: 1 1 auto;
+		min-height: 0;
+		overflow-y: auto;
+		overscroll-behavior: contain;
 	}
 
 	.lumina-graph-controls__segment {

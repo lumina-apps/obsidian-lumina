@@ -373,6 +373,7 @@ export interface TranslationSettingsChatContext {
   categoryTitle: string;
   urlInputPlaceholder: string;
   urlInputPrompt: string;
+  urlInputInvalid: string;
   includeNote: string;
   excludeNote: string;
   activeNoteNone: string;
@@ -1058,6 +1059,8 @@ export interface TranslationCommon {
   retry: string;
   insertVarTooltip: string;
   templateSaved: string;
+  collapse: string;
+  expand: string;
 }
 
 // discovery

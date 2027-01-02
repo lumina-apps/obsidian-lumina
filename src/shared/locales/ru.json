@@ -363,6 +363,7 @@
         "categoryTitle": "Выберите тип контекста",
         "urlInputPlaceholder": "Введите URL (напр. https://...)",
         "urlInputPrompt": "Нажмите Enter, чтобы добавить URL",
+        "urlInputInvalid": "Введите корректный http(s) URL.",
         "includeNote": "Включить заметку",
         "excludeNote": "Исключить заметку",
         "activeNoteNone": "Нет заметки",
@@ -954,7 +955,9 @@
     "openSettings": "Открыть настройки",
     "retry": "Повторить",
     "insertVarTooltip": "Нажмите, чтобы вставить",
-    "templateSaved": "Шаблон сохранён: {{path}}"
+    "templateSaved": "Шаблон сохранён: {{path}}",
+    "collapse": "Свернуть",
+    "expand": "Развернуть"
   },
   "discovery": {
     "tabName": "Умный поиск (Smart Discovery)",

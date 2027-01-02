@@ -363,6 +363,7 @@
         "categoryTitle": "选择上下文类型",
         "urlInputPlaceholder": "输入网址（例：https://...）",
         "urlInputPrompt": "按 Enter 添加网址",
+        "urlInputInvalid": "请输入有效的 http(s) URL。",
         "includeNote": "包含笔记",
         "excludeNote": "排除笔记",
         "activeNoteNone": "无当前笔记",
@@ -954,7 +955,9 @@
     "openSettings": "打开设置",
     "retry": "重试",
     "insertVarTooltip": "点击插入",
-    "templateSaved": "已保存模板：{{path}}"
+    "templateSaved": "已保存模板：{{path}}",
+    "collapse": "折叠",
+    "expand": "展开"
   },
   "discovery": {
     "tabName": "智能发现",

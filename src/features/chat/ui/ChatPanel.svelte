@@ -123,9 +123,7 @@
 		if (!scrollTimer) {
 			scrollTimer = window.setTimeout(() => {
 				scrollTimer = null;
-				if (!autoScroll.isUserScrolledUp) {
-					void autoScroll.scrollToBottom("instant");
-				}
+				void autoScroll.scrollToBottomIfPinned("instant");
 			}, 50);
 		}
 	});
@@ -340,6 +338,9 @@
 	async function executeStreamOperation(op: (signal: AbortSignal) => Promise<void>): Promise<void> {
 		const ac = new AbortController();
 		abortController = ac;
+		// 사용자가 새 전송·편집·재생성을 시작할 때 하단 고정 상태로 복귀
+		autoScroll.resetUserScrolledUp();
+		void autoScroll.scrollToBottom("instant");
 		try {
 			await op(ac.signal);
 		} catch (err: unknown) {
@@ -357,10 +358,9 @@
 			}
 		}
 		if (isDestroyed) return;
-		autoScroll.resetUserScrolledUp();
 		await tick();
 		if (isDestroyed) return;
-		await autoScroll.scrollToBottom("instant");
+		await autoScroll.scrollToBottomIfPinned("instant");
 	}
 
 	// ── Message Actions ───────────────────────────────────────────────────
@@ -675,9 +675,7 @@
 			onCompressContext={chatActions.compressContext}
 			toolActions={$accessibleLuminaTools}
 			onKeyboardOpen={() => {
-				if (!autoScroll.isUserScrolledUp) {
-					void autoScroll.scrollToBottom("instant");
-				}
+				void autoScroll.scrollToBottomIfPinned("instant");
 			}}
 		/>
 	{/if}

@@ -274,6 +274,9 @@ export class ChatController {
 		// 또한 저장 후 복원되어 본문(content)이 없는 과거 external_file 및 selection은 에디터 상태 오염 방지를 위해 제외
 		const { attachments, skippedNames: skipped } = filterAttachmentsForResend(targetMsg.attachments);
 
+		// 빈 본문 및 첨부파일 없음 상태에서는 기존 대화를 절단하기 전에 중단
+		if (!newContent.trim() && attachments.length === 0) return;
+
 		if (skipped.length > 0) {
 			new Notice(t('uiMessages.attachmentsSkipped', { files: skipped.join(', ') }));
 		}

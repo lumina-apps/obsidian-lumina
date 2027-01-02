@@ -1,22 +1,28 @@
 <script lang="ts">
 	import type { App } from "obsidian";
 	import { tStore } from "../../../shared/locales/helpers";
+	import { isImeComposingEvent } from "../../../shared/utils/imeUtils";
 	import { confirmWithModal } from "../../../shared/utils/modal";
 
 	let {
 		app,
 		content,
+		hasAttachments = false,
 		onSave,
 		onCancel,
 	}: {
 		app?: App;
 		content: string;
+		hasAttachments?: boolean;
 		onSave: (content: string) => void;
 		onCancel: () => void;
 	} = $props();
 
 	let editContent = $state("");
 	let editTextareaEl: HTMLTextAreaElement | null = $state(null);
+
+	const isEmpty = $derived(!hasAttachments && !editContent.trim());
+	const isUnchanged = $derived(editContent === content);
 
 	$effect(() => {
 		// content가 변경될 때마다 편집 내용 초기화 (편집 모드 진입 시점)
@@ -31,8 +37,24 @@
 	}
 
 	async function handleConfirmSave(): Promise<void> {
+		if (isEmpty) return;
+		if (isUnchanged) {
+			onCancel();
+			return;
+		}
 		if (!app || (await confirmWithModal(app, $tStore("uiMessages.saveAndSend"), $tStore("uiMessages.editConfirm")))) {
 			onSave(editContent);
+		}
+	}
+
+	function handleKeydown(e: KeyboardEvent): void {
+		if (isImeComposingEvent(e)) return;
+		if (e.key === "Escape") {
+			e.preventDefault();
+			onCancel();
+		} else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+			e.preventDefault();
+			void handleConfirmSave();
 		}
 	}
 </script>
@@ -44,10 +66,15 @@
 		class="lumina-message__edit-textarea"
 		rows="3"
 		onfocus={handleFocus}
+		onkeydown={handleKeydown}
 	></textarea>
 	<div class="lumina-message__edit-actions">
 		<button class="lumina-message__edit-btn" onclick={onCancel}>{$tStore("common.cancel")}</button>
-		<button class="lumina-message__edit-btn lumina-message__edit-btn--primary" onclick={() => void handleConfirmSave()}>{$tStore("uiMessages.saveAndSend")}</button>
+		<button
+			class="lumina-message__edit-btn lumina-message__edit-btn--primary"
+			disabled={isEmpty || isUnchanged}
+			onclick={() => void handleConfirmSave()}
+		>{$tStore("uiMessages.saveAndSend")}</button>
 	</div>
 </div>
 
@@ -110,6 +137,11 @@
 		background: var(--interactive-accent-hover);
 		color: white;
 		border-color: var(--interactive-accent-hover);
+	}
+
+	.lumina-message__edit-btn:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
 	}
 
 	/* 모바일(iOS/Android) 가상 키보드 포커스 시 자동 확대 방지 및 터치 버튼 보정 */

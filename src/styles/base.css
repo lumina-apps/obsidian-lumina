@@ -2503,6 +2503,13 @@ html body .modal-container.lumina-settings-modal-container {
 	margin: 4px 0;
 }
 
+.cm-panels-top .lumina-diff-banner {
+	margin: 0;
+	padding: 6px 12px;
+	background: var(--background-secondary);
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
 .lumina-diff-banner-btn {
 	padding: 4px 14px;
 	font-size: 11px;
@@ -5422,6 +5429,11 @@ body.is-mobile .lumina-voice-review-wrap.is-mobile {
 	bottom: calc(64px + env(safe-area-inset-bottom, 0px));
 }
 
+body.is-mobile .lumina-voice-overlay-root.is-keyboard-open .lumina-voice-pill-wrap.is-mobile,
+body.is-mobile .lumina-voice-overlay-root.is-keyboard-open .lumina-voice-review-wrap.is-mobile {
+	bottom: calc(12px + var(--lumina-voice-keyboard-offset, 0px));
+}
+
 body.is-mobile .cm-editor .cm-tooltip.lumina-mini-trigger,
 body.is-mobile .cm-tooltip.lumina-mini-trigger {
 	height: 36px;
@@ -5433,6 +5445,10 @@ body.is-mobile .cm-tooltip.lumina-mini-trigger {
 
 body.is-mobile .cm-tooltip.lumina-promptbar {
 	max-width: calc(100vw - 24px);
+	max-height: var(--lumina-promptbar-max-height, calc(100dvh - 32px));
+	overflow-y: auto;
+	-webkit-overflow-scrolling: touch;
+	overscroll-behavior: contain;
 }
 
 body.is-mobile .cm-tooltip.lumina-promptbar button.lumina-promptbar-submit-btn {
@@ -5454,8 +5470,22 @@ body.is-mobile .lumina-diff-banner-btn {
 	padding: 6px 12px;
 }
 
-body.is-mobile .lumina-popup-selector__list {
-	max-height: min(240px, 40dvh);
+body.is-mobile .lumina-chat__input-container > .lumina-popup-selector,
+body.is-mobile .lumina-chat__input-container > .lumina-model-picker,
+body.is-mobile .lumina-chat__input-container > .lumina-prompt-picker,
+body.is-mobile .lumina-chat__input-container > .lumina-mcp-popup,
+body.is-mobile .lumina-chat__input-container > .lumina-reasoning-popup {
+	max-height: var(--lumina-popup-max-height, min(280px, 45dvh));
+}
+
+body.is-mobile .lumina-popup-selector__list,
+body.is-mobile .lumina-mcp-popup__list,
+body.is-mobile .lumina-reasoning-popup__body {
+	flex: 1 1 auto;
+	min-height: 0;
+	max-height: none;
+	overflow-y: auto;
+	-webkit-overflow-scrolling: touch;
 }
 
 /* ─── Mobile Chat View Responsive Overrides (.is-mobile scoped) ───────────── */
@@ -5466,7 +5496,9 @@ body.is-mobile .view-content.lumina-split-view,
 body.is-mobile .view-content.lumina-batch-view,
 body.is-mobile .view-content.lumina-graph-view,
 body.is-mobile .view-content.lumina-debug-view,
-body.is-mobile .view-content.lumina-research-view {
+body.is-mobile .view-content.lumina-research-view,
+body.is-mobile .view-content.lumina-voice-studio-view,
+body.is-mobile .view-content.lumina-health-view {
 	padding: 0;
 	overflow: hidden;
 }
@@ -5483,6 +5515,8 @@ body.is-mobile.is-floating-nav:not(.is-hidden-nav) .view-content.lumina-debug-vi
 body.is-mobile.is-floating-nav:not(.is-hidden-nav) .view-content.lumina-capture-view,
 body.is-mobile.is-floating-nav:not(.is-hidden-nav) .view-content.lumina-research-view,
 body.is-mobile.is-floating-nav:not(.is-hidden-nav) .view-content.lumina-daily-hub-view,
+body.is-mobile.is-floating-nav:not(.is-hidden-nav) .view-content.lumina-voice-studio-view,
+body.is-mobile.is-floating-nav:not(.is-hidden-nav) .view-content.lumina-health-view,
 body.is-mobile.is-floating-nav:not(.is-hidden-nav) .mod-root .view-content.lumina-chat-view {
 	padding-bottom: max(0px, calc(var(--navbar-height, 0px) + var(--navbar-bottom-offset, 0px) + 4px - var(--keyboard-height, 0px)));
 	box-sizing: border-box;
@@ -5840,7 +5874,17 @@ body.is-mobile .notice button.lumina-pro-notice-link {
 body.is-mobile .modal-container .modal.lumina-pro-upgrade-modal {
 	width: 100%;
 	max-width: 580px;
-	max-height: 90vh;
+	max-height: var(--lumina-pro-modal-max-height, 90dvh);
+}
+
+body.is-mobile .modal-container .modal.lumina-pro-upgrade-modal > .modal-content {
+	overflow-y: auto;
+	-webkit-overflow-scrolling: touch;
+}
+
+body.is-mobile .lumina-pro-upgrade-modal__body {
+	overflow-y: visible;
+	flex: 0 0 auto;
 }
 
 body.is-mobile .lumina-pro-upgrade-modal__tile {
@@ -5922,7 +5966,20 @@ body.is-mobile .lumina-research-view input,
 body.is-mobile .lumina-research-view select,
 body.is-mobile .lumina-daily-hub-view textarea,
 body.is-mobile .lumina-daily-hub-view input,
-body.is-mobile .lumina-daily-hub-view select {
+body.is-mobile .lumina-daily-hub-view select,
+body.is-mobile .lumina-voice-studio-view textarea,
+body.is-mobile .lumina-voice-studio-view input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+body.is-mobile .lumina-voice-studio-view select,
+body.is-mobile .lumina-batch-view textarea,
+body.is-mobile .lumina-batch-view input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+body.is-mobile .lumina-batch-view select,
+body.is-mobile .lumina-health-view textarea,
+body.is-mobile .lumina-health-view input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+body.is-mobile .lumina-health-view select,
+body.is-mobile .lumina-model-picker__search,
+body.is-mobile .lumina-prompt-picker__search,
+body.is-mobile .lumina-voice-select,
+body.is-mobile .lumina-voice-rselect {
 	font-size: 16px;
 }
 

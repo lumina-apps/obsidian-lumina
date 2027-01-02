@@ -363,6 +363,7 @@
         "categoryTitle": "컨텍스트 유형 선택",
         "urlInputPlaceholder": "URL 입력 (예: https://...)",
         "urlInputPrompt": "Enter를 눌러 URL 추가",
+        "urlInputInvalid": "유효한 http(s) URL을 입력해 주세요.",
         "includeNote": "노트 포함",
         "excludeNote": "노트 제외",
         "activeNoteNone": "노트 없음",
@@ -954,7 +955,9 @@
     "openSettings": "설정 열기",
     "retry": "다시 시도",
     "insertVarTooltip": "클릭하여 삽입",
-    "templateSaved": "템플릿을 저장했습니다: {{path}}"
+    "templateSaved": "템플릿을 저장했습니다: {{path}}",
+    "collapse": "접기",
+    "expand": "펼치기"
   },
   "discovery": {
     "tabName": "스마트 탐색",

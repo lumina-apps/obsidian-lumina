@@ -73,6 +73,9 @@
 		top: calc(100% + 8px);
 		right: 16px;
 		width: 272px;
+		max-height: min(480px, calc(100dvh - 120px));
+		overflow-y: auto;
+		overscroll-behavior: contain;
 		box-sizing: border-box;
 		background: var(--background-primary);
 		border: 1px solid var(--background-modifier-border);

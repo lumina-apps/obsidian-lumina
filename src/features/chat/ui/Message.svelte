@@ -168,6 +168,7 @@
 			<MessageEditArea
 				{app}
 				content={message.content}
+				hasAttachments={Boolean(message.attachments && message.attachments.length > 0)}
 				onSave={handleEditSave}
 				onCancel={handleEditCancel}
 			/>
@@ -646,6 +647,7 @@
 	}
 
 	.lumina-message:hover :global(.lumina-message__actions),
+	.lumina-message:focus-within :global(.lumina-message__actions),
 	:global(.is-mobile) .lumina-message :global(.lumina-message__actions) {
 		opacity: 1;
 	}

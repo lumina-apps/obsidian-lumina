@@ -922,4 +922,60 @@ describe('promptBarExtension', () => {
 		scrollRectSpy.mockRestore();
 		coordsSpy.mockRestore();
 	});
+
+	it('모바일에서 visualViewport 축소 시 --lumina-promptbar-max-height를 갱신하고 destroy 시 정리한다', () => {
+		const origIsMobile = Platform.isMobile;
+		const origVv = window.visualViewport;
+		const vvListeners: Record<string, Set<EventListener>> = { resize: new Set(), scroll: new Set() };
+		const mockVv = {
+			height: 760,
+			offsetTop: 0,
+			addEventListener: (t: string, cb: EventListener) => {
+				vvListeners[t] = vvListeners[t] ?? new Set();
+				vvListeners[t].add(cb);
+			},
+			removeEventListener: (t: string, cb: EventListener) => {
+				vvListeners[t]?.delete(cb);
+			},
+		};
+		(Platform as { isMobile: boolean }).isMobile = true;
+		Object.defineProperty(window, 'visualViewport', {
+			configurable: true,
+			writable: true,
+			value: mockVv,
+		});
+
+		try {
+			view = new EditorView({
+				state: EditorState.create({
+					doc: 'Mobile line to edit',
+					selection: { anchor: 0, head: 6 },
+					extensions: [buildPromptBarExtension(mockPlugin)],
+				}),
+				parent,
+			});
+			const editor = createMockEditorForCm(view);
+			const mdView = { file: { path: 'Note.md' } as TFile, editor } as unknown as MarkdownView;
+
+			openPromptBar(mockPlugin, editor, mdView);
+			const bar = view.dom.querySelector('.lumina-promptbar') as HTMLElement | null;
+			expect(bar).not.toBeNull();
+			expect(bar?.style.getPropertyValue('--lumina-promptbar-max-height')).toBe('736px');
+
+			mockVv.height = 420;
+			vvListeners.resize.forEach((fn) => fn(new Event('resize')));
+			expect(bar?.style.getPropertyValue('--lumina-promptbar-max-height')).toBe('396px');
+
+			view.dispatch({ effects: closePromptBarEffect.of(null) });
+			expect(vvListeners.resize.size).toBe(0);
+			expect(bar?.style.getPropertyValue('--lumina-promptbar-max-height')).toBe('');
+		} finally {
+			(Platform as { isMobile: boolean }).isMobile = origIsMobile;
+			Object.defineProperty(window, 'visualViewport', {
+				configurable: true,
+				writable: true,
+				value: origVv,
+			});
+		}
+	});
 });

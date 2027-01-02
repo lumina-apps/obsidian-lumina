@@ -2,6 +2,7 @@
 	import { tick } from "svelte";
 	import { tStore } from "../../../shared/locales/index";
 	import { icon } from "../../../shared/utils/iconAction";
+	import { isImeComposingEvent } from "../../../shared/utils/imeUtils";
 
 	let {
 		isSaving,
@@ -118,7 +119,7 @@
 					disabled={isSaving}
 					placeholder={$tStore("sourceCapture.refine.customPlaceholder")}
 					onkeydown={(e) => {
-						if (e.key === "Enter" && customInstruction.trim()) {
+						if (e.key === "Enter" && !isImeComposingEvent(e) && customInstruction.trim()) {
 							e.preventDefault();
 							handleApplyCustomInstruction();
 						}

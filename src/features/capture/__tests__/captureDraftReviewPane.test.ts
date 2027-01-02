@@ -1015,4 +1015,57 @@ describe('CaptureDraftReviewPane AI 재작성 UX', () => {
 		flushSync();
 		expect(saveBtn?.disabled).toBe(true);
 	});
+
+	it('재작성 입력창에서 IME 조합 중 Enter 입력은 regenerateWithInstruction을 호출하지 않는다', () => {
+		const plugin = createMockPlugin();
+		const controller = new CaptureController(plugin);
+		const regenSpy = vi.spyOn(controller, 'regenerateWithInstruction').mockResolvedValue();
+
+		patchCaptureState({
+			phase: 'review',
+			draft: makeDraft({ usedLlm: true }),
+		});
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(CaptureDraftReviewPane, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				isMobile: false,
+				isGenerating: false,
+				isSaving: false,
+				resetToken: 0,
+			},
+		});
+
+		const toggleBtn = container.querySelector('.lumina-capture-refine-toggle') as HTMLButtonElement | null;
+		toggleBtn?.click();
+		flushSync();
+
+		const input = container.querySelector('.lumina-capture-refine-input') as HTMLInputElement | null;
+		expect(input).not.toBeNull();
+		input!.value = '요약해줘';
+		input!.dispatchEvent(new Event('input'));
+		flushSync();
+
+		const composingEnter = new KeyboardEvent('keydown', {
+			key: 'Enter',
+			isComposing: true,
+			bubbles: true,
+			cancelable: true,
+		});
+		input!.dispatchEvent(composingEnter);
+		flushSync();
+
+		expect(composingEnter.defaultPrevented).toBe(false);
+		expect(regenSpy).not.toHaveBeenCalled();
+
+		// 조합 완료 후 일반 Enter는 정상 실행
+		input!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: false, bubbles: true, cancelable: true }));
+		flushSync();
+		expect(regenSpy).toHaveBeenCalledTimes(1);
+		expect(regenSpy).toHaveBeenCalledWith('요약해줘');
+	});
 });

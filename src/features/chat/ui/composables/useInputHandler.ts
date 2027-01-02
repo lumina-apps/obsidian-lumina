@@ -5,14 +5,9 @@ import type { ContextAttachment } from "../../../../shared/types/chat.types";
 import type { SlashCommand } from "../../types/slashCommand.types";
 import { detectMention, detectSlashCommand } from "../../utils/inputUtils";
 import { resizeTextarea } from "../../../../shared/utils/textareaUtils";
+import { isImeComposingEvent } from "../../../../shared/utils/imeUtils";
 
-/**
- * IME 조합 중 키 이벤트인지 판별합니다.
- * macOS/Electron Chromium에서 compositionend 전후로 발생하는 Process 키 이벤트까지 함께 방어합니다.
- */
-export function isImeComposingEvent(e: KeyboardEvent, trackedComposing = false): boolean {
-	return Boolean(trackedComposing || e.isComposing || e.key === "Process");
-}
+export { isImeComposingEvent };
 
 /**
  * 키 입력 시 전송 처리 및 슬래시/컨텍스트 셀렉터 키 중재를 담당합니다.
