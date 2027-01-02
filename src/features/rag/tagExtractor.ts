@@ -42,6 +42,8 @@ export interface TagCollectorInput {
 		} | null;
 	};
 	activeFilePath: string | null;
+	/** true면 폴더명·기타 프론트매터 속성 기반 합성 태그를 제외하고 실제 볼트 태그만 추천 */
+	strictVaultTags?: boolean;
 }
 
 /** 유사 문서의 메타데이터로부터 현재 활성 파일에 유용한 새로운 추천 태그를 생성합니다. */
@@ -77,17 +79,22 @@ export function collectRecommendedTags(input: TagCollectorInput): TagScore[] {
 		tagScoreMap.set(t.tag, t.score);
 	}
 
-	// 유사 문서의 프론트매터/캐시 태그 및 경로 태그 수집
+	// 유사 문서의 프론트매터/캐시 태그 및 (비엄격 모드일 때만) 경로·기타 속성 합성 태그 수집
+	const strictVaultTags = Boolean(input.strictVaultTags);
 	for (const result of results) {
 		const effectiveScore = result.rawVectorScore ?? (result.vectorScore && result.vectorScore > 0 ? result.vectorScore : result.score);
-		collectPathTags(result.chunk.path, effectiveScore, tagScoreMap);
+		if (!strictVaultTags) {
+			collectPathTags(result.chunk.path, effectiveScore, tagScoreMap);
+		}
 
 		const cache = metadataCache.getCache(result.chunk.path);
 		if (!cache) continue;
 
 		collectFrontmatterTags(cache.frontmatter, effectiveScore, tagScoreMap);
 		collectCachedBodyTags(cache.tags, effectiveScore, tagScoreMap);
-		collectExtraFrontmatterTags(cache.frontmatter, effectiveScore, tagScoreMap);
+		if (!strictVaultTags) {
+			collectExtraFrontmatterTags(cache.frontmatter, effectiveScore, tagScoreMap);
+		}
 	}
 
 	// 현재 활성 파일에 이미 존재하는 태그는 추천 목록에서 제외

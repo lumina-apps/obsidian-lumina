@@ -51,6 +51,8 @@ export interface BatchRecipeOptions {
 	fmMergeMode: FrontmatterMergeMode;
 	/** 태그 자동 생성 활성화 */
 	generateTags: boolean;
+	/** 볼트에 이미 존재하는 태그만 사용 (환각 태그 차단) */
+	strictVaultTags?: boolean;
 	/** 한 줄 요약(description) 자동 생성 활성화 */
 	generateDescription: boolean;
 	/** 요약 콜아웃 제목 */

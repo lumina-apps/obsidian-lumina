@@ -237,4 +237,14 @@ export function renderWorkflowsTab(tab: LuminaSettingTab, el: HTMLElement): void
 				}
 			});
 		});
+
+	new Setting(frontmatterCard)
+		.setName(t('settings.misc.frontmatterStrictTags.name'))
+		.setDesc(t('settings.misc.frontmatterStrictTags.desc'))
+		.addToggle(toggle => {
+			toggle.setValue(Boolean(s.autoFrontmatterStrictTags)).onChange(async (val) => {
+				s.autoFrontmatterStrictTags = val;
+				await tab.saveAndSync();
+			});
+		});
 }

@@ -52,6 +52,12 @@ export interface VaultHealthState {
 	scanProgress: HealthScanProgress | null;
 	lastError: string | null;
 	focusedDuplicatePath: string | null;
+	/** 스마트 탐색에서 중복 노트로 이동할 때 열어둔 원본(활성) 노트 경로 */
+	focusedDuplicateSourcePath: string | null;
+	/** 스마트 탐색에서 감지된 유사도 (상위 100건 절단으로 리포트에 없을 때 폴백 카드 표시에 사용) */
+	focusedDuplicateSimilarity: number | null;
+	/** 동일 대상 재클릭 시 스크롤·강조를 다시 실행하기 위한 단조 증가 시퀀스 */
+	focusedDuplicateSeq: number;
 }
 
 /** 다중 패널/지연 언마운트 경합을 방지하기 위한 전역 스캔 시퀀스 */
@@ -166,6 +172,9 @@ function createInitialHealthState(): VaultHealthState {
 		scanProgress: null,
 		lastError: null,
 		focusedDuplicatePath: null,
+		focusedDuplicateSourcePath: null,
+		focusedDuplicateSimilarity: null,
+		focusedDuplicateSeq: 0,
 	};
 }
 
@@ -191,6 +200,8 @@ export function setHealthActiveTab(tab: VaultHealthTab): void {
 		...state,
 		activeTab: tab,
 		focusedDuplicatePath: null,
+		focusedDuplicateSourcePath: null,
+		focusedDuplicateSimilarity: null,
 	}));
 }
 
@@ -632,15 +643,38 @@ export function setHealthError(lastError: string | null): void {
 	}));
 }
 
-/** 특정 탭(및 선택적 중복 대상 파일 경로)으로 건강검진 상태를 전환합니다. */
+/** 중복 노트 딥링크 포커스 대상 경로를 초기화합니다. */
+export function clearFocusedDuplicate(): void {
+	healthStore.update((state) => ({
+		...state,
+		focusedDuplicatePath: null,
+		focusedDuplicateSourcePath: null,
+		focusedDuplicateSimilarity: null,
+	}));
+}
+
+/** 특정 탭(및 선택적 중복 대상 파일 경로·원본 노트 경로·유사도)으로 건강검진 상태를 전환합니다. */
 export function openVaultHealthAt(
 	tab: VaultHealthTab,
 	focusedDuplicatePath: string | null = null,
+	focusedDuplicateSourcePath: string | null = null,
+	focusedDuplicateSimilarity: number | null = null,
 ): void {
+	const normalizedSim =
+		focusedDuplicatePath &&
+		typeof focusedDuplicateSimilarity === 'number' &&
+		Number.isFinite(focusedDuplicateSimilarity)
+			? Math.min(1, Math.max(0, focusedDuplicateSimilarity))
+			: null;
 	healthStore.update((state) => ({
 		...state,
 		activeTab: tab,
 		focusedDuplicatePath,
+		focusedDuplicateSourcePath: focusedDuplicatePath ? focusedDuplicateSourcePath : null,
+		focusedDuplicateSimilarity: normalizedSim,
+		focusedDuplicateSeq: focusedDuplicatePath
+			? state.focusedDuplicateSeq + 1
+			: state.focusedDuplicateSeq,
 	}));
 }
 

@@ -341,6 +341,11 @@
 		cursor: pointer;
 	}
 
+	.lumina-health-btn:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+
 	.lumina-health-btn-icon {
 		display: inline-flex;
 		align-items: center;

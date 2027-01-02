@@ -18,6 +18,7 @@ function createEventTestHarness(options?: {
 	getAbstractFileByPath?: (path: string) => unknown;
 }) {
 	const handlers = new Map<string, (...args: unknown[]) => void>();
+	const vaultHandlers = new Map<string, (...args: unknown[]) => void>();
 	const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
 
 	const plugin = {
@@ -36,13 +37,17 @@ function createEventTestHarness(options?: {
 				),
 			},
 			vault: {
+				on: vi.fn((eventName: string, cb: (...args: unknown[]) => void) => {
+					vaultHandlers.set(eventName, cb);
+					return {};
+				}),
 				getAbstractFileByPath: vi.fn((p: string) => options?.getAbstractFileByPath?.(p) ?? null),
 			},
 		},
 	} as unknown as LuminaPlugin;
 
 	const eventManager = new EventManager(plugin);
-	return { plugin, eventManager, handlers };
+	return { plugin, eventManager, handlers, vaultHandlers };
 }
 
 describe('EventManager 스마트 탐색 활성 문서 동기화', () => {
@@ -146,5 +151,24 @@ describe('EventManager 스마트 탐색 활성 문서 동기화', () => {
 
 		fileOpenCb?.(null);
 		expect(get(discoveryState).activeFile).toBeNull();
+	});
+
+	it('활성 마크다운 파일 이름이 변경되면 discoveryState.activeFile을 갱신한다', () => {
+		const { eventManager, vaultHandlers } = createEventTestHarness({ activeFile: noteA });
+		eventManager.registerEvents();
+
+		const renameCb = vaultHandlers.get('rename');
+		expect(renameCb).toBeDefined();
+
+		const renamedA = { path: 'Notes/AI MOC.md', extension: 'md' } as unknown as TFile;
+		const otherNote = { path: 'Notes/Other.md', extension: 'md' } as unknown as TFile;
+
+		// 비활성 파일 rename은 무시
+		renameCb?.(otherNote, 'Notes/OldOther.md');
+		expect(get(discoveryState).activeFile?.path).toBe('Notes/A.md');
+
+		// 활성 파일 rename 시 즉시 갱신
+		renameCb?.(renamedA, 'Notes/A.md');
+		expect(get(discoveryState).activeFile).toBe(renamedA);
 	});
 });

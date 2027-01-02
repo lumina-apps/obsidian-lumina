@@ -775,6 +775,12 @@
 		cursor: pointer;
 	}
 
+	.lumina-health-btn:disabled,
+	.lumina-health-variant-chip:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+
 	.lumina-health-btn.is-active {
 		border-color: var(--interactive-accent);
 		color: var(--text-normal);

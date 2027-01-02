@@ -41,9 +41,9 @@
 
 	// Utils
 	import { filterParentChunks, getAdaptiveMinSimilarity } from '../utils/searchUtils';
-	import { insertLinkToActiveEditor } from '../../../shared/utils/editorUtils';
+	import { insertLinkToActiveEditor, insertLinksAsListToActiveEditor } from '../../../shared/utils/editorUtils';
 	import { openLinkTextSafely, resolveActiveMarkdownFile } from '../../../shared/utils/workspaceNavUtils';
-	import { Notice, Keymap, Platform, type TFile } from 'obsidian';
+	import { Notice, Keymap, Platform, normalizePath, type TFile } from 'obsidian';
 	import { debugLogger } from '../../../shared/debugLogger';
 	import { normalizeError } from '../../../shared/utils/errorUtils';
 
@@ -86,9 +86,23 @@
 		)
 	);
 
-	function openDuplicateInHealth(path: string): void {
-		openVaultHealthAt('duplicates', path);
-		void activateMainView(plugin.app.workspace, VAULT_HEALTH_VIEW_TYPE);
+	function openDuplicateInHealth(path: string, sourcePath?: string, similarity?: number): void {
+		const resolvedSource = sourcePath ?? $discoveryState.activeFile?.path ?? null;
+		const resolvedSimilarity = typeof similarity === 'number' && Number.isFinite(similarity) ? similarity : null;
+		const hasExistingHealthView =
+			typeof plugin.app.workspace?.getLeavesOfType === 'function' &&
+			plugin.app.workspace.getLeavesOfType(VAULT_HEALTH_VIEW_TYPE).length > 0;
+		void (async () => {
+			if (hasExistingHealthView) {
+				// 이미 열린 백그라운드 탭이면 먼저 노출해 숨김 상태에서 scrollIntoView가 무시되지 않도록 함
+				await activateMainView(plugin.app.workspace, VAULT_HEALTH_VIEW_TYPE);
+				openVaultHealthAt('duplicates', path, resolvedSource, resolvedSimilarity);
+				return;
+			}
+			// 신규 생성 시 개요 탭 깜빡임을 막기 위해 중복 탭 상태를 먼저 지정한 뒤 뷰를 엶
+			openVaultHealthAt('duplicates', path, resolvedSource, resolvedSimilarity);
+			await activateMainView(plugin.app.workspace, VAULT_HEALTH_VIEW_TYPE);
+		})();
 	}
 
 	// ── 마운트 시 활성 파일 초기화 ──
@@ -282,12 +296,46 @@
 		};
 	});
 
+	const alreadyLinkedPaths = $derived.by((): ReadonlySet<string> => {
+		const active = $discoveryState.activeFile;
+		void $discoveryState.lastSearchedFilePath;
+		const set = new Set<string>();
+		if (!active) return set;
+		const resolvedMap = plugin.app.metadataCache?.resolvedLinks?.[normalizePath(active.path)];
+		if (resolvedMap && typeof resolvedMap === 'object') {
+			for (const [targetPath, count] of Object.entries(resolvedMap)) {
+				if (typeof count === 'number' && count > 0) {
+					set.add(normalizePath(targetPath));
+				}
+			}
+		}
+		return set;
+	});
+
 	// ── 핸들러 함수 ──
 	function handleInsertLink(path: string) {
 		const success = insertLinkToActiveEditor(plugin.app, path, $discoveryState.activeFile?.path);
 		if (!success) {
 			new Notice($tStore('discovery.noActiveEditor'));
 		}
+	}
+
+	function handleInsertLinksAsList(paths: string[], asChecklist: boolean) {
+		const res = insertLinksAsListToActiveEditor(
+			plugin.app,
+			paths,
+			$discoveryState.activeFile?.path,
+			{ asChecklist },
+		);
+		if (!res) {
+			new Notice($tStore('discovery.noActiveEditor'));
+			return;
+		}
+		if (res.insertedCount === 0) {
+			new Notice($tStore('discovery.allLinksAlreadyPresent'));
+			return;
+		}
+		new Notice($tStore('discovery.linksInsertedCount', { count: res.insertedCount }));
 	}
 
 	async function handleInsertTag(tag: string) {
@@ -410,9 +458,11 @@
 							discoveryState={$discoveryState}
 							isUpdating={$discoveryState.isSearching}
 							stagedItems={$discoveryState.stagedItems}
+							{alreadyLinkedPaths}
 							onInsertTag={handleInsertTag}
 							onOpenFile={handleOpenFile}
 							onInsertLink={handleInsertLink}
+							onInsertLinksAsList={handleInsertLinksAsList}
 							onOpenInSplit={handleOpenInSplit}
 							onToggleStage={handleToggleStage}
 							onOpenDuplicateHealth={$canAccessHealth ? openDuplicateInHealth : undefined}

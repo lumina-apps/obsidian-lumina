@@ -1,11 +1,22 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
-	import { Platform, TFile, type EventRef } from 'obsidian';
+	import { Platform, TFile, Notice, type EventRef } from 'obsidian';
 	import type LuminaPlugin from '../../../main';
 	import { isRagEnabled } from '../../../core/store/settingsStore';
 	import { indexingState } from '../../../core/store/ragStore';
 	import { graphState, updateGraphState } from '../graphStore';
-	import { buildGraphData, invalidateEdgeCache, type GraphData } from '../graphDataBuilder';
+	import {
+		buildGraphData,
+		applyWikilinkOverlay,
+		extractBasename,
+		makeGraphPairKey,
+		invalidateEdgeCache,
+		type GraphData,
+	} from '../graphDataBuilder';
+	import {
+		connectGraphNotesWithWikilink,
+		type GraphLinkDirection,
+	} from '../graphLinkConnector';
 	import GraphControls from './GraphControls.svelte';
 	import GraphCanvas from './GraphCanvas.svelte';
 	import { tStore } from '../../../shared/locales/index';
@@ -17,14 +28,38 @@
 
 	let { plugin }: { plugin: LuminaPlugin } = $props();
 
-	let graphData = $state<GraphData | null>(null);
+	let baseGraphData = $state<GraphData | null>(null);
+	let manualLinkedPairs = $state<Set<string>>(new Set());
+	let selectedLatentEdge = $state<{
+		source: string;
+		target: string;
+		weight: number;
+		x: number;
+		y: number;
+	} | null>(null);
+	let isConnectingEdge = $state(false);
 	let activeFileListener: EventRef | null = null;
 	let lastParamsStr = '';
 	let lastFocusPath: string | null = null;
 
+	const graphData = $derived.by((): GraphData | null => {
+		if (!baseGraphData) return null;
+		return applyWikilinkOverlay(baseGraphData, plugin.app.metadataCache?.resolvedLinks, {
+			showOverlay: $graphState.showWikilinkOverlay,
+			includePureWikilinks: $graphState.showPureWikilinks,
+			extraLinkedPairs: manualLinkedPairs,
+		});
+	});
+
 	let debounceTimer: number | null = null;
 	let currentAbortController: AbortController | null = null;
 	let latestRequestId = 0;
+
+	const handleEscape = (e: KeyboardEvent) => {
+		if (e.key === 'Escape' && selectedLatentEdge) {
+			selectedLatentEdge = null;
+		}
+	};
 
 	onMount(() => {
 		// 사용자가 직접 슬라이더를 조정하기 전에는 활성 임베딩 모델 특성에 맞춰 기본 유사도를 초기화한다.
@@ -52,8 +87,10 @@
 
 		// Initial build
 		queueRebuild(true);
+		window.addEventListener('keydown', handleEscape);
 
 		return () => {
+			window.removeEventListener('keydown', handleEscape);
 			if (debounceTimer !== null) {
 				window.clearTimeout(debounceTimer);
 			}
@@ -112,13 +149,14 @@
 	}
 
 	async function executeRebuild() {
+		selectedLatentEdge = null;
 		if (!$isRagEnabled || $indexingState.status !== 'ready') {
-			graphData = null;
+			baseGraphData = null;
 			return;
 		}
 
 		if (!plugin.indexer || plugin.indexer.indexedParentChunks.length === 0) {
-			graphData = { nodes: [], links: [] };
+			baseGraphData = { nodes: [], links: [] };
 			return;
 		}
 
@@ -148,7 +186,7 @@
 			);
 
 			if (requestId === latestRequestId && !abortController.signal.aborted) {
-				graphData = data;
+				baseGraphData = data;
 			}
 		} catch (e) {
 			if (abortController.signal.aborted || (e instanceof DOMException && e.name === 'AbortError')) {
@@ -158,6 +196,48 @@
 			if (requestId === latestRequestId) {
 				updateGraphState({ errorMessage: String(e) });
 			}
+		}
+	}
+
+	function handleLatentEdgeClick(
+		edge: { source: string; target: string; weight: number },
+		pos: { x: number; y: number },
+	): void {
+		selectedLatentEdge = {
+			source: edge.source,
+			target: edge.target,
+			weight: edge.weight,
+			x: pos.x,
+			y: pos.y,
+		};
+	}
+
+	async function handleConnectEdge(direction: GraphLinkDirection): Promise<void> {
+		if (!selectedLatentEdge || isConnectingEdge) return;
+		const { source, target } = selectedLatentEdge;
+		isConnectingEdge = true;
+		try {
+			const res = await connectGraphNotesWithWikilink(plugin.app, source, target, direction);
+			const pairKey = makeGraphPairKey(source, target);
+			if (res.updatedPaths.length > 0) {
+				const next = new Set(manualLinkedPairs);
+				next.add(pairKey);
+				manualLinkedPairs = next;
+				new Notice($tStore('graph.linkConnected'));
+			} else if (res.alreadyLinkedPaths.length > 0) {
+				const next = new Set(manualLinkedPairs);
+				next.add(pairKey);
+				manualLinkedPairs = next;
+				new Notice($tStore('graph.linkAlreadyConnected'));
+			} else {
+				new Notice($tStore('graph.linkConnectFailed'));
+			}
+		} catch (e) {
+			debugLogger.logError('graph', normalizeError(e, `Failed to connect graph notes: ${e}`));
+			new Notice($tStore('graph.linkConnectFailed'));
+		} finally {
+			isConnectingEdge = false;
+			selectedLatentEdge = null;
 		}
 	}
 
@@ -229,7 +309,66 @@
 			</div>
 		{/if}
 
-		<GraphCanvas {graphData} onNodeClick={handleNodeClick} />
+		<GraphCanvas
+			{graphData}
+			onNodeClick={handleNodeClick}
+			showOverlay={$graphState.showWikilinkOverlay}
+			onLatentEdgeClick={handleLatentEdgeClick}
+		/>
+
+		{#if selectedLatentEdge}
+			{@const srcName = extractBasename(selectedLatentEdge.source)}
+			{@const tgtName = extractBasename(selectedLatentEdge.target)}
+			{@const popX = Math.max(8, Math.min(selectedLatentEdge.x + 8, window.innerWidth - 276))}
+			{@const popY = Math.max(8, Math.min(selectedLatentEdge.y + 8, window.innerHeight - 190))}
+			<div
+				class="lumina-graph-connect-popover"
+				style="left: {popX}px; top: {popY}px;"
+				role="dialog"
+				aria-label={$tStore('graph.connectPopoverTitle')}
+			>
+				<div class="lumina-graph-connect-popover__header">
+					<span class="lumina-graph-connect-popover__title">
+						{$tStore('graph.connectPopoverTitle')}
+					</span>
+					<button
+						type="button"
+						class="lumina-graph-connect-popover__close"
+						aria-label={$tStore('common.close')}
+						onclick={() => { selectedLatentEdge = null; }}
+					>
+						×
+					</button>
+				</div>
+				<div class="lumina-graph-connect-popover__pair">
+					{srcName} ↔ {tgtName} · {Math.round(selectedLatentEdge.weight * 100)}%
+				</div>
+				<div class="lumina-graph-connect-popover__actions">
+					<button
+						type="button"
+						disabled={isConnectingEdge}
+						onclick={() => void handleConnectEdge('source-to-target')}
+					>
+						{$tStore('graph.addLinkToSource', { source: srcName, target: tgtName })}
+					</button>
+					<button
+						type="button"
+						disabled={isConnectingEdge}
+						onclick={() => void handleConnectEdge('target-to-source')}
+					>
+						{$tStore('graph.addLinkToTarget', { source: srcName, target: tgtName })}
+					</button>
+					<button
+						type="button"
+						class="is-primary"
+						disabled={isConnectingEdge}
+						onclick={() => void handleConnectEdge('bidirectional')}
+					>
+						{$tStore('graph.addLinkBoth')}
+					</button>
+				</div>
+			</div>
+		{/if}
 	{/if}
 </div>
 
@@ -305,5 +444,86 @@
 		border-radius: 6px;
 		z-index: 50;
 		font-size: 13px;
+	}
+
+	.lumina-graph-connect-popover {
+		position: fixed;
+		z-index: 120;
+		width: 264px;
+		max-width: calc(100vw - 16px);
+		padding: 10px 12px;
+		border-radius: 8px;
+		background: var(--background-primary);
+		border: 1px solid var(--background-modifier-border);
+		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+
+	.lumina-graph-connect-popover__header {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+	}
+
+	.lumina-graph-connect-popover__title {
+		font-size: 12px;
+		font-weight: 700;
+		color: var(--text-normal);
+	}
+
+	.lumina-graph-connect-popover__close {
+		background: transparent;
+		border: none;
+		color: var(--text-muted);
+		font-size: 15px;
+		line-height: 1;
+		padding: 2px 4px;
+		cursor: pointer;
+		height: auto;
+	}
+
+	.lumina-graph-connect-popover__pair {
+		font-size: 11px;
+		color: var(--text-muted);
+		word-break: break-all;
+	}
+
+	.lumina-graph-connect-popover__actions {
+		display: flex;
+		flex-direction: column;
+		gap: 5px;
+	}
+
+	.lumina-graph-connect-popover__actions button {
+		width: 100%;
+		padding: 5px 8px;
+		font-size: 11.5px;
+		border-radius: 5px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-secondary);
+		color: var(--text-normal);
+		cursor: pointer;
+		height: auto;
+		text-align: left;
+		white-space: normal;
+	}
+
+	.lumina-graph-connect-popover__actions button:hover:not(:disabled) {
+		background: var(--background-modifier-hover);
+	}
+
+	.lumina-graph-connect-popover__actions button.is-primary {
+		background: var(--interactive-accent);
+		color: var(--text-on-accent);
+		border-color: var(--interactive-accent);
+		font-weight: 600;
+		text-align: center;
+	}
+
+	.lumina-graph-connect-popover__actions button:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
 	}
 </style>

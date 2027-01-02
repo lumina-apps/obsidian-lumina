@@ -2,6 +2,7 @@ import { runInNewContext } from 'node:vm';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
 	buildGraphData,
+	applyWikilinkOverlay,
 	getLocalSubgraphNodes,
 	extractBasename,
 	getTopLevelFolder,
@@ -612,6 +613,53 @@ describe('graphDataBuilder', () => {
 			const res15 = await buildGraphData(parentChunks, childChunks, 0.15, 5, 'global');
 			expect(mockWorkerInstance.postMessage).toHaveBeenCalledTimes(2);
 			expect(res15.links.some(l => l.source === 'A.md' && l.target === 'C.md')).toBe(true);
+		});
+	});
+
+	describe('applyWikilinkOverlay', () => {
+		const baseData = {
+			nodes: [
+				{ id: 'A.md', name: 'A', group: '/', degree: 1 },
+				{ id: 'B.md', name: 'B', group: '/', degree: 1 },
+				{ id: 'C.md', name: 'C', group: '/', degree: 0 },
+			],
+			links: [
+				{ source: 'A.md', target: 'B.md', weight: 0.82 },
+				{ source: 'B.md', target: 'C.md', weight: 0.65 },
+			],
+		};
+
+		it('시맨틱 엣지를 위키링크 연결 여부에 따라 both / semantic으로 분류하고 원본을 변형하지 않는다', () => {
+			const overlaid = applyWikilinkOverlay(baseData, {
+				'A.md': { 'B.md': 1 },
+			});
+
+			expect(overlaid.links.find(l => l.source === 'A.md' && l.target === 'B.md')?.kind).toBe('both');
+			expect(overlaid.links.find(l => l.source === 'B.md' && l.target === 'C.md')?.kind).toBe('semantic');
+			expect((baseData.links[0] as GraphEdge).kind).toBeUndefined();
+		});
+
+		it('includePureWikilinks가 true면 표시 노드 간 순수 위키링크만 추가하고 외부 노드는 제외한다', () => {
+			const overlaid = applyWikilinkOverlay(
+				baseData,
+				{
+					'A.md': { 'C.md': 1, 'Outside.md': 1 },
+				},
+				{ showOverlay: true, includePureWikilinks: true },
+			);
+
+			const pure = overlaid.links.find(l => l.kind === 'wikilink');
+			expect(pure).toEqual({ source: 'A.md', target: 'C.md', weight: 0.45, kind: 'wikilink' });
+			expect(overlaid.links.some(l => l.target === 'Outside.md')).toBe(false);
+			expect(overlaid.nodes.find(n => n.id === 'A.md')?.degree).toBe(2);
+		});
+
+		it('showOverlay가 false면 kind 속성 없이 복제본을 반환하고 extraLinkedPairs를 존중한다', () => {
+			const disabled = applyWikilinkOverlay(baseData, { 'A.md': { 'B.md': 1 } }, { showOverlay: false });
+			expect(disabled.links.every(l => l.kind === undefined)).toBe(true);
+
+			const manual = applyWikilinkOverlay(baseData, {}, { extraLinkedPairs: new Set(['B.md|C.md']) });
+			expect(manual.links.find(l => l.source === 'B.md' && l.target === 'C.md')?.kind).toBe('both');
 		});
 	});
 });

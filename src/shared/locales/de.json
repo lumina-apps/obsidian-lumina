@@ -735,6 +735,10 @@
         "batch": "Batch",
         "voice": "Sprachnotiz",
         "capture": "Quellnotiz"
+      },
+      "frontmatterStrictTags": {
+        "name": "Nur vorhandene Vault-Tags",
+        "desc": "Beschränkt automatische und empfohlene Tags auf bereits im Vault vorhandene Tags."
       }
     },
     "providerErrors": {
@@ -983,7 +987,21 @@
     "healthBarQuick": "Vault-Gesundheit · {{count}} Probleme",
     "healthBarClean": "Vault-Gesundheit · Alles sauber",
     "healthBarAction": "Prüfen",
-    "duplicateOpenHealthBtn": "In Gesundheit vergleichen & zusammenführen →"
+    "duplicateOpenHealthBtn": "In Gesundheit vergleichen & zusammenführen →",
+    "mocAutoFillBadge": "MOC auto-füllen",
+    "emptyNoteTitleBadge": "Nach Titel gefunden",
+    "insertFormatLabel": "Einfügeformat",
+    "insertAsList": "Liste",
+    "insertAsListTooltip": "Als - [[Notiz]]-Liste einfügen",
+    "insertAsChecklist": "Aufgaben",
+    "insertAsChecklistTooltip": "Als - [ ] [[Notiz]]-Checkliste einfügen",
+    "selectedCount": "{{selected}}/{{total}} ausgewählt",
+    "insertSelectedLinks": "{{count}} Links einfügen",
+    "insertSelectedChecklist": "{{count}} Aufgaben einfügen",
+    "selectAll": "Alle auswählen",
+    "deselectAll": "Auswahl aufheben",
+    "linksInsertedCount": "{{count}} Notizlinks eingefügt.",
+    "allLinksAlreadyPresent": "Alle ausgewählten Notizen sind bereits verlinkt."
   },
   "uiMessages": {
     "toolExecuting": "⚙️ Führe {{name}} aus...",
@@ -1419,7 +1437,19 @@
     "exportToCanvas": "In Canvas exportieren",
     "exporting": "Wird exportiert...",
     "exportSuccess": "RAG-Graph-Canvas wurde erstellt.",
-    "exportError": "Canvas-Export fehlgeschlagen."
+    "exportError": "Canvas-Export fehlgeschlagen.",
+    "showWikilinkOverlay": "Wikilink-Overlay",
+    "showPureWikilinks": "Reine Wikilinks einblenden",
+    "legendLinked": "Verlinkt",
+    "legendLatent": "Latent (unverlinkt)",
+    "latentEdgeHint": "{{source}} ↔ {{target}} ({{score}}%) · Zum Verlinken klicken",
+    "connectPopoverTitle": "Notizen verbinden",
+    "addLinkToSource": "[[{{target}}]] zu {{source}} hinzufügen",
+    "addLinkToTarget": "[[{{source}}]] zu {{target}} hinzufügen",
+    "addLinkBoth": "Beidseitig verlinken",
+    "linkConnected": "Wikilink hinzugefügt.",
+    "linkAlreadyConnected": "Notizen sind bereits verlinkt.",
+    "linkConnectFailed": "Wikilink konnte nicht hinzugefügt werden."
   },
   "canvas": {
     "menuItem": "In Canvas visualisieren",
@@ -1683,7 +1713,9 @@
       "moveNoRulesNotice": "Mindestens eine Tag-Regel oder einen Standardordner angeben.",
       "moveNoCandidatesNotice": "Mindestens einen Zielordner für die KI-Klassifizierung hinzufügen.",
       "localOnlyMoveNotice": "Läuft lokal ohne LLM-Tokens (außer bei KI-Autoklassifizierung).",
-      "fmNoFieldsNotice": "Wählen Sie mindestens eine Frontmatter-Option (Tags oder Beschreibung)."
+      "fmNoFieldsNotice": "Wählen Sie mindestens eine Frontmatter-Option (Tags oder Beschreibung).",
+      "strictVaultTagsLabel": "Nur vorhandene Vault-Tags",
+      "strictVaultTagsHint": "Weist nur bereits im Vault vorhandene Tags zu, um erfundene Tags zu vermeiden."
     },
     "sample": {
       "sectionTitle": "Beispielvorschau (1 Notiz)",
@@ -2529,7 +2561,7 @@
     "mergeAppliedAutoKeptNotice": "In {{path}} zusammengeführt ({{kept}} gleichnamige Backlinks automatisch beibehalten).",
     "mergeAppliedMixedNotice": "In {{path}} zusammengeführt ({{backlinks}} migriert, {{kept}} automatisch beibehalten).",
     "mergeDraftSavedBadge": "Entwurf gespeichert",
-    "mergeDiscardConfirmBtn": "Wirklich verwerfen",
+    "mergeDiscardConfirmBtn": "Entwurf verwerfen",
     "mergeRegenerateConfirmBtn": "Überschreiben & neu"
   },
   "sourceCapture": {

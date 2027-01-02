@@ -735,6 +735,10 @@
         "batch": "一括処理",
         "voice": "音声ノート",
         "capture": "ソースノート"
+      },
+      "frontmatterStrictTags": {
+        "name": "ボールト既存タグのみ使用",
+        "desc": "自動フロントマターと推奨タグで既存のタグのみを許可します。"
       }
     },
     "providerErrors": {
@@ -983,7 +987,21 @@
     "healthBarQuick": "ボールト健全性 · 要整理 {{count}}件",
     "healthBarClean": "ボールト健全性 · 良好",
     "healthBarAction": "診断",
-    "duplicateOpenHealthBtn": "健全性ビューで比較・統合 →"
+    "duplicateOpenHealthBtn": "健全性ビューで比較・統合 →",
+    "mocAutoFillBadge": "MOC 自動入力",
+    "emptyNoteTitleBadge": "タイトルから推薦",
+    "insertFormatLabel": "挿入形式",
+    "insertAsList": "リスト",
+    "insertAsListTooltip": "- [[ノート]] リスト形式で挿入",
+    "insertAsChecklist": "タスク",
+    "insertAsChecklistTooltip": "- [ ] [[ノート]] チェックリスト形式で挿入",
+    "selectedCount": "{{selected}}/{{total}}件選択",
+    "insertSelectedLinks": "リンク{{count}}件を挿入",
+    "insertSelectedChecklist": "タスク{{count}}件を挿入",
+    "selectAll": "すべて選択",
+    "deselectAll": "選択解除",
+    "linksInsertedCount": "{{count}}件のノートリンクを挿入しました。",
+    "allLinksAlreadyPresent": "選択したノートはすでにすべてリンクされています。"
   },
   "uiMessages": {
     "toolExecuting": "⚙️ {{name}} を実行中...",
@@ -1419,7 +1437,19 @@
     "exportToCanvas": "Canvasにエクスポート",
     "exporting": "エクスポート中...",
     "exportSuccess": "RAGグラフのCanvasを作成しました。",
-    "exportError": "Canvasのエクスポートに失敗しました。"
+    "exportError": "Canvasのエクスポートに失敗しました。",
+    "showWikilinkOverlay": "Wikiリンク重ね表示",
+    "showPureWikilinks": "既存のWikiリンクのみも表示",
+    "legendLinked": "リンク済み",
+    "legendLatent": "潜在(未リンク)",
+    "latentEdgeHint": "{{source}} ↔ {{target}} ({{score}}%) · クリックしてリンク",
+    "connectPopoverTitle": "ノートを接続",
+    "addLinkToSource": "{{source}} に [[{{target}}]] を追加",
+    "addLinkToTarget": "{{target}} に [[{{source}}]] を追加",
+    "addLinkBoth": "双方向でリンク",
+    "linkConnected": "Wikiリンクを追加しました。",
+    "linkAlreadyConnected": "すでにリンクされています。",
+    "linkConnectFailed": "Wikiリンクの追加に失敗しました。"
   },
   "canvas": {
     "menuItem": "キャンバスで視覚化",
@@ -1683,7 +1713,9 @@
       "moveNoRulesNotice": "タグ規則または未分類の移動先フォルダを1つ以上設定してください。",
       "moveNoCandidatesNotice": "AI分類用の候補フォルダを1つ以上追加してください。",
       "localOnlyMoveNotice": "AI自動分類以外はLLMトークンなしでローカル実行されます。",
-      "fmNoFieldsNotice": "フロントマターオプション（タグまたは説明）を1つ以上選択してください。"
+      "fmNoFieldsNotice": "フロントマターオプション（タグまたは説明）を1つ以上選択してください。",
+      "strictVaultTagsLabel": "既存タグのみ使用",
+      "strictVaultTagsHint": "不要な新規タグを防ぐため、ボールト内の既存タグのみを割り当てます。"
     },
     "sample": {
       "sectionTitle": "サンプルテスト (1件)",
@@ -2529,7 +2561,7 @@
     "mergeAppliedAutoKeptNotice": "{{path}}へ統合しました（同名バックリンク{{kept}}件を自動維持）。",
     "mergeAppliedMixedNotice": "{{path}}へ統合しました（{{backlinks}}件を移行、{{kept}}件を自動維持）。",
     "mergeDraftSavedBadge": "下書きあり",
-    "mergeDiscardConfirmBtn": "破棄する",
+    "mergeDiscardConfirmBtn": "下書きを破棄",
     "mergeRegenerateConfirmBtn": "上書きして再生成"
   },
   "sourceCapture": {

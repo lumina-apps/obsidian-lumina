@@ -414,6 +414,21 @@
 						/>
 						<span>{$tStore("batchStudio.options.generateDescriptionLabel")}</span>
 					</label>
+					<label
+						class="lumina-watch-checkbox"
+						title={$tStore("batchStudio.options.strictVaultTagsHint")}
+					>
+						<input
+							type="checkbox"
+							disabled={!draftRule.recipeOptions.generateTags}
+							checked={Boolean(draftRule.recipeOptions.strictVaultTags)}
+							onchange={(e) =>
+								(draftRule.recipeOptions.strictVaultTags = (
+									e.currentTarget as HTMLInputElement
+								).checked)}
+						/>
+						<span>{$tStore("batchStudio.options.strictVaultTagsLabel")}</span>
+					</label>
 					<select
 						class="dropdown lumina-watch-select"
 						value={draftRule.recipeOptions.fmMergeMode}

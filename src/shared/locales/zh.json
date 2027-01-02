@@ -735,6 +735,10 @@
         "batch": "批量处理",
         "voice": "语音笔记",
         "capture": "来源笔记"
+      },
+      "frontmatterStrictTags": {
+        "name": "仅使用库内已有标签",
+        "desc": "将自动 Frontmatter 与推荐标签限制为库中已有的标签。"
       }
     },
     "providerErrors": {
@@ -983,7 +987,21 @@
     "healthBarQuick": "库健康 · {{count}} 项问题",
     "healthBarClean": "库健康 · 状态良好",
     "healthBarAction": "检查",
-    "duplicateOpenHealthBtn": "在健康检查中对比合并 →"
+    "duplicateOpenHealthBtn": "在健康检查中对比合并 →",
+    "mocAutoFillBadge": "MOC 自动填充",
+    "emptyNoteTitleBadge": "按标题推荐",
+    "insertFormatLabel": "插入格式",
+    "insertAsList": "列表",
+    "insertAsListTooltip": "按 - [[笔记]] 列表格式插入",
+    "insertAsChecklist": "待办",
+    "insertAsChecklistTooltip": "按 - [ ] [[笔记]] 待办格式插入",
+    "selectedCount": "已选 {{selected}}/{{total}}",
+    "insertSelectedLinks": "插入 {{count}} 条链接",
+    "insertSelectedChecklist": "插入 {{count}} 项待办",
+    "selectAll": "全选",
+    "deselectAll": "取消全选",
+    "linksInsertedCount": "已插入 {{count}} 个笔记链接。",
+    "allLinksAlreadyPresent": "所选笔记已全部链接。"
   },
   "uiMessages": {
     "toolExecuting": "⚙️ 正在执行 {{name}}...",
@@ -1419,7 +1437,19 @@
     "exportToCanvas": "导出到画布",
     "exporting": "导出中...",
     "exportSuccess": "RAG图谱画布已创建。",
-    "exportError": "导出画布失败。"
+    "exportError": "导出画布失败。",
+    "showWikilinkOverlay": "双链叠加层",
+    "showPureWikilinks": "同时显示纯双链",
+    "legendLinked": "已链接",
+    "legendLatent": "潜在(未链接)",
+    "latentEdgeHint": "{{source}} ↔ {{target}} ({{score}}%) · 点击连接",
+    "connectPopoverTitle": "连接笔记",
+    "addLinkToSource": "在 {{source}} 中添加 [[{{target}}]]",
+    "addLinkToTarget": "在 {{target}} 中添加 [[{{source}}]]",
+    "addLinkBoth": "双向链接",
+    "linkConnected": "已添加双链。",
+    "linkAlreadyConnected": "笔记已链接。",
+    "linkConnectFailed": "添加双链失败。"
   },
   "canvas": {
     "menuItem": "在 白板 中可视化",
@@ -1683,7 +1713,9 @@
       "moveNoRulesNotice": "请至少添加一条标签规则或设置未匹配默认文件夹。",
       "moveNoCandidatesNotice": "请至少添加一个用于 AI 分类的候选文件夹。",
       "localOnlyMoveNotice": "除 AI 自动分类外，其余模式均在本地处理，不消耗 LLM Token。",
-      "fmNoFieldsNotice": "请至少选择一个 Frontmatter 选项（标签或描述）。"
+      "fmNoFieldsNotice": "请至少选择一个 Frontmatter 选项（标签或描述）。",
+      "strictVaultTagsLabel": "仅使用库内已有标签",
+      "strictVaultTagsHint": "仅从库中已有的标签中选择，避免生成虚构标签。"
     },
     "sample": {
       "sectionTitle": "单篇样本测试",
@@ -2529,7 +2561,7 @@
     "mergeAppliedAutoKeptNotice": "已合并到 {{path}}（自动保持 {{kept}} 个同名反向链接）。",
     "mergeAppliedMixedNotice": "已合并到 {{path}}（迁移 {{backlinks}} 个，自动保持 {{kept}} 个反向链接）。",
     "mergeDraftSavedBadge": "已有草稿",
-    "mergeDiscardConfirmBtn": "确认丢弃",
+    "mergeDiscardConfirmBtn": "丢弃草稿",
     "mergeRegenerateConfirmBtn": "覆盖并重新生成"
   },
   "sourceCapture": {

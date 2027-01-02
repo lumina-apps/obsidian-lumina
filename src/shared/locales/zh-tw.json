@@ -735,6 +735,10 @@
         "batch": "批次處理",
         "voice": "語音筆記",
         "capture": "來源筆記"
+      },
+      "frontmatterStrictTags": {
+        "name": "僅使用庫內既有標籤",
+        "desc": "將自動 Frontmatter 與推薦標籤限制為庫中既有的標籤。"
       }
     },
     "providerErrors": {
@@ -983,7 +987,21 @@
     "healthBarQuick": "庫健康 · {{count}} 項問題",
     "healthBarClean": "庫健康 · 狀態良好",
     "healthBarAction": "檢查",
-    "duplicateOpenHealthBtn": "在健康檢查中比對合併 →"
+    "duplicateOpenHealthBtn": "在健康檢查中比對合併 →",
+    "mocAutoFillBadge": "MOC 自動填充",
+    "emptyNoteTitleBadge": "依標題推薦",
+    "insertFormatLabel": "插入格式",
+    "insertAsList": "清單",
+    "insertAsListTooltip": "以 - [[筆記]] 清單格式插入",
+    "insertAsChecklist": "待辦",
+    "insertAsChecklistTooltip": "以 - [ ] [[筆記]] 待辦格式插入",
+    "selectedCount": "已選 {{selected}}/{{total}}",
+    "insertSelectedLinks": "插入 {{count}} 筆連結",
+    "insertSelectedChecklist": "插入 {{count}} 項待辦",
+    "selectAll": "全選",
+    "deselectAll": "取消全選",
+    "linksInsertedCount": "已插入 {{count}} 個筆記連結。",
+    "allLinksAlreadyPresent": "所選筆記已全部連結。"
   },
   "uiMessages": {
     "toolExecuting": "⚙️ 正在執行 {{name}}...",
@@ -1419,7 +1437,19 @@
     "exportToCanvas": "匯出至畫布",
     "exporting": "匯出中...",
     "exportSuccess": "RAG圖譜畫布已建立。",
-    "exportError": "匯出畫布失敗。"
+    "exportError": "匯出畫布失敗。",
+    "showWikilinkOverlay": "雙鏈疊加層",
+    "showPureWikilinks": "同時顯示純雙鏈",
+    "legendLinked": "已連結",
+    "legendLatent": "潛在(未連結)",
+    "latentEdgeHint": "{{source}} ↔ {{target}} ({{score}}%) · 點擊連結",
+    "connectPopoverTitle": "連結筆記",
+    "addLinkToSource": "在 {{source}} 中新增 [[{{target}}]]",
+    "addLinkToTarget": "在 {{target}} 中新增 [[{{source}}]]",
+    "addLinkBoth": "雙向連結",
+    "linkConnected": "已新增雙鏈。",
+    "linkAlreadyConnected": "筆記已連結。",
+    "linkConnectFailed": "新增雙鏈失敗。"
   },
   "canvas": {
     "menuItem": "在 白板 中視覺化",
@@ -1683,7 +1713,9 @@
       "moveNoRulesNotice": "請至少新增一條標籤規則或設定未分類預設資料夾。",
       "moveNoCandidatesNotice": "請至少新增一個供 AI 分類的候選資料夾。",
       "localOnlyMoveNotice": "除 AI 自動分類外，其餘模式皆於本機執行，不消耗 LLM Token。",
-      "fmNoFieldsNotice": "請至少選擇一個 Frontmatter 選項（標籤或描述）。"
+      "fmNoFieldsNotice": "請至少選擇一個 Frontmatter 選項（標籤或描述）。",
+      "strictVaultTagsLabel": "僅使用庫內既有標籤",
+      "strictVaultTagsHint": "僅從庫中既有的標籤中選擇，避免產生虛構標籤。"
     },
     "sample": {
       "sectionTitle": "單篇樣本測試",
@@ -2529,7 +2561,7 @@
     "mergeAppliedAutoKeptNotice": "已合併至 {{path}}（自動維持 {{kept}} 個同名反向連結）。",
     "mergeAppliedMixedNotice": "已合併至 {{path}}（遷移 {{backlinks}} 個，自動維持 {{kept}} 個反向連結）。",
     "mergeDraftSavedBadge": "已有草稿",
-    "mergeDiscardConfirmBtn": "確定捨棄",
+    "mergeDiscardConfirmBtn": "捨棄草稿",
     "mergeRegenerateConfirmBtn": "覆蓋並重新產生"
   },
   "sourceCapture": {

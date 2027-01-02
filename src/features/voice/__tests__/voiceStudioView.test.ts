@@ -13,6 +13,7 @@ import { getVoiceState, patchVoiceState, resetVoiceStore } from '../../../core/s
 import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
 import { VOICE_STUDIO_VIEW_TYPE } from '../../../shared/constants/viewTypes';
 import { t } from '../../../shared/locales/helpers';
+import * as clipboardUtils from '../../../shared/utils/clipboardUtils';
 import { VaultMarkdownSuggestModal } from '../../../shared/utils/vaultMarkdownSuggestModal';
 import VoicePostActionBar from '../ui/VoicePostActionBar.svelte';
 import VoiceRecorderPill from '../ui/VoiceRecorderPill.svelte';
@@ -1853,7 +1854,8 @@ describe('VoiceStudioView', () => {
 		}
 	});
 
-	it('Pro 커스텀 템플릿 미리보기에서 지원 변수 클릭 시 원문 편집기에 즉시 삽입되고 저장 버튼으로 볼트 파일에 저장한다', async () => {
+	it('Pro 커스텀 템플릿 미리보기에서 렌더링 모드 변수 클릭 시 클립보드에 복사하고, 원문 편집 모드에서는 커서 삽입 후 저장 버튼으로 볼트 파일에 저장한다', async () => {
+		const copySpy = vi.spyOn(clipboardUtils, 'copyToClipboard').mockResolvedValue(undefined);
 		const tplPath = 'Templates/VoiceNote/InlineEdit.md';
 		const tplFile = new TFile();
 		tplFile.path = tplPath;
@@ -1947,7 +1949,7 @@ describe('VoiceStudioView', () => {
 				expect(saveBtn?.disabled).toBe(true);
 			});
 
-			// 지원 변수 패널 열기 후 렌더링 상태에서 {{summary}} 클릭 -> 원문 편집기로 자동 전환 및 삽입
+			// 지원 변수 패널 열기 후 렌더링 상태에서 {{summary}} 클릭 -> 원문 전환 없이 클립보드 복사만 수행
 			const varsToggle = view.contentEl.querySelector<HTMLButtonElement>(
 				'.lumina-vs-tpl-preview__vars-toggle',
 			);
@@ -1958,6 +1960,29 @@ describe('VoiceStudioView', () => {
 				view.contentEl.querySelectorAll<HTMLButtonElement>('.lumina-vs-tpl-preview__var-chip'),
 			).find((btn) => btn.textContent?.trim() === '{{summary}}');
 			expect(summaryChip).toBeDefined();
+			expect(summaryChip?.title).toContain(t('voiceNote.customTemplate.copyVarTooltip'));
+
+			summaryChip?.click();
+			await Promise.resolve();
+			flushSync();
+
+			expect(copySpy).toHaveBeenCalledWith(
+				'{{summary}}',
+				t('voiceNote.customTemplate.varCopied', { token: '{{summary}}' }),
+			);
+			expect(view.contentEl.querySelector('.lumina-vs-tpl-preview__editor')).toBeNull();
+			const saveBtn = view.contentEl.querySelector<HTMLButtonElement>(
+				'[data-template-action="save"]',
+			);
+			expect(saveBtn?.disabled).toBe(true);
+
+			// 원문 탭으로 전환 후 툴팁이 삽입 안내로 바뀌며 클릭 시 편집기에 삽입
+			const sourceBtn = Array.from(
+				view.contentEl.querySelectorAll<HTMLButtonElement>('.lumina-vs-tpl-preview__mode-btn'),
+			).find((btn) => btn.textContent?.trim() === t('voiceNote.customTemplate.sourceViewBtn'));
+			sourceBtn?.click();
+			flushSync();
+
 			expect(summaryChip?.title).toContain(t('common.insertVarTooltip'));
 
 			summaryChip?.click();
@@ -1982,9 +2007,6 @@ describe('VoiceStudioView', () => {
 			expect(editorEl?.value).toBe('{{audio}}## 요약\n여기에 삽입\n{{summary}}');
 
 			// 저장 버튼이 활성화되고 클릭 시 vault.modify로 저장 후 다시 비활성화
-			const saveBtn = view.contentEl.querySelector<HTMLButtonElement>(
-				'[data-template-action="save"]',
-			);
 			expect(saveBtn?.disabled).toBe(false);
 			saveBtn?.click();
 			await vi.waitFor(() => {

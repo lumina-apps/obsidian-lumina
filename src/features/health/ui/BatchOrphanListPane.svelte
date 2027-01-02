@@ -443,6 +443,11 @@
 		cursor: pointer;
 	}
 
+	.lumina-orphan-btn:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+
 	.lumina-orphan-icon {
 		display: inline-flex;
 		align-items: center;

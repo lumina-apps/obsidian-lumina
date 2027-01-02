@@ -380,6 +380,11 @@
 		cursor: pointer;
 	}
 
+	.lumina-orphan-btn:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+
 	.lumina-orphan-btn.is-locked {
 		opacity: 0.78;
 	}

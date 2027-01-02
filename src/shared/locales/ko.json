@@ -735,6 +735,10 @@
         "batch": "일괄 작업",
         "voice": "음성 노트",
         "capture": "소스 노트"
+      },
+      "frontmatterStrictTags": {
+        "name": "볼트 기존 태그만 사용",
+        "desc": "자동 프론트매터 및 추천 태그에서 볼트에 이미 존재하는 태그만 허용합니다."
       }
     },
     "providerErrors": {
@@ -983,7 +987,21 @@
     "healthBarQuick": "볼트 건강 · 정리 필요 {{count}}건",
     "healthBarClean": "볼트 건강 · 양호",
     "healthBarAction": "검진",
-    "duplicateOpenHealthBtn": "건강검진에서 비교·병합 →"
+    "duplicateOpenHealthBtn": "건강검진에서 비교·병합 →",
+    "mocAutoFillBadge": "MOC 자동 채우기",
+    "emptyNoteTitleBadge": "제목 기반 추천",
+    "insertFormatLabel": "삽입 형식",
+    "insertAsList": "목록",
+    "insertAsListTooltip": "- [[노트]] 목록으로 삽입",
+    "insertAsChecklist": "할 일",
+    "insertAsChecklistTooltip": "- [ ] [[노트]] 할 일로 삽입",
+    "selectedCount": "{{selected}}/{{total}} 선택",
+    "insertSelectedLinks": "링크 목록 {{count}}개 삽입",
+    "insertSelectedChecklist": "할 일 목록 {{count}}개 삽입",
+    "selectAll": "전체 선택",
+    "deselectAll": "선택 해제",
+    "linksInsertedCount": "{{count}}개 노트 링크를 삽입했습니다.",
+    "allLinksAlreadyPresent": "선택한 노트가 이미 모두 연결되어 있습니다."
   },
   "uiMessages": {
     "toolExecuting": "⚙️ {{name}} 실행 중...",
@@ -1419,7 +1437,19 @@
     "exportToCanvas": "캔버스로 내보내기",
     "exporting": "내보내는 중...",
     "exportSuccess": "RAG 그래프 캔버스를 생성했습니다.",
-    "exportError": "캔버스 내보내기에 실패했습니다."
+    "exportError": "캔버스 내보내기에 실패했습니다.",
+    "showWikilinkOverlay": "위키링크 오버레이",
+    "showPureWikilinks": "순수 위키링크도 표시",
+    "legendLinked": "연결됨",
+    "legendLatent": "잠재(미연결)",
+    "latentEdgeHint": "{{source}} ↔ {{target}} ({{score}}%) · 클릭하여 연결",
+    "connectPopoverTitle": "노트 연결",
+    "addLinkToSource": "{{source}}에 [[{{target}}]] 추가",
+    "addLinkToTarget": "{{target}}에 [[{{source}}]] 추가",
+    "addLinkBoth": "양방향 연결",
+    "linkConnected": "위키링크를 추가했습니다.",
+    "linkAlreadyConnected": "이미 연결된 노트입니다.",
+    "linkConnectFailed": "위키링크 추가에 실패했습니다."
   },
   "canvas": {
     "menuItem": "캔버스로 시각화",
@@ -1683,7 +1713,9 @@
       "moveNoRulesNotice": "최소 1개 이상의 태그 매핑 규칙 또는 미분류 이동 폴더를 지정해 주세요.",
       "moveNoCandidatesNotice": "AI 자동 분류를 위한 후보 폴더를 최소 1개 이상 추가해 주세요.",
       "localOnlyMoveNotice": "AI 자동 분류 외 모드는 LLM 토큰 없이 로컬에서 즉시 처리됩니다.",
-      "fmNoFieldsNotice": "프론트매터 옵션(태그 또는 설명 생성)을 하나 이상 선택하세요."
+      "fmNoFieldsNotice": "프론트매터 옵션(태그 또는 설명 생성)을 하나 이상 선택하세요.",
+      "strictVaultTagsLabel": "볼트 기존 태그만 사용",
+      "strictVaultTagsHint": "새 태그 환각을 막기 위해 볼트에 이미 존재하는 태그만 선택합니다."
     },
     "sample": {
       "sectionTitle": "1개 노트 샘플 테스트",
@@ -2529,7 +2561,7 @@
     "mergeAppliedAutoKeptNotice": "{{path}}로 병합했습니다 (동명 백링크 {{kept}}개 자동 유지).",
     "mergeAppliedMixedNotice": "{{path}}로 병합했습니다 (백링크 {{backlinks}}개 이전, {{kept}}개 자동 유지).",
     "mergeDraftSavedBadge": "초안 있음",
-    "mergeDiscardConfirmBtn": "정말 삭제",
+    "mergeDiscardConfirmBtn": "초안 폐기",
     "mergeRegenerateConfirmBtn": "덮어쓰고 생성"
   },
   "sourceCapture": {

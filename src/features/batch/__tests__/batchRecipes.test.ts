@@ -246,4 +246,62 @@ describe('batchRecipes', () => {
 		expect(sentPrompt).toContain('note_meta: "{{content}}"');
 		expect(sentPrompt).toContain("수식 $$E=mc^2$$ 와 특수문자 $& 및 $' 및 $1 그리고 가격 $100 입니다.");
 	});
+
+	it('frontmatter 레시피: strictVaultTags 활성 시 프롬프트에 허용 목록을 주입하고 환각 태그를 차단한다', async () => {
+		const chatSpy = vi.fn().mockResolvedValue({
+			content: '{"tags": ["기존태그", "환각태그"], "description": "설명입니다."}',
+			usage: { inputTokens: 80, outputTokens: 20, totalTokens: 100 },
+		});
+		vi.mocked(createProvider).mockReturnValue({
+			chat: chatSpy,
+		} as unknown as ReturnType<typeof createProvider>);
+
+		const res = await executeRecipeForFile(
+			mockApp,
+			mockPlugin,
+			allFiles[1],
+			'frontmatter',
+			{
+				...BASE_OPTIONS,
+				strictVaultTags: true,
+				fmMergeMode: 'overwrite',
+			},
+		);
+
+		const sentPrompt = String(chatSpy.mock.calls[0]?.[0]?.[0]?.content ?? '');
+		expect(sentPrompt).toContain('<allowed_vault_tags>기존태그</allowed_vault_tags>');
+		expect(res.proposed).toEqual({
+			kind: 'frontmatter',
+			beforeTags: [],
+			afterTags: ['기존태그'],
+			beforeDescription: '',
+			afterDescription: '설명입니다.',
+			summaryText: '+1 tags · description',
+		});
+	});
+
+	it('frontmatter 레시피: strictVaultTags 활성이고 볼트 태그가 0개이며 description 비활성 시 LLM을 호출하지 않는다', async () => {
+		fmCache['Notes/사과.md'] = {};
+		fmCache['Notes/옵시디언.md'] = {};
+		const chatSpy = vi.fn();
+		vi.mocked(createProvider).mockReturnValue({
+			chat: chatSpy,
+		} as unknown as ReturnType<typeof createProvider>);
+
+		const res = await executeRecipeForFile(
+			mockApp,
+			mockPlugin,
+			allFiles[0],
+			'frontmatter',
+			{
+				...BASE_OPTIONS,
+				generateTags: true,
+				generateDescription: false,
+				strictVaultTags: true,
+			},
+		);
+
+		expect(chatSpy).not.toHaveBeenCalled();
+		expect(res).toEqual({ proposed: null, skipReason: 'no-vault-tags', tokensUsed: 0 });
+	});
 });

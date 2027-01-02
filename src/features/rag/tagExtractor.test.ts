@@ -112,4 +112,34 @@ describe('tagExtractor', () => {
 		expect(tagNames).toContain('#deep-learning');
 		expect(tagNames).not.toContain('#transformer-model');
 	});
+
+	it('collectRecommendedTags with strictVaultTags skips path-derived and extra frontmatter tags', () => {
+		const results: SearchResult[] = [
+			{
+				chunk: { id: 'c1', path: 'projects/synth-folder/note.md', text: 'Contains #realTag', chunkIndex: 0 },
+				score: 0.9,
+			},
+		];
+		const metadataCache = {
+			getCache: (path: string) =>
+				path === 'projects/synth-folder/note.md'
+					? {
+							frontmatter: { category: 'synthCategory' },
+							tags: [{ tag: '#cachedTag' }],
+						}
+					: null,
+		};
+
+		const strictTags = collectRecommendedTags({
+			results,
+			metadataCache,
+			activeFilePath: 'active.md',
+			strictVaultTags: true,
+		}).map(t => t.tag);
+
+		expect(strictTags).toContain('#realTag');
+		expect(strictTags).toContain('#cachedTag');
+		expect(strictTags).not.toContain('#synth-folder');
+		expect(strictTags).not.toContain('#synthCategory');
+	});
 });

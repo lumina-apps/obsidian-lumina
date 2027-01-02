@@ -331,6 +331,15 @@ export function migrateBatchRibbonIcon(plugin: LuminaPlugin): boolean {
 	return false;
 }
 
+/** 자동 프론트매터 볼트 기존 태그 전용 모드 기본값(false) 마이그레이션 */
+export function migrateAutoFrontmatterStrictTags(plugin: LuminaPlugin): boolean {
+	if (plugin.settings.misc && plugin.settings.misc.autoFrontmatterStrictTags === undefined) {
+		plugin.settings.misc.autoFrontmatterStrictTags = false;
+		return true;
+	}
+	return false;
+}
+
 /** 프롬프트 캐싱 설정 기본값 마이그레이션 */
 export function migratePromptCaching(plugin: LuminaPlugin): boolean {
 	const chat = plugin.settings.chat as unknown as Record<string, unknown> | undefined;
@@ -499,6 +508,7 @@ export function runMigrations(plugin: LuminaPlugin): boolean {
 	if (migrateCanvasSettings(plugin)) needsSave = true;
 	if (migrateGraphRibbonIcon(plugin)) needsSave = true;
 	if (migrateBatchRibbonIcon(plugin)) needsSave = true;
+	if (migrateAutoFrontmatterStrictTags(plugin)) needsSave = true;
 	if (migratePromptCaching(plugin)) needsSave = true;
 	if (migrateReasoningSettings(plugin)) needsSave = true;
 	if (migrateRagEnhancementSettings(plugin)) needsSave = true;

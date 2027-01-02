@@ -735,6 +735,10 @@
         "batch": "Lote",
         "voice": "Nota de voz",
         "capture": "Nota de fuente"
+      },
+      "frontmatterStrictTags": {
+        "name": "Solo etiquetas existentes",
+        "desc": "Limita las etiquetas automáticas y recomendadas a las ya existentes en la bóveda."
       }
     },
     "providerErrors": {
@@ -983,7 +987,21 @@
     "healthBarQuick": "Salud · {{count}} problemas",
     "healthBarClean": "Salud · Todo en orden",
     "healthBarAction": "Revisar",
-    "duplicateOpenHealthBtn": "Comparar y fusionar en Salud →"
+    "duplicateOpenHealthBtn": "Comparar y fusionar en Salud →",
+    "mocAutoFillBadge": "Autorrelleno MOC",
+    "emptyNoteTitleBadge": "Sugerido por título",
+    "insertFormatLabel": "Formato de inserción",
+    "insertAsList": "Lista",
+    "insertAsListTooltip": "Insertar como lista - [[Nota]]",
+    "insertAsChecklist": "Tareas",
+    "insertAsChecklistTooltip": "Insertar como lista de tareas - [ ] [[Nota]]",
+    "selectedCount": "{{selected}}/{{total}} seleccionados",
+    "insertSelectedLinks": "Insertar {{count}} enlaces",
+    "insertSelectedChecklist": "Insertar {{count}} tareas",
+    "selectAll": "Seleccionar todo",
+    "deselectAll": "Deseleccionar todo",
+    "linksInsertedCount": "Se insertaron {{count}} enlaces de notas.",
+    "allLinksAlreadyPresent": "Todas las notas seleccionadas ya están enlazadas."
   },
   "uiMessages": {
     "toolExecuting": "⚙️ Ejecutando {{name}}...",
@@ -1419,7 +1437,19 @@
     "exportToCanvas": "Exportar a Canvas",
     "exporting": "Exportando...",
     "exportSuccess": "Canvas del grafo RAG creado.",
-    "exportError": "Error al exportar el canvas."
+    "exportError": "Error al exportar el canvas.",
+    "showWikilinkOverlay": "Superposición de wikilinks",
+    "showPureWikilinks": "Incluir wikilinks puros",
+    "legendLinked": "Enlazado",
+    "legendLatent": "Latente (sin enlace)",
+    "latentEdgeHint": "{{source}} ↔ {{target}} ({{score}}%) · Clic para enlazar",
+    "connectPopoverTitle": "Conectar notas",
+    "addLinkToSource": "Añadir [[{{target}}]] en {{source}}",
+    "addLinkToTarget": "Añadir [[{{source}}]] en {{target}}",
+    "addLinkBoth": "Enlazar en ambos sentidos",
+    "linkConnected": "Wikilink añadido.",
+    "linkAlreadyConnected": "Las notas ya están enlazadas.",
+    "linkConnectFailed": "No se pudo añadir el wikilink."
   },
   "canvas": {
     "menuItem": "Visualizar en Lienzo",
@@ -1683,7 +1713,9 @@
       "moveNoRulesNotice": "Añade al menos una regla de etiqueta o carpeta para no coincidentes.",
       "moveNoCandidatesNotice": "Añade al menos una carpeta candidata para la IA.",
       "localOnlyMoveNotice": "Se ejecuta localmente sin tokens LLM (salvo modo IA).",
-      "fmNoFieldsNotice": "Selecciona al menos una opción de frontmatter (etiquetas o descripción)."
+      "fmNoFieldsNotice": "Selecciona al menos una opción de frontmatter (etiquetas o descripción).",
+      "strictVaultTagsLabel": "Solo etiquetas existentes",
+      "strictVaultTagsHint": "Asigna únicamente etiquetas que ya existen en la bóveda para evitar etiquetas inventadas."
     },
     "sample": {
       "sectionTitle": "Prueba de Muestra (1 Nota)",
@@ -2529,7 +2561,7 @@
     "mergeAppliedAutoKeptNotice": "Fusionado en {{path}} ({{kept}} backlinks con el mismo nombre conservados automáticamente).",
     "mergeAppliedMixedNotice": "Fusionado en {{path}} ({{backlinks}} migrados, {{kept}} conservados automáticamente).",
     "mergeDraftSavedBadge": "Borrador guardado",
-    "mergeDiscardConfirmBtn": "Descartar ahora",
+    "mergeDiscardConfirmBtn": "Descartar borrador",
     "mergeRegenerateConfirmBtn": "Sobrescribir y regenerar"
   },
   "sourceCapture": {

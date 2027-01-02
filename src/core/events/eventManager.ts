@@ -306,6 +306,21 @@ export class EventManager {
 			}),
 		);
 
+		// 새 노트(Untitled) 생성 직후 제목 변경 시 스마트 탐색 제목 기반 추천이 즉시 갱신되도록 감지
+		if (typeof this.plugin.app?.vault?.on === 'function') {
+			this.plugin.registerEvent(
+				this.plugin.app.vault.on('rename', (file, oldPath) => {
+					if ('extension' in file && (file as TFile).extension === 'md') {
+						const mdFile = file as TFile;
+						const current = get(discoveryState).activeFile;
+						if (current && (current.path === oldPath || current.path === mdFile.path)) {
+							updateDiscoveryState({ activeFile: mdFile });
+						}
+					}
+				}),
+			);
+		}
+
 		// ── PDF 뷰어 상단 헤더 액션 버튼 주입 ─────────────────────────
 		this.syncPdfViewActions();
 		this.plugin.registerEvent(

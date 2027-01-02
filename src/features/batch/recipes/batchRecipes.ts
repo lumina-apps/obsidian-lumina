@@ -18,6 +18,8 @@ import type {
 } from '../../../shared/types/batch.types';
 import {
 	FRONTMATTER_RESPONSE_FORMAT,
+	buildStrictTagPromptBlock,
+	collectVaultTagVocabulary,
 	normalizeFrontmatterTags,
 	sanitizeGeneratedFrontmatterData,
 } from '../../../shared/utils/frontmatterSanitizer';
@@ -120,13 +122,20 @@ async function runFrontmatterRecipe(
 		}
 	}
 
+	const useStrictTags = Boolean(options.generateTags && options.strictVaultTags);
+	const vaultTags = useStrictTags ? collectVaultTagVocabulary(app) : [];
+	if (useStrictTags && vaultTags.length === 0 && !options.generateDescription) {
+		return { proposed: null, skipReason: 'no-vault-tags', tokensUsed: 0 };
+	}
+
+	const strictTagBlock = useStrictTags ? buildStrictTagPromptBlock(vaultTags) : '';
 	const prompt = `Analyze the following markdown document and return 1 to 3 relevant topic tags and a 1-sentence summary (description) in JSON format.
 CRITICAL RULES:
 1. Write the tags and description in the EXACT SAME LANGUAGE as the document content (e.g., Korean for Korean notes, English for English notes).
 2. Tags MUST be specific, meaningful keywords/topics derived directly from the document content (without a leading "#").
 3. NEVER copy placeholder strings such as "tag1", "tag2", "tag", "example", or template descriptions verbatim.
 4. Output ONLY a valid JSON object matching this schema with no additional text or markdown fences:
-{"tags": ["<specific topic from note>"], "description": "<1-sentence summary in the note's language>"}
+{"tags": ["<specific topic from note>"], "description": "<1-sentence summary in the note's language>"}${strictTagBlock ? `\n\n${strictTagBlock}` : ''}
 
 Document Title: ${file.basename}
 Document Content:
@@ -147,7 +156,10 @@ ${trimmedBody.substring(0, 3000)}`;
 	);
 
 	const parsed = extractJsonObject(text);
-	const sanitized = sanitizeGeneratedFrontmatterData(parsed);
+	const sanitized = sanitizeGeneratedFrontmatterData(
+		parsed,
+		useStrictTags ? { allowedTags: vaultTags } : undefined,
+	);
 	if (!sanitized) {
 		return { proposed: null, skipReason: 'empty-generation', tokensUsed };
 	}

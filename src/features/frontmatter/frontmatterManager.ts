@@ -11,6 +11,8 @@ import { normalizeError } from '../../shared/utils/errorUtils';
 import { stripThinkTags } from '../../shared/utils/llmTextSanitizer';
 import {
 	FRONTMATTER_RESPONSE_FORMAT,
+	buildStrictTagPromptBlock,
+	collectVaultTagVocabulary,
 	sanitizeGeneratedFrontmatterData,
 } from '../../shared/utils/frontmatterSanitizer';
 import { findSupportedProvider } from '../../shared/utils/modelUtils';
@@ -271,13 +273,17 @@ export class FrontmatterManager {
 			const contentWithoutFm = fullContent.replace(/^---[\s\S]+?---\r?\n/, '').trim();
 			if (contentWithoutFm.length < 50) return; // 내용이 너무 짧으면 무시
 
+			const strictVaultTags = Boolean(this.plugin.settings.misc?.autoFrontmatterStrictTags);
+			const vaultTags = strictVaultTags ? collectVaultTagVocabulary(this.app) : [];
+			const strictTagBlock = strictVaultTags ? buildStrictTagPromptBlock(vaultTags) : '';
+
 			const prompt = `Analyze the following markdown document and return 1 to 3 relevant topic tags and a 1-sentence summary (description) in JSON format.
 CRITICAL RULES:
 1. Write the tags and description in the EXACT SAME LANGUAGE as the document content (e.g., Korean for Korean notes, English for English notes).
 2. Tags MUST be specific, meaningful keywords/topics derived directly from the document content (without a leading "#").
 3. NEVER copy placeholder strings such as "tag1", "tag2", "tag", "example", or template descriptions verbatim.
 4. Output ONLY a valid JSON object matching this schema with no additional text or markdown fences:
-{"tags": ["<specific topic from note>"], "description": "<1-sentence summary in the note's language>"}
+{"tags": ["<specific topic from note>"], "description": "<1-sentence summary in the note's language>"}${strictTagBlock ? `\n\n${strictTagBlock}` : ''}
 
 Document Content:
 ${contentWithoutFm.substring(0, 3000)}`;
@@ -329,7 +335,10 @@ ${contentWithoutFm.substring(0, 3000)}`;
 			const match = cleanedContent.match(/\{[\s\S]*\}/);
 			if (match) {
 				const data: unknown = JSON.parse(match[0]);
-				const sanitized = sanitizeGeneratedFrontmatterData(data);
+				const sanitized = sanitizeGeneratedFrontmatterData(
+					data,
+					strictVaultTags ? { allowedTags: vaultTags } : undefined,
+				);
 				if (sanitized) {
 					this.llmGeneratedCache.set(file.path, sanitized);
 					debugLogger.logSystem('frontmatter', `Generated LLM data cached for ${file.path}`);

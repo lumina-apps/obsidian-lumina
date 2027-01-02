@@ -5,8 +5,118 @@ import { t } from '../../shared/locales/helpers';
 import { debugLogger } from '../../shared/debugLogger';
 import { normalizeError } from '../../shared/utils/errorUtils';
 
-import type { GraphNode, GraphEdge, GraphData } from '../../shared/types/graph.types';
-export type { GraphNode, GraphEdge, GraphData };
+import type { GraphNode, GraphEdge, GraphData, GraphEdgeKind } from '../../shared/types/graph.types';
+export type { GraphNode, GraphEdge, GraphData, GraphEdgeKind };
+
+/** 무방향 엣지 정규화 페어 키를 생성합니다. */
+export function makeGraphPairKey(pathA: string, pathB: string): string {
+	const a = normalizePath(pathA);
+	const b = normalizePath(pathB);
+	return a < b ? `${a}|${b}` : `${b}|${a}`;
+}
+
+export interface WikilinkOverlayOptions {
+	/** 오버레이 분류(실선/점선) 적용 여부 (기본: true) */
+	showOverlay?: boolean;
+	/** 시맨틱 유사도가 낮아도 표시 노드 간 존재하는 순수 위키링크 엣지를 함께 표시할지 여부 (기본: false) */
+	includePureWikilinks?: boolean;
+	/** 방금 연결해 metadataCache 갱신 전이라도 즉시 실선으로 반영할 페어 키 집합 */
+	extraLinkedPairs?: ReadonlySet<string>;
+}
+
+/**
+ * Web Worker 엣지 캐시를 수정하지 않고 후처리로 위키링크 실선/점선 오버레이를 합성합니다.
+ * force-graph의 in-place 객체 변형이 원본 캐시를 오염시키지 않도록 항상 새 노드/엣지 배열을 반환합니다.
+ */
+export function applyWikilinkOverlay(
+	graphData: GraphData,
+	resolvedLinks: Record<string, Record<string, number>> | undefined,
+	options?: WikilinkOverlayOptions,
+): GraphData {
+	const showOverlay = options?.showOverlay ?? true;
+	const includePureWikilinks = options?.includePureWikilinks ?? false;
+
+	const clonedNodes: GraphNode[] = graphData.nodes.map((n) => ({ ...n }));
+	if (!showOverlay) {
+		const clonedLinks: GraphEdge[] = graphData.links.map((e) => ({
+			source: e.source,
+			target: e.target,
+			weight: e.weight,
+		}));
+		return { nodes: clonedNodes, links: clonedLinks };
+	}
+
+	const normToOriginalId = new Map<string, string>();
+	for (const node of clonedNodes) {
+		normToOriginalId.set(normalizePath(node.id), node.id);
+	}
+
+	const wikilinkPairs = new Set<string>();
+	if (resolvedLinks && typeof resolvedLinks === 'object') {
+		for (const [srcRaw, targets] of Object.entries(resolvedLinks)) {
+			if (!targets || typeof targets !== 'object') continue;
+			const srcNorm = normalizePath(srcRaw);
+			if (!normToOriginalId.has(srcNorm)) continue;
+
+			for (const [tgtRaw, count] of Object.entries(targets)) {
+				if (typeof count !== 'number' || count <= 0) continue;
+				const tgtNorm = normalizePath(tgtRaw);
+				if (srcNorm === tgtNorm || !normToOriginalId.has(tgtNorm)) continue;
+				wikilinkPairs.add(srcNorm < tgtNorm ? `${srcNorm}|${tgtNorm}` : `${tgtNorm}|${srcNorm}`);
+			}
+		}
+	}
+
+	if (options?.extraLinkedPairs) {
+		for (const key of options.extraLinkedPairs) {
+			wikilinkPairs.add(key);
+		}
+	}
+
+	const semanticPairs = new Set<string>();
+	const nextLinks: GraphEdge[] = graphData.links.map((e) => {
+		const key = makeGraphPairKey(e.source, e.target);
+		semanticPairs.add(key);
+		const kind: GraphEdgeKind = wikilinkPairs.has(key) ? 'both' : 'semantic';
+		return {
+			source: e.source,
+			target: e.target,
+			weight: e.weight,
+			kind,
+		};
+	});
+
+	if (includePureWikilinks) {
+		for (const key of wikilinkPairs) {
+			if (semanticPairs.has(key)) continue;
+			const sepIdx = key.indexOf('|');
+			if (sepIdx <= 0) continue;
+			const srcNorm = key.slice(0, sepIdx);
+			const tgtNorm = key.slice(sepIdx + 1);
+			const srcId = normToOriginalId.get(srcNorm);
+			const tgtId = normToOriginalId.get(tgtNorm);
+			if (!srcId || !tgtId) continue;
+			nextLinks.push({
+				source: srcId,
+				target: tgtId,
+				weight: 0.45,
+				kind: 'wikilink',
+			});
+		}
+	}
+
+	// 순수 위키링크 추가 시에도 노드 차수가 정확히 표시되도록 재집계
+	const degreeMap = new Map<string, number>();
+	for (const e of nextLinks) {
+		degreeMap.set(e.source, (degreeMap.get(e.source) ?? 0) + 1);
+		degreeMap.set(e.target, (degreeMap.get(e.target) ?? 0) + 1);
+	}
+	for (const node of clonedNodes) {
+		node.degree = degreeMap.get(node.id) ?? 0;
+	}
+
+	return { nodes: clonedNodes, links: nextLinks };
+}
 
 let edgeCache: GraphEdge[] | null = null;
 let edgeCacheBaseMinSimilarity = 1;

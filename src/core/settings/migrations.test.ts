@@ -11,6 +11,7 @@ import {
 	migrateCanvasSettings,
 	migrateGraphRibbonIcon,
 	migrateBatchRibbonIcon,
+	migrateAutoFrontmatterStrictTags,
 	migratePromptCaching,
 	migrateReasoningSettings,
 	migrateRagEnhancementSettings,
@@ -322,7 +323,7 @@ describe('runMigrations', () => {
 	it('returns false if no migration returns true', () => {
 		const mockPlugin = {
 			settings: {
-				misc: { hasMigratedChatHistory: true, showGraphRibbonIcon: false, showBatchRibbonIcon: false },
+				misc: { hasMigratedChatHistory: true, showGraphRibbonIcon: false, showBatchRibbonIcon: false, autoFrontmatterStrictTags: false },
 				rag: {
 					minSimilarity: 0.5,
 					hybridAlpha: 0.5,
@@ -659,6 +660,16 @@ describe('migrateLocalInferenceSettings', () => {
 			defaultDepth: 'quick',
 			defaultTemplate: 'briefing',
 		});
+	});
+
+	it('backfills misc.autoFrontmatterStrictTags to false when undefined while preserving true', () => {
+		const legacy = { settings: { misc: {} } } as unknown as LuminaPlugin;
+		expect(migrateAutoFrontmatterStrictTags(legacy)).toBe(true);
+		expect(legacy.settings.misc.autoFrontmatterStrictTags).toBe(false);
+
+		const optedIn = { settings: { misc: { autoFrontmatterStrictTags: true } } } as unknown as LuminaPlugin;
+		expect(migrateAutoFrontmatterStrictTags(optedIn)).toBe(false);
+		expect(optedIn.settings.misc.autoFrontmatterStrictTags).toBe(true);
 	});
 });
 

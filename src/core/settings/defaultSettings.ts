@@ -108,6 +108,7 @@ export const DEFAULT_SETTINGS: LuminaSettings = {
 
 		// Advanced
 		autoFrontmatter: false,
+		autoFrontmatterStrictTags: false,
 
 		debugMode: false,
 		hasMigratedChatHistory: false,

@@ -428,6 +428,11 @@
 		cursor: pointer;
 	}
 
+	.lumina-health-rescan-btn:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+
 	.lumina-health-btn-icon,
 	.lumina-health-card__icon {
 		display: inline-flex;

@@ -735,6 +735,10 @@
         "batch": "Batch",
         "voice": "Voice Note",
         "capture": "Source Note"
+      },
+      "frontmatterStrictTags": {
+        "name": "Strict Vault Tags Only",
+        "desc": "Restrict auto-generated and recommended tags to tags that already exist in your vault."
       }
     },
     "providerErrors": {
@@ -983,7 +987,21 @@
     "healthBarQuick": "Vault Health · {{count}} issues",
     "healthBarClean": "Vault Health · Looking good",
     "healthBarAction": "Inspect",
-    "duplicateOpenHealthBtn": "Compare & Merge in Health →"
+    "duplicateOpenHealthBtn": "Compare & Merge in Health →",
+    "mocAutoFillBadge": "MOC Auto-Fill",
+    "emptyNoteTitleBadge": "Matched by Title",
+    "insertFormatLabel": "Insert format",
+    "insertAsList": "List",
+    "insertAsListTooltip": "Insert as - [[Note]] bullet list",
+    "insertAsChecklist": "Tasks",
+    "insertAsChecklistTooltip": "Insert as - [ ] [[Note]] checklist",
+    "selectedCount": "{{selected}}/{{total}} selected",
+    "insertSelectedLinks": "Insert {{count}} links",
+    "insertSelectedChecklist": "Insert {{count}} tasks",
+    "selectAll": "Select All",
+    "deselectAll": "Deselect All",
+    "linksInsertedCount": "Inserted {{count}} note links.",
+    "allLinksAlreadyPresent": "All selected notes are already linked."
   },
   "uiMessages": {
     "toolExecuting": "⚙️ Executing {{name}}...",
@@ -1419,7 +1437,19 @@
     "exportToCanvas": "Export to Canvas",
     "exporting": "Exporting...",
     "exportSuccess": "RAG graph canvas created.",
-    "exportError": "Failed to export canvas."
+    "exportError": "Failed to export canvas.",
+    "showWikilinkOverlay": "Wikilink Overlay",
+    "showPureWikilinks": "Include un-similar wikilinks",
+    "legendLinked": "Linked",
+    "legendLatent": "Latent (unlinked)",
+    "latentEdgeHint": "{{source}} ↔ {{target}} ({{score}}%) · Click to link",
+    "connectPopoverTitle": "Connect Notes",
+    "addLinkToSource": "Add [[{{target}}]] to {{source}}",
+    "addLinkToTarget": "Add [[{{source}}]] to {{target}}",
+    "addLinkBoth": "Link Both Ways",
+    "linkConnected": "Wikilink added.",
+    "linkAlreadyConnected": "Notes are already linked.",
+    "linkConnectFailed": "Failed to add wikilink."
   },
   "canvas": {
     "menuItem": "Visualize in Canvas",
@@ -1683,7 +1713,9 @@
       "moveNoRulesNotice": "Add at least one tag-to-folder rule or an unmatched folder.",
       "moveNoCandidatesNotice": "Add at least one candidate folder for AI classification.",
       "localOnlyMoveNotice": "Runs locally without LLM tokens (except AI Auto-Classify mode).",
-      "fmNoFieldsNotice": "Select at least one frontmatter option (tags or description)."
+      "fmNoFieldsNotice": "Select at least one frontmatter option (tags or description).",
+      "strictVaultTagsLabel": "Existing vault tags only",
+      "strictVaultTagsHint": "Only assign tags that already exist in your vault to prevent invented tags."
     },
     "sample": {
       "sectionTitle": "Sample Preview (1 Note)",

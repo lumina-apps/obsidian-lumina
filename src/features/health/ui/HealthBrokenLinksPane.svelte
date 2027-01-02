@@ -1016,6 +1016,12 @@
 		cursor: pointer;
 	}
 
+	.lumina-health-pane :global(.lumina-health-btn:disabled),
+	.lumina-health-pane :global(.lumina-health-pro-btn:disabled) {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+
 	/* Obsidian 네이티브 select.dropdown의 쉐브론 아이콘(background-image)을 유지하면서 드롭다운 외형을 명확히 표시 */
 	.lumina-health-pane :global(select.lumina-health-select) {
 		box-sizing: border-box;

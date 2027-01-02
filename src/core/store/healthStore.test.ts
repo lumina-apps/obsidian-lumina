@@ -4,6 +4,7 @@ import {
 	beginHealthScan,
 	clearAllDuplicateMergeSessions,
 	clearDuplicateMergeDraft,
+	clearFocusedDuplicate,
 	closeDuplicateMergeSession,
 	finishHealthScan,
 	getHealthState,
@@ -104,17 +105,37 @@ describe('healthStore', () => {
 		openVaultHealthAt('duplicates', 'Notes/a.md');
 		expect(getHealthState().activeTab).toBe('duplicates');
 		expect(getHealthState().focusedDuplicatePath).toBe('Notes/a.md');
+		expect(getHealthState().focusedDuplicateSourcePath).toBeNull();
+		const seq1 = getHealthState().focusedDuplicateSeq;
+		expect(seq1).toBe(1);
+
+		// 동일 대상 재호출 시 시퀀스 증가 및 유사도 전달 확인
+		openVaultHealthAt('duplicates', 'Notes/a.md', 'Notes/source.md', 0.94);
+		expect(getHealthState().focusedDuplicatePath).toBe('Notes/a.md');
+		expect(getHealthState().focusedDuplicateSourcePath).toBe('Notes/source.md');
+		expect(getHealthState().focusedDuplicateSimilarity).toBe(0.94);
+		expect(getHealthState().focusedDuplicateSeq).toBe(seq1 + 1);
+
+		// clearFocusedDuplicate 호출 시 경로·원본 경로·유사도 모두 초기화
+		clearFocusedDuplicate();
+		expect(getHealthState().focusedDuplicatePath).toBeNull();
+		expect(getHealthState().focusedDuplicateSourcePath).toBeNull();
+		expect(getHealthState().focusedDuplicateSimilarity).toBeNull();
 
 		// 일반 탭 전환 시 이전 딥링크 강조 경로가 초기화되는지 검증
+		openVaultHealthAt('duplicates', 'Notes/c.md', 'Notes/origin.md');
 		setHealthActiveTab('duplicates');
 		expect(getHealthState().focusedDuplicatePath).toBeNull();
+		expect(getHealthState().focusedDuplicateSourcePath).toBeNull();
 
-		openVaultHealthAt('duplicates', 'Notes/b.md');
+		openVaultHealthAt('duplicates', 'Notes/b.md', 'Notes/origin2.md');
 		expect(getHealthState().focusedDuplicatePath).toBe('Notes/b.md');
+		expect(getHealthState().focusedDuplicateSourcePath).toBe('Notes/origin2.md');
 
 		setHealthActiveTab('tags');
 		expect(getHealthState().activeTab).toBe('tags');
 		expect(getHealthState().focusedDuplicatePath).toBeNull();
+		expect(getHealthState().focusedDuplicateSourcePath).toBeNull();
 
 		setHealthError('boom');
 		expect(getHealthState().lastError).toBe('boom');

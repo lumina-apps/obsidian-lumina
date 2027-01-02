@@ -134,6 +134,40 @@
 				</div>
 			{/if}
 
+			<!-- Wikilink Overlay Toggles -->
+			<div class="lumina-graph-controls__overlay-section">
+				<label class="lumina-graph-controls__check-row">
+					<input
+						type="checkbox"
+						checked={$graphState.showWikilinkOverlay}
+						onchange={(e) =>
+							updateGraphState({ showWikilinkOverlay: (e.currentTarget as HTMLInputElement).checked })}
+					/>
+					<span>{$tStore('graph.showWikilinkOverlay')}</span>
+				</label>
+				{#if $graphState.showWikilinkOverlay}
+					<label class="lumina-graph-controls__check-row lumina-graph-controls__check-row--sub">
+						<input
+							type="checkbox"
+							checked={$graphState.showPureWikilinks}
+							onchange={(e) =>
+								updateGraphState({ showPureWikilinks: (e.currentTarget as HTMLInputElement).checked })}
+						/>
+						<span>{$tStore('graph.showPureWikilinks')}</span>
+					</label>
+					<div class="lumina-graph-controls__legend">
+						<span class="lumina-graph-controls__legend-item">
+							<span class="lumina-graph-controls__legend-line is-solid"></span>
+							{$tStore('graph.legendLinked')}
+						</span>
+						<span class="lumina-graph-controls__legend-item">
+							<span class="lumina-graph-controls__legend-line is-dashed"></span>
+							{$tStore('graph.legendLatent')}
+						</span>
+					</div>
+				{/if}
+			</div>
+
 			<!-- Export to Canvas -->
 			<button
 				class="lumina-graph-controls__export-btn"
@@ -306,5 +340,62 @@
 	.lumina-graph-controls__export-btn:disabled {
 		opacity: 0.4;
 		cursor: not-allowed;
+	}
+
+	.lumina-graph-controls__overlay-section {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		padding-top: 4px;
+		border-top: 1px solid var(--background-modifier-border);
+	}
+
+	.lumina-graph-controls__check-row {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		font-size: 12px;
+		color: var(--text-normal);
+		cursor: pointer;
+	}
+
+	.lumina-graph-controls__check-row--sub {
+		padding-left: 16px;
+		font-size: 11px;
+		color: var(--text-muted);
+	}
+
+	.lumina-graph-controls__check-row input {
+		margin: 0;
+		accent-color: var(--interactive-accent);
+	}
+
+	.lumina-graph-controls__legend {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px;
+		padding-left: 4px;
+		font-size: 11px;
+		color: var(--text-muted);
+	}
+
+	.lumina-graph-controls__legend-item {
+		display: flex;
+		align-items: center;
+		gap: 5px;
+	}
+
+	.lumina-graph-controls__legend-line {
+		display: inline-block;
+		width: 18px;
+		height: 0;
+	}
+
+	.lumina-graph-controls__legend-line.is-solid {
+		border-top: 2px solid #8b5cf6;
+	}
+
+	.lumina-graph-controls__legend-line.is-dashed {
+		border-top: 2px dashed #f59e0b;
 	}
 </style>

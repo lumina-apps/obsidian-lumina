@@ -372,6 +372,53 @@ describe('search module', () => {
 			expect(linked?.expandedViaLink).toBe(true);
 		});
 
+		it('경량 PPR 다중 홉 확장을 통해 2-hop 다리 노트도 검색 결과에 승격된다', async () => {
+			const parentChunks: ParentChunk[] = [
+				{ id: 'p_seed', path: 'seed.md', text: 'Seed alpha note', chunkIndex: 0 },
+				{ id: 'p_hub', path: 'hub.md', text: 'Intermediate hub note', chunkIndex: 0 },
+				{ id: 'p_bridge', path: 'bridge.md', text: 'Two-hop bridge detail', chunkIndex: 0 },
+			];
+
+			const mockOramaStore = {
+				search: vi.fn()
+					.mockResolvedValueOnce([
+						{ id: 'c_seed', score: 0.9, activeDocument: { parentId: 'p_seed', path: 'seed.md', text: 'Seed alpha' } },
+					])
+					.mockResolvedValueOnce([
+						{ id: 'c_hub', score: 0.25, activeDocument: { parentId: 'p_hub', path: 'hub.md', text: 'Intermediate hub' } },
+						{ id: 'c_bridge', score: 0.58, activeDocument: { parentId: 'p_bridge', path: 'bridge.md', text: 'Two-hop bridge' } },
+					]),
+				searchFulltext: vi.fn().mockResolvedValue([]),
+			} as unknown as App & OramaStore;
+
+			const embedFn = vi.fn().mockResolvedValue([[1, 0]]);
+			const mockApp = {
+				metadataCache: {
+					resolvedLinks: {
+						'seed.md': { 'hub.md': 1 },
+						'hub.md': { 'bridge.md': 1 },
+					},
+				},
+			} as unknown as App;
+
+			const results = await searchVault(
+				'alpha bridge',
+				parentChunks,
+				mockOramaStore as unknown as OramaStore,
+				embedFn,
+				5,
+				0.0,
+				0.5,
+				null,
+				{ app: mockApp, enableLinkExpansion: true },
+			);
+
+			const bridge = results.find(r => r.chunk.id === 'p_bridge');
+			expect(bridge).toBeDefined();
+			expect(bridge?.expandedViaLink).toBe(true);
+			expect(bridge?.linkedFromPath).toBe('hub.md');
+		});
+
 		it('빈 쿼리(Centroid 검색)에서는 extraQueries 및 링크 확장을 실행하지 않는다', async () => {
 			const parentChunks: ParentChunk[] = [
 				{ id: 'p1', path: 'seed.md', text: 'Seed note', chunkIndex: 0 },

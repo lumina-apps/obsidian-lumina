@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
+import { flushSync, mount, tick, unmount } from 'svelte';
 import { TFile, type App } from 'obsidian';
 import type LuminaPlugin from '../../../main';
 import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
 import { getBatchState, resetBatchStore } from '../../../core/store/batchStore';
 import { resetEntitlementState, setEntitlementState } from '../../../core/store/entitlementStore';
-import { resetHealthStore } from '../../../core/store/healthStore';
+import { getHealthState, openVaultHealthAt, resetHealthStore } from '../../../core/store/healthStore';
 import { initProjectStore, setActiveProject } from '../../../core/store/projectStore';
 import { t } from '../../../shared/locales/helpers';
 import type { BatchHistoryEntry } from '../../../shared/types/batch.types';
@@ -1611,5 +1611,205 @@ describe('Vault Health 안전장치 UI 회귀 테스트', () => {
 		upgradeSpy.mockRestore();
 		resetBatchStore();
 		await unmount(customOnlyComp);
+	});
+
+	it('HealthDuplicatesPane: (source, target) 쌍을 우선 매칭·스크롤하고 2.2초 후 강조를 해제하며 재요청 시 다시 강조한다', async () => {
+		vi.useFakeTimers();
+		try {
+			const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+			const plugin = {
+				app: {
+					vault: {
+						getMarkdownFiles: () => [],
+						getAllLoadedFiles: () => [],
+						getAbstractFileByPath: () => null,
+					},
+					metadataCache: {
+						resolvedLinks: {},
+					},
+					workspace: {},
+				} as unknown as App,
+				settings,
+			} as unknown as LuminaPlugin;
+
+			const pairs: DuplicateNotePair[] = [
+				{
+					id: 'pair-other',
+					pathA: 'Notes/Other.md',
+					pathB: 'Notes/Target.md',
+					basenameA: 'Other',
+					basenameB: 'Target',
+					similarity: 0.96,
+					sizeA: 300,
+					sizeB: 300,
+					mtimeA: 1000,
+					mtimeB: 1000,
+				},
+				{
+					id: 'pair-exact',
+					pathA: 'Notes/Active.md',
+					pathB: 'Notes/Target.md',
+					basenameA: 'Active',
+					basenameB: 'Target',
+					similarity: 0.92,
+					sizeA: 300,
+					sizeB: 300,
+					mtimeA: 1000,
+					mtimeB: 1000,
+				},
+			];
+
+			const originalScrollIntoView = Element.prototype.scrollIntoView;
+			const scrollSpy = vi.fn();
+			Element.prototype.scrollIntoView = scrollSpy;
+
+			try {
+				// 1) source+target이 정확히 일치하는 두 번째 카드 1개만 강조·스크롤
+				openVaultHealthAt('duplicates', 'Notes/Target.md', 'Notes/Active.md');
+				const comp = mount(HealthDuplicatesPane, {
+					target: container,
+					props: {
+						plugin,
+						ragAvailable: true,
+						pairs,
+						focusedPath: getHealthState().focusedDuplicatePath,
+						focusedSourcePath: getHealthState().focusedDuplicateSourcePath,
+						focusRequestSeq: getHealthState().focusedDuplicateSeq,
+					},
+				});
+				flushSync();
+				await tick();
+
+				let cards = Array.from(container.querySelectorAll<HTMLElement>('article.lumina-health-item'));
+				expect(cards).toHaveLength(2);
+				expect(cards[0].classList.contains('is-focused')).toBe(false);
+				expect(cards[0].getAttribute('data-focused')).toBeNull();
+				expect(cards[1].classList.contains('is-focused')).toBe(true);
+				expect(cards[1].getAttribute('data-focused')).toBe('true');
+				expect(scrollSpy).toHaveBeenCalledTimes(1);
+				expect(scrollSpy.mock.instances[0]).toBe(cards[1]);
+
+				// 2) 2.2초 경과 후 시각 강조와 스토어 포커스가 자동 해제
+				vi.advanceTimersByTime(2200);
+				flushSync();
+				expect(cards[1].classList.contains('is-focused')).toBe(false);
+				expect(cards[1].getAttribute('data-focused')).toBeNull();
+				expect(getHealthState().focusedDuplicatePath).toBeNull();
+				expect(getHealthState().focusedDuplicateSourcePath).toBeNull();
+
+				await unmount(comp);
+
+				// 3) 동일 쌍으로 focusRequestSeq 증가 시 다시 강조·스크롤 재실행
+				scrollSpy.mockClear();
+				openVaultHealthAt('duplicates', 'Notes/Target.md', 'Notes/Active.md');
+				const comp2 = mount(HealthDuplicatesPane, {
+					target: container,
+					props: {
+						plugin,
+						ragAvailable: true,
+						pairs,
+						focusedPath: getHealthState().focusedDuplicatePath,
+						focusedSourcePath: getHealthState().focusedDuplicateSourcePath,
+						focusRequestSeq: getHealthState().focusedDuplicateSeq,
+					},
+				});
+				flushSync();
+				await tick();
+
+				cards = Array.from(container.querySelectorAll<HTMLElement>('article.lumina-health-item'));
+				expect(cards[1].classList.contains('is-focused')).toBe(true);
+				expect(scrollSpy).toHaveBeenCalledTimes(1);
+				expect(scrollSpy.mock.instances[0]).toBe(cards[1]);
+
+				await unmount(comp2);
+
+				// 4) focusedSourcePath 미지정 또는 불일치 시 focusedPath가 포함된 첫 번째 쌍으로 폴백
+				scrollSpy.mockClear();
+				openVaultHealthAt('duplicates', 'Notes/Target.md', 'Notes/NoMatch.md');
+				const comp3 = mount(HealthDuplicatesPane, {
+					target: container,
+					props: {
+						plugin,
+						ragAvailable: true,
+						pairs,
+						focusedPath: getHealthState().focusedDuplicatePath,
+						focusedSourcePath: getHealthState().focusedDuplicateSourcePath,
+						focusRequestSeq: getHealthState().focusedDuplicateSeq,
+					},
+				});
+				flushSync();
+				await tick();
+
+				cards = Array.from(container.querySelectorAll<HTMLElement>('article.lumina-health-item'));
+				expect(cards[0].classList.contains('is-focused')).toBe(true);
+				expect(cards[1].classList.contains('is-focused')).toBe(false);
+				expect(scrollSpy).toHaveBeenCalledTimes(1);
+				expect(scrollSpy.mock.instances[0]).toBe(cards[0]);
+
+				await unmount(comp3);
+
+				// 5) 상위 100건 절단 등으로 pairs에 없는 쌍이어도 볼트에 두 파일이 있으면 최상단에 폴백 카드를 표시하고 강조 후 카드는 유지
+				scrollSpy.mockClear();
+				const missingSource = makeFile('Notes/Atlas.md');
+				const missingTarget = makeFile('Notes/Atlas (2).md');
+				const pluginWithMissing = {
+					app: {
+						vault: {
+							getMarkdownFiles: () => [missingSource, missingTarget],
+							getAllLoadedFiles: () => [missingSource, missingTarget],
+							getAbstractFileByPath: (p: string) =>
+								p === missingSource.path
+									? missingSource
+									: p === missingTarget.path
+										? missingTarget
+										: null,
+						},
+						metadataCache: {
+							resolvedLinks: {},
+						},
+						workspace: {},
+					} as unknown as App,
+					settings,
+				} as unknown as LuminaPlugin;
+
+				openVaultHealthAt('duplicates', missingTarget.path, missingSource.path, 0.98);
+				const comp4 = mount(HealthDuplicatesPane, {
+					target: container,
+					props: {
+						plugin: pluginWithMissing,
+						ragAvailable: true,
+						pairs,
+						focusedPath: getHealthState().focusedDuplicatePath,
+						focusedSourcePath: getHealthState().focusedDuplicateSourcePath,
+						focusedSimilarity: getHealthState().focusedDuplicateSimilarity,
+						focusRequestSeq: getHealthState().focusedDuplicateSeq,
+					},
+				});
+				flushSync();
+				await tick();
+
+				cards = Array.from(container.querySelectorAll<HTMLElement>('article.lumina-health-item'));
+				expect(cards).toHaveLength(3);
+				expect(cards[0].textContent).toContain('Atlas (2)');
+				expect(cards[0].textContent).toContain('98%');
+				expect(cards[0].classList.contains('is-focused')).toBe(true);
+				expect(scrollSpy).toHaveBeenCalledTimes(1);
+				expect(scrollSpy.mock.instances[0]).toBe(cards[0]);
+
+				// 2.2초 후 강조 효과만 사라지고 폴백 카드는 비교·병합을 위해 유지되어야 함
+				vi.advanceTimersByTime(2200);
+				flushSync();
+				cards = Array.from(container.querySelectorAll<HTMLElement>('article.lumina-health-item'));
+				expect(cards).toHaveLength(3);
+				expect(cards[0].classList.contains('is-focused')).toBe(false);
+				expect(getHealthState().focusedDuplicatePath).toBeNull();
+
+				await unmount(comp4);
+			} finally {
+				Element.prototype.scrollIntoView = originalScrollIntoView;
+			}
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });

@@ -808,6 +808,7 @@ export interface TranslationSettingsMisc {
   contextMenu: TranslationSettingsMiscContextMenu;
   ribbonIcons: TranslationSettingsMiscRibbonIcons;
   frontmatter: TranslationSettingsMiscFrontmatter;
+  frontmatterStrictTags: { name: string; desc: string };
   debugMode: TranslationSettingsMiscDebugMode;
   versionInfo: TranslationSettingsMiscVersionInfo;
   factoryReset: TranslationSettingsMiscFactoryReset;
@@ -1092,6 +1093,20 @@ export interface TranslationDiscovery {
   healthBarClean: string;
   healthBarAction: string;
   duplicateOpenHealthBtn: string;
+  mocAutoFillBadge: string;
+  emptyNoteTitleBadge: string;
+  insertFormatLabel: string;
+  insertAsList: string;
+  insertAsListTooltip: string;
+  insertAsChecklist: string;
+  insertAsChecklistTooltip: string;
+  selectedCount: string;
+  insertSelectedLinks: string;
+  insertSelectedChecklist: string;
+  selectAll: string;
+  deselectAll: string;
+  linksInsertedCount: string;
+  allLinksAlreadyPresent: string;
 }
 
 // uiMessages
@@ -1329,6 +1344,18 @@ export interface TranslationGraph {
   exporting: string;
   exportSuccess: string;
   exportError: string;
+  showWikilinkOverlay: string;
+  showPureWikilinks: string;
+  legendLinked: string;
+  legendLatent: string;
+  latentEdgeHint: string;
+  connectPopoverTitle: string;
+  addLinkToSource: string;
+  addLinkToTarget: string;
+  addLinkBoth: string;
+  linkConnected: string;
+  linkAlreadyConnected: string;
+  linkConnectFailed: string;
 }
 
 // canvas
@@ -1637,6 +1664,8 @@ export interface TranslationBatchStudioOptions {
   noModelConfigured: string;
   localOnlyAutolinkNotice: string;
   generateTagsLabel: string;
+  strictVaultTagsLabel: string;
+  strictVaultTagsHint: string;
   generateDescriptionLabel: string;
   fmMergeModeLabel: string;
   fmModeEmptyOnly: string;

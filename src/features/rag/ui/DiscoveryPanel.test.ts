@@ -576,4 +576,167 @@ describe('DiscoveryPanel 검색 빈 상태 및 오류 처리', () => {
 		unsub();
 		expect(isSearchingAfterUnmount).toBe(false);
 	});
+
+	it('moc 모드에서는 자동 채우기 툴바와 선택 체크박스를 표시하고 목록 일괄 삽입을 실행한다', () => {
+		const activeMoc = { path: 'MOCs/AI MOC.md', extension: 'md', stat: { mtime: 600 } } as unknown as TFile;
+		const mockEditor = {
+			getCursor: vi.fn().mockReturnValue({ line: 0, ch: 0 }),
+			getValue: vi.fn().mockReturnValue(''),
+			getLine: vi.fn().mockReturnValue(''),
+			replaceRange: vi.fn(),
+		};
+		const plugin = createMockPlugin();
+		(plugin.app.workspace as unknown as { activeEditor: unknown }).activeEditor = { editor: mockEditor };
+		(plugin.app.workspace as unknown as { getLeavesOfType: unknown }).getLeavesOfType = vi.fn().mockReturnValue([]);
+		(plugin.app as unknown as { vault: unknown }).vault = { getAbstractFileByPath: vi.fn().mockReturnValue(null) };
+
+		discoveryState.set({
+			activeFile: activeMoc,
+			isSearching: false,
+			contextMode: 'moc',
+			similarNotes: [
+				{
+					chunk: { id: 'p1', path: 'notes/a.md', text: 'Note A', chunkIndex: 0 },
+					score: 0.85,
+					rawVectorScore: 0.85,
+				},
+				{
+					chunk: { id: 'p2', path: 'notes/b.md', text: 'Note B', chunkIndex: 0 },
+					score: 0.72,
+					rawVectorScore: 0.72,
+				},
+			] as SearchResult[],
+			duplicateNote: null,
+			recommendedTags: [],
+			lastSearchedFilePath: activeMoc.path,
+			stagedItems: [],
+		});
+
+		comp = mount(DiscoveryPanel, {
+			target,
+			props: { plugin, isActive: true },
+		});
+		flushSync();
+
+		const badge = target.querySelector('.lumina-discovery__autofill-badge');
+		expect(badge?.textContent).toContain('discovery.mocAutoFillBadge');
+		const checkboxes = target.querySelectorAll<HTMLInputElement>('.lumina-discovery__card-checkbox');
+		expect(checkboxes.length).toBe(2);
+
+		const selectAllInput = target.querySelector<HTMLInputElement>('.lumina-discovery__select-all-input');
+		expect(selectAllInput).not.toBeNull();
+		expect(selectAllInput?.checked).toBe(true);
+		expect(selectAllInput?.indeterminate).toBe(false);
+
+		const formatBtns = target.querySelectorAll<HTMLButtonElement>('.lumina-discovery__format-btn');
+		expect(formatBtns.length).toBe(2);
+		expect(formatBtns[0].classList.contains('is-active')).toBe(true);
+		expect(formatBtns[1].classList.contains('is-active')).toBe(false);
+
+		const insertBtn = target.querySelector('.lumina-discovery__autofill-insert-btn') as HTMLButtonElement | null;
+		expect(insertBtn).not.toBeNull();
+		expect(insertBtn?.disabled).toBe(false);
+		expect(insertBtn?.textContent?.trim()).toBe('discovery.insertSelectedLinks');
+		insertBtn?.click();
+
+		expect(mockEditor.replaceRange).toHaveBeenCalledWith('- [[a]]\n- [[b]]\n', { line: 0, ch: 0 });
+
+		// 일부 선택 해제 시 마스터 체크박스가 indeterminate 상태로 전환
+		checkboxes[0].click();
+		flushSync();
+		expect(selectAllInput?.checked).toBe(false);
+		expect(selectAllInput?.indeterminate).toBe(true);
+
+		// 할 일(체크리스트) 세그먼트로 전환 시 버튼 문구가 동적으로 변경되고 체크리스트 형식으로 삽입
+		formatBtns[1].click();
+		flushSync();
+		expect(formatBtns[0].classList.contains('is-active')).toBe(false);
+		expect(formatBtns[1].classList.contains('is-active')).toBe(true);
+		expect(insertBtn?.textContent?.trim()).toBe('discovery.insertSelectedChecklist');
+		insertBtn?.click();
+
+		expect(mockEditor.replaceRange).toHaveBeenLastCalledWith('- [ ] [[b]]\n', { line: 0, ch: 0 });
+
+		// 마스터 체크박스 클릭으로 전체 선택 → 재클릭으로 전체 해제 시 삽입 버튼 비활성화
+		selectAllInput?.click();
+		flushSync();
+		expect(selectAllInput?.checked).toBe(true);
+		expect(insertBtn?.disabled).toBe(false);
+
+		selectAllInput?.click();
+		flushSync();
+		expect(selectAllInput?.checked).toBe(false);
+		expect(insertBtn?.disabled).toBe(true);
+	});
+
+	it('중복 경고에서 건강검진 이동 버튼 클릭 시 활성 노트와 대상 경로를 함께 전달한다', async () => {
+		const { resetEntitlementState, setReleasedFeatures } = await import('../../../core/store/entitlementStore');
+		const { getHealthState, resetHealthStore } = await import('../../../core/store/healthStore');
+		const { VAULT_HEALTH_VIEW_TYPE } = await import('../../../shared/constants/viewTypes');
+		const viewHelper = await import('../../../core/views/viewHelper');
+		const callOrder: string[] = [];
+		const activateSpy = vi.spyOn(viewHelper, 'activateMainView').mockImplementation(async () => {
+			callOrder.push('activate');
+		});
+
+		resetHealthStore();
+		setReleasedFeatures(['vault-health']);
+
+		const activeFile = { path: 'notes/active.md', extension: 'md', stat: { mtime: 700 } } as unknown as TFile;
+		const plugin = createMockPlugin();
+		const getLeavesSpy = vi.fn().mockReturnValue([]);
+		(plugin.app.workspace as unknown as { getLeavesOfType: unknown }).getLeavesOfType = getLeavesSpy;
+		(plugin.app as unknown as { vault: unknown }).vault = {
+			getMarkdownFiles: () => [],
+			getAbstractFileByPath: vi.fn().mockReturnValue(null),
+		};
+		(plugin.app.metadataCache as unknown as Record<string, unknown>).resolvedLinks = {};
+		(plugin.app.metadataCache as unknown as Record<string, unknown>).unresolvedLinks = {};
+
+		discoveryState.set({
+			activeFile,
+			isSearching: false,
+			similarNotes: [],
+			duplicateNote: {
+				chunk: { id: 'dup-1', path: 'notes/duplicate.md', text: '중복 내용', chunkIndex: 0 },
+				score: 0.95,
+				rawVectorScore: 0.95,
+			} as SearchResult,
+			recommendedTags: [],
+			lastSearchedFilePath: activeFile.path,
+			stagedItems: [],
+		});
+
+		try {
+			comp = mount(DiscoveryPanel, {
+				target,
+				props: { plugin, isActive: true },
+			});
+			flushSync();
+
+			const btn = target.querySelector<HTMLButtonElement>('.lumina-discovery__warning-health-btn');
+			expect(btn).not.toBeNull();
+			btn?.click();
+			await Promise.resolve();
+
+			expect(activateSpy).toHaveBeenCalledWith(plugin.app.workspace, VAULT_HEALTH_VIEW_TYPE);
+			expect(getHealthState().activeTab).toBe('duplicates');
+			expect(getHealthState().focusedDuplicatePath).toBe('notes/duplicate.md');
+			expect(getHealthState().focusedDuplicateSourcePath).toBe('notes/active.md');
+			expect(getHealthState().focusedDuplicateSimilarity).toBe(0.95);
+			expect(getHealthState().focusedDuplicateSeq).toBe(1);
+
+			// 이미 열린 뷰가 있을 때는 뷰 활성화 후 포커스 시퀀스를 갱신
+			getLeavesSpy.mockReturnValue([{}]);
+			const prevSeq = getHealthState().focusedDuplicateSeq;
+			btn?.click();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(callOrder).toEqual(['activate', 'activate']);
+			expect(getHealthState().focusedDuplicateSeq).toBe(prevSeq + 1);
+		} finally {
+			activateSpy.mockRestore();
+			resetHealthStore();
+			resetEntitlementState();
+		}
+	});
 });

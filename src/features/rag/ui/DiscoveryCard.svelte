@@ -8,18 +8,24 @@
 		result,
 		searchQuery = '',
 		isStaged = false,
+		selectable = false,
+		selected = false,
 		onOpen,
 		onInsertLink,
 		onOpenInSplit,
-		onToggleStage
+		onToggleStage,
+		onToggleSelect
 	}: {
 		result: SearchResult;
 		searchQuery?: string;
 		isStaged?: boolean;
+		selectable?: boolean;
+		selected?: boolean;
 		onOpen: (path: string, e?: MouseEvent, chunkText?: string) => void;
 		onInsertLink: (path: string) => void;
 		onOpenInSplit: (path: string) => void;
 		onToggleStage: (result: SearchResult) => void;
+		onToggleSelect?: (path: string) => void;
 	} = $props();
 
 	function handleOpen(e: MouseEvent) {
@@ -93,7 +99,7 @@
 	});
 </script>
 
-<div class="lumina-discovery__card">
+<div class="lumina-discovery__card" class:is-selected={selectable && selected}>
 	<div
 		class="lumina-discovery__card-header"
 		onclick={handleOpen}
@@ -102,9 +108,25 @@
 		tabindex="0"
 		onkeydown={handleKeydown}
 	>
-		<span class="lumina-discovery__card-title">
-			{extractFileName(result.chunk.path)}
-		</span>
+		{#if selectable}
+			<label class="lumina-discovery__card-title-wrap">
+				<input
+					type="checkbox"
+					class="lumina-discovery__card-checkbox"
+					checked={selected}
+					onclick={(e) => e.stopPropagation()}
+					onkeydown={(e) => e.stopPropagation()}
+					onchange={() => onToggleSelect?.(result.chunk.path)}
+				/>
+				<span class="lumina-discovery__card-title">
+					{extractFileName(result.chunk.path)}
+				</span>
+			</label>
+		{:else}
+			<span class="lumina-discovery__card-title">
+				{extractFileName(result.chunk.path)}
+			</span>
+		{/if}
 		<span class="lumina-discovery__card-score">{Math.round(displayScore * 100)}%</span>
 	</div>
 	<div
@@ -148,6 +170,10 @@
 		transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 	}
 
+	.lumina-discovery__card.is-selected {
+		border-color: color-mix(in srgb, var(--interactive-accent) 45%, var(--background-modifier-border));
+	}
+
 	.lumina-discovery__card:hover {
 		border-color: var(--interactive-accent);
 		transform: translateY(-2px);
@@ -172,6 +198,21 @@
 		color: var(--text-normal);
 		word-break: break-all;
 		line-height: 1.2;
+	}
+
+	.lumina-discovery__card-title-wrap {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		min-width: 0;
+		cursor: pointer;
+	}
+
+	.lumina-discovery__card-checkbox {
+		margin: 0;
+		flex-shrink: 0;
+		cursor: pointer;
+		accent-color: var(--interactive-accent);
 	}
 
 	.lumina-discovery__card-score {

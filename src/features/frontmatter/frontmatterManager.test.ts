@@ -699,4 +699,49 @@ describe('FrontmatterManager - 미커버 분기 보강', () => {
 		expect(cancelledCount).toBe(0);
 		expect(h.app.fileManager.processFrontMatter).not.toHaveBeenCalled();
 	});
+
+	it('autoFrontmatterStrictTags 활성 시 볼트에 없는 환각 태그를 걸러내고 대표 표기로 기록한다', async () => {
+		const sampleFile = Object.assign(new TFile(), { path: 'Notes/Sample.md', extension: 'md' });
+		const writtenFm: Record<string, unknown> = { title: '사과' };
+		const vaultApp = {
+			vault: {
+				read: vi.fn().mockResolvedValue('오늘은 맛있는 사과를 먹었다. 마당에 사과나무도 있고 풋사과도 참 많다. 사과가 달콤하다.'),
+				getMarkdownFiles: vi.fn().mockReturnValue([sampleFile]),
+			},
+			metadataCache: {
+				getFileCache: vi.fn().mockReturnValue({ frontmatter: { title: '사과', tags: ['과일'] } }),
+			},
+			fileManager: {
+				processFrontMatter: vi.fn().mockImplementation(async (_f: TFile, cb: (fm: Record<string, unknown>) => void) => {
+					cb(writtenFm);
+				}),
+			},
+		};
+		const plugin = {
+			app: vaultApp,
+			settings: {
+				misc: { autoFrontmatter: true, autoFrontmatterStrictTags: true },
+				connections: {
+					taskProviderId: 'google',
+					taskModelId: 'gemini-2.5-flash',
+					providers: [{ id: 'google', type: 'google', isVerified: true, availableModels: ['gemini-2.5-flash'] }],
+				},
+			},
+		} as unknown as LuminaPlugin;
+		const chatSpy = vi.fn().mockResolvedValue({
+			content: '{"tags": ["과일", "환각신규태그"], "description": "사과 노트 요약"}',
+		});
+		vi.mocked(createProvider).mockReturnValue({
+			chat: chatSpy,
+		} as unknown as ReturnType<typeof createProvider>);
+
+		const manager = new FrontmatterManager(plugin);
+		await (manager as unknown as { generateFrontmatterData: (f: TFile) => Promise<void> }).generateFrontmatterData(sampleFile);
+		const sentPrompt = String(chatSpy.mock.calls[0]?.[0]?.[0]?.content ?? '');
+		expect(sentPrompt).toContain('<allowed_vault_tags>과일</allowed_vault_tags>');
+
+		await (manager as unknown as { autoGenerate: (f: TFile, u: boolean) => Promise<void> }).autoGenerate(sampleFile, true);
+		expect(writtenFm.tags).toEqual(['과일']);
+		expect(writtenFm.description).toBe('사과 노트 요약');
+	});
 });

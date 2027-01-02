@@ -465,6 +465,11 @@
 		cursor: pointer;
 	}
 
+	.lumina-orphan-btn:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+
 	.lumina-orphan-btn.is-active {
 		border-color: var(--interactive-accent);
 		color: var(--text-accent);

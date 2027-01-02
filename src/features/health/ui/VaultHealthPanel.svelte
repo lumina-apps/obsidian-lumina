@@ -555,6 +555,9 @@
 				pairs={report?.duplicates ?? []}
 				totalCount={totalDuplicates}
 				focusedPath={state.focusedDuplicatePath}
+				focusedSourcePath={state.focusedDuplicateSourcePath}
+				focusedSimilarity={state.focusedDuplicateSimilarity}
+				focusRequestSeq={state.focusedDuplicateSeq}
 				onRescan={handlePaneRescan}
 			/>
 		{/if}
@@ -784,6 +787,10 @@
 	.lumina-health-pane-state__icon :global(svg) {
 		width: 28px;
 		height: 28px;
+	}
+
+	.lumina-vault-health :global(button:disabled) {
+		cursor: not-allowed;
 	}
 
 	/* 모바일(폰+태블릿) 컨테이너 쿼리 기준 및 버튼 컴팩트 높이 */

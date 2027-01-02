@@ -190,6 +190,22 @@
 				/>
 				<span>{$tStore("batchStudio.options.generateDescriptionLabel")}</span>
 			</label>
+			<label
+				class="lumina-batch-checkbox-row"
+				class:is-disabled={isRunningOrPaused || !state.recipeOptions.generateTags}
+				title={$tStore("batchStudio.options.strictVaultTagsHint")}
+			>
+				<input
+					type="checkbox"
+					disabled={isRunningOrPaused || !state.recipeOptions.generateTags}
+					checked={Boolean(state.recipeOptions.strictVaultTags)}
+					onchange={(e) =>
+						setBatchRecipeOptions({
+							strictVaultTags: (e.currentTarget as HTMLInputElement).checked,
+						})}
+				/>
+				<span>{$tStore("batchStudio.options.strictVaultTagsLabel")}</span>
+			</label>
 		</div>
 
 		<div class="lumina-batch-field-row">

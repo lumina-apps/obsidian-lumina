@@ -4,9 +4,24 @@
 	import ForceGraph from 'force-graph';
 	import type { GraphData, GraphNode, GraphEdge } from '../../../shared/types/graph.types';
 	import { graphState, updateGraphState } from '../graphStore';
+	import { extractBasename } from '../graphDataBuilder';
+	import { tStore } from '../../../shared/locales/index';
 	import GraphTooltip from './GraphTooltip.svelte';
 
-	let { graphData, onNodeClick }: { graphData: GraphData; onNodeClick: (nodeId: string) => void } = $props();
+	let {
+		graphData,
+		onNodeClick,
+		showOverlay = true,
+		onLatentEdgeClick,
+	}: {
+		graphData: GraphData;
+		onNodeClick: (nodeId: string) => void;
+		showOverlay?: boolean;
+		onLatentEdgeClick?: (
+			edge: { source: string; target: string; weight: number },
+			pos: { x: number; y: number },
+		) => void;
+	} = $props();
 
 	type ForceNode = GraphNode & { x: number; y: number; vx?: number; vy?: number; index?: number };
 	type ForceLink = GraphEdge & { source: ForceNode | string; target: ForceNode | string };
@@ -17,9 +32,50 @@
 
 	let hoveredNode = $state<GraphNode | null>(null);
 	let hoveredPos = $state<{x: number, y: number} | null>(null);
+	let hoveredLatentEdge = $state<{ source: string; target: string; weight: number } | null>(null);
+	let hoveredLatentPos = $state<{ x: number; y: number } | null>(null);
 	let mobilePreviewNodeId = $state<string | null>(null);
 	let resolvedFontFamily = 'sans-serif';
 	let visibilityHandler: (() => void) | null = null;
+
+	/** force-graph의 문자열/노드객체 혼용 링크 끝점을 ID 문자열로 안전하게 추출합니다. */
+	function resolveEdgeEndpoints(link: ForceLink): { source: string; target: string } {
+		const source = typeof link.source === 'object' ? (link.source as ForceNode).id : link.source;
+		const target = typeof link.target === 'object' ? (link.target as ForceNode).id : link.target;
+		return { source, target };
+	}
+
+	/** 엣지 유형·검색·포커스 상태에 따른 링크 색상을 계산합니다. */
+	function computeLinkColor(link: ForceLink, s: string, f: string | null): string {
+		const w = link.weight;
+		const kind = showOverlay ? link.kind : undefined;
+		let rgb = '139, 92, 246';
+		let opacity = w * 0.3 + 0.05;
+
+		if (kind === 'semantic') {
+			rgb = '245, 158, 11';
+			opacity = w * 0.45 + 0.12;
+		} else if (kind === 'wikilink') {
+			rgb = '148, 163, 184';
+			opacity = 0.25;
+		} else if (kind === 'both') {
+			rgb = '139, 92, 246';
+			opacity = Math.min(0.85, w * 0.5 + 0.25);
+		}
+
+		if (s) {
+			const { source: sNode, target: tNode } = resolveEdgeEndpoints(link);
+			const sH = highlightSet.has(sNode);
+			const tH = highlightSet.has(tNode);
+			opacity = (sH || tH) ? Math.min(0.9, opacity + 0.45) : 0.02;
+		} else if (f) {
+			const { source: sNode, target: tNode } = resolveEdgeEndpoints(link);
+			const isConnected = sNode === f || tNode === f;
+			opacity = isConnected ? Math.min(0.9, opacity + 0.45) : 0.02;
+		}
+
+		return `rgba(${rgb}, ${opacity})`;
+	}
 
 	// Color Palette mapping for folders
 	const FOLDER_COLORS = [
@@ -74,13 +130,60 @@
 			.nodeLabel(() => '') // handled by custom tooltip
 			.nodeVal(node => Math.max(2, (node as GraphNode).degree * 1.5))
 			.nodeColor(node => getGroupColor((node as GraphNode).group))
-			.linkWidth(link => Math.max(0.1, Math.pow((link as ForceLink).weight, 2) * 0.6))
-			.linkColor(link => {
-				const w = (link as ForceLink).weight;
-				return `rgba(139, 92, 246, ${w * 0.3 + 0.05})`; // Very faint purple
+			.linkWidth(link => {
+				const l = link as ForceLink;
+				if (showOverlay && l.kind === 'both') return Math.max(0.8, Math.pow(l.weight, 2) * 1.1);
+				if (showOverlay && l.kind === 'semantic') return Math.max(0.6, Math.pow(l.weight, 2) * 0.9);
+				return Math.max(0.1, Math.pow(l.weight, 2) * 0.6);
+			})
+			.linkHoverPrecision(6)
+			.linkLineDash(link => (showOverlay && (link as ForceLink).kind === 'semantic') ? [4, 4] : null)
+			.linkColor(link => computeLinkColor(link as ForceLink, $graphState.searchQuery, $graphState.focusedPath))
+			.onLinkHover(link => {
+				if (hoveredNode) return;
+				const l = link as ForceLink | null;
+				if (showOverlay && l && l.kind === 'semantic') {
+					const { source, target } = resolveEdgeEndpoints(l);
+					hoveredLatentEdge = { source, target, weight: l.weight };
+					if (typeof l.source === 'object' && typeof l.target === 'object') {
+						const midX = ((l.source as ForceNode).x + (l.target as ForceNode).x) / 2;
+						const midY = ((l.source as ForceNode).y + (l.target as ForceNode).y) / 2;
+						const pos = graph.graph2ScreenCoords(midX, midY);
+						const rect = container?.getBoundingClientRect();
+						hoveredLatentPos = {
+							x: pos.x + (rect?.left ?? 0),
+							y: pos.y + (rect?.top ?? 0),
+						};
+					}
+					container.style.cursor = 'pointer';
+				} else {
+					hoveredLatentEdge = null;
+					hoveredLatentPos = null;
+					container.style.cursor = 'grab';
+				}
+			})
+			.onLinkClick((link, event) => {
+				const l = link as ForceLink;
+				if (!showOverlay || l.kind !== 'semantic') return;
+				const { source, target } = resolveEdgeEndpoints(l);
+				let pos = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+				if (event && typeof event.clientX === 'number' && typeof event.clientY === 'number') {
+					pos = { x: event.clientX, y: event.clientY };
+				} else if (typeof l.source === 'object' && typeof l.target === 'object') {
+					const midX = ((l.source as ForceNode).x + (l.target as ForceNode).x) / 2;
+					const midY = ((l.source as ForceNode).y + (l.target as ForceNode).y) / 2;
+					const screen = graph.graph2ScreenCoords(midX, midY);
+					const rect = container?.getBoundingClientRect();
+					pos = { x: screen.x + (rect?.left ?? 0), y: screen.y + (rect?.top ?? 0) };
+				}
+				hoveredLatentEdge = null;
+				hoveredLatentPos = null;
+				onLatentEdgeClick?.({ source, target, weight: l.weight }, pos);
 			})
 			.onNodeHover((node, prevNode) => {
 				if (node) {
+					hoveredLatentEdge = null;
+					hoveredLatentPos = null;
 					hoveredNode = node as GraphNode;
 					// fixed 툴팁 배치를 위해 컨테이너 뷰포트 오프셋을 합산한 화면 좌표 계산
 					const pos = graph.graph2ScreenCoords((node as ForceNode).x, (node as ForceNode).y);
@@ -122,12 +225,17 @@
 				mobilePreviewNodeId = null;
 				hoveredNode = null;
 				hoveredPos = null;
+				hoveredLatentEdge = null;
+				hoveredLatentPos = null;
 				updateGraphState({ focusedPath: null });
 			})
 			.onZoom(() => {
 				// 모바일 핀치 줌·팬 중 fixed 툴팁이 제자리에 남아 가리지 않도록 숨김
 				if (Platform.isMobile && hoveredPos) {
 					hoveredPos = null;
+				}
+				if (hoveredLatentPos) {
+					hoveredLatentPos = null;
 				}
 			})
 			.cooldownTicks(100);
@@ -253,10 +361,11 @@
 		}
 	});
 
-	// React to focus/highlight changes (trigger re-render)
+	// React to focus/highlight/overlay changes (trigger re-render)
 	$effect(() => {
 		const f = $graphState.focusedPath;
 		const s = $graphState.searchQuery;
+		const overlay = showOverlay;
 		if (graph && graphData) {
 			searchQueryLower = s ? s.toLowerCase() : '';
 
@@ -272,33 +381,16 @@
 			neighborSet.clear();
 			if (f && graphData.links) {
 				for (const link of graphData.links) {
-					const sNode = typeof link.source === 'object' ? (link.source as ForceNode).id : link.source;
-					const tNode = typeof link.target === 'object' ? (link.target as ForceNode).id : link.target;
+					const { source: sNode, target: tNode } = resolveEdgeEndpoints(link as ForceLink);
 					if (sNode === f) neighborSet.add(tNode);
 					if (tNode === f) neighborSet.add(sNode);
 				}
 				neighborSet.add(f);
 			}
 
-			// update opacity of links using linkColor callback
-			graph.linkColor((link: ForceLink) => {
-				const w = link.weight;
-				let opacity = w * 0.3 + 0.05;
-				if (s) {
-					const sNode = typeof link.source === 'object' ? (link.source as ForceNode).id : link.source;
-					const tNode = typeof link.target === 'object' ? (link.target as ForceNode).id : link.target;
-					const sH = highlightSet.has(sNode);
-					const tH = highlightSet.has(tNode);
-					opacity = (sH || tH) ? Math.min(0.8, opacity + 0.5) : 0.02;
-				} else if (f) {
-					const sNode = typeof link.source === 'object' ? (link.source as ForceNode).id : link.source;
-					const tNode = typeof link.target === 'object' ? (link.target as ForceNode).id : link.target;
-					const isConnected = sNode === f || tNode === f;
-					opacity = isConnected ? Math.min(0.8, opacity + 0.5) : 0.02;
-				}
-				return `rgba(139, 92, 246, ${opacity})`;
-			});
-			
+			graph.linkLineDash((link: ForceLink) => (overlay && link.kind === 'semantic') ? [4, 4] : null);
+			graph.linkColor((link: ForceLink) => computeLinkColor(link, s, f));
+
 			// Force redraw of nodes by dirtying an accessor
 			graph.nodeColor(graph.nodeColor());
 		}
@@ -310,6 +402,17 @@
 
 {#if hoveredNode && hoveredPos}
 	<GraphTooltip node={hoveredNode} x={hoveredPos.x} y={hoveredPos.y} />
+{:else if !hoveredNode && hoveredLatentEdge && hoveredLatentPos}
+	<div
+		class="lumina-graph-edge-hint"
+		style="left: {Math.max(8, Math.min(hoveredLatentPos.x + 12, window.innerWidth - 260))}px; top: {Math.max(8, Math.min(hoveredLatentPos.y + 12, window.innerHeight - 64))}px;"
+	>
+		{$tStore('graph.latentEdgeHint', {
+			source: extractBasename(hoveredLatentEdge.source),
+			target: extractBasename(hoveredLatentEdge.target),
+			score: Math.round(hoveredLatentEdge.weight * 100),
+		})}
+	</div>
 {/if}
 
 <style>
@@ -318,5 +421,19 @@
 		height: 100%;
 		overflow: hidden;
 		touch-action: none;
+	}
+
+	.lumina-graph-edge-hint {
+		position: fixed;
+		pointer-events: none;
+		z-index: 95;
+		max-width: 250px;
+		padding: 5px 9px;
+		border-radius: 6px;
+		background: var(--background-primary);
+		border: 1px solid #f59e0b;
+		color: var(--text-normal);
+		font-size: 11px;
+		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
 	}
 </style>

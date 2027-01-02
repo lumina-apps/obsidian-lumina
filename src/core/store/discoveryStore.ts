@@ -8,6 +8,8 @@ export interface StagedNote {
 	tokens: number;
 }
 
+export type DiscoveryContextMode = 'content' | 'empty-note' | 'moc';
+
 export interface DiscoveryState {
 	activeFile: TFile | null;
 	similarNotes: SearchResult[];
@@ -16,6 +18,8 @@ export interface DiscoveryState {
 	isSearching: boolean;
 	lastSearchedFilePath: string | null;
 	stagedItems: StagedNote[];
+	/** 현재 활성 노트의 컨텍스트 탐색 모드 (본문 / 빈 노트 제목 기반 / MOC 자동 채우기) */
+	contextMode?: DiscoveryContextMode;
 }
 
 const INITIAL_STATE: DiscoveryState = {
@@ -26,6 +30,7 @@ const INITIAL_STATE: DiscoveryState = {
 	isSearching: false,
 	lastSearchedFilePath: null,
 	stagedItems: [],
+	contextMode: 'content',
 };
 
 export const discoveryState = writable<DiscoveryState>({ ...INITIAL_STATE });

@@ -109,6 +109,7 @@
 			recipeOptions: {
 				fmMergeMode: "empty-only",
 				generateTags: true,
+				strictVaultTags: false,
 				generateDescription: true,
 				calloutTitle: "Summary",
 				customPrompt: "",

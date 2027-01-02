@@ -735,6 +735,10 @@
         "batch": "Пакет",
         "voice": "Голосовая заметка",
         "capture": "Заметка из источника"
+      },
+      "frontmatterStrictTags": {
+        "name": "Только существующие теги",
+        "desc": "Ограничивает автогенерируемые и рекомендуемые теги существующими в хранилище."
       }
     },
     "providerErrors": {
@@ -983,7 +987,21 @@
     "healthBarQuick": "Здоровье · {{count}} проблем",
     "healthBarClean": "Здоровье · Всё хорошо",
     "healthBarAction": "Проверить",
-    "duplicateOpenHealthBtn": "Сравнить и объединить в Здоровье →"
+    "duplicateOpenHealthBtn": "Сравнить и объединить в Здоровье →",
+    "mocAutoFillBadge": "Автозаполнение MOC",
+    "emptyNoteTitleBadge": "Подобрано по названию",
+    "insertFormatLabel": "Формат вставки",
+    "insertAsList": "Список",
+    "insertAsListTooltip": "Вставить списком - [[Заметка]]",
+    "insertAsChecklist": "Задачи",
+    "insertAsChecklistTooltip": "Вставить чек-листом - [ ] [[Заметка]]",
+    "selectedCount": "Выбрано {{selected}}/{{total}}",
+    "insertSelectedLinks": "Вставить {{count}} ссылок",
+    "insertSelectedChecklist": "Вставить {{count}} задач",
+    "selectAll": "Выбрать все",
+    "deselectAll": "Снять выделение",
+    "linksInsertedCount": "Вставлено ссылок на заметки: {{count}}.",
+    "allLinksAlreadyPresent": "Все выбранные заметки уже связаны."
   },
   "uiMessages": {
     "toolExecuting": "⚙️ Выполнение {{name}}...",
@@ -1419,7 +1437,19 @@
     "exportToCanvas": "Экспорт в Canvas",
     "exporting": "Экспорт...",
     "exportSuccess": "Canvas графа RAG создан.",
-    "exportError": "Не удалось экспортировать canvas."
+    "exportError": "Не удалось экспортировать canvas.",
+    "showWikilinkOverlay": "Наложение вики-ссылок",
+    "showPureWikilinks": "Показывать чистые вики-ссылки",
+    "legendLinked": "Связано",
+    "legendLatent": "Потенц. (не связано)",
+    "latentEdgeHint": "{{source}} ↔ {{target}} ({{score}}%) · Нажмите для связи",
+    "connectPopoverTitle": "Связать заметки",
+    "addLinkToSource": "Добавить [[{{target}}]] в {{source}}",
+    "addLinkToTarget": "Добавить [[{{source}}]] в {{target}}",
+    "addLinkBoth": "Связать в обе стороны",
+    "linkConnected": "Вики-ссылка добавлена.",
+    "linkAlreadyConnected": "Заметки уже связаны.",
+    "linkConnectFailed": "Не удалось добавить вики-ссылку."
   },
   "canvas": {
     "menuItem": "Визуализировать в Холст",
@@ -1683,7 +1713,9 @@
       "moveNoRulesNotice": "Добавьте хотя бы одно правило тега или папку по умолчанию.",
       "moveNoCandidatesNotice": "Добавьте хотя бы одну папку-кандидата для ИИ.",
       "localOnlyMoveNotice": "Выполняется локально без токенов LLM (кроме режима ИИ).",
-      "fmNoFieldsNotice": "Выберите хотя бы один параметр frontmatter (теги или описание)."
+      "fmNoFieldsNotice": "Выберите хотя бы один параметр frontmatter (теги или описание).",
+      "strictVaultTagsLabel": "Только существующие теги",
+      "strictVaultTagsHint": "Назначать только теги, уже существующие в хранилище."
     },
     "sample": {
       "sectionTitle": "Тест на образце (1 заметка)",
@@ -2529,7 +2561,7 @@
     "mergeAppliedAutoKeptNotice": "Объединено в {{path}} (автоматически сохранено {{kept}} одноимённых обратных ссылок).",
     "mergeAppliedMixedNotice": "Объединено в {{path}} (перенесено {{backlinks}}, автоматически сохранено {{kept}}).",
     "mergeDraftSavedBadge": "Черновик сохранён",
-    "mergeDiscardConfirmBtn": "Точно удалить",
+    "mergeDiscardConfirmBtn": "Сбросить черновик",
     "mergeRegenerateConfirmBtn": "Перезаписать и создать"
   },
   "sourceCapture": {

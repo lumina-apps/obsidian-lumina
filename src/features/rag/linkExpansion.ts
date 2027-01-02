@@ -6,7 +6,7 @@
 import { type App, normalizePath } from 'obsidian';
 import type { SearchResult, ParentChunk, ChildChunk } from '../../shared/types/rag.types';
 import type { OramaStore } from './oramaStore';
-import { getOneHopLinkedNeighbors } from './linkGraph';
+import { getPprLinkedNeighbors } from './linkGraph';
 
 interface LinkPromotionCandidate {
 	parentId: string;
@@ -130,8 +130,9 @@ export async function applyOneHopLinkExpansion(params: OneHopLinkExpansionParams
 				: null;
 
 	const neighbors = seedPaths.length > 0
-		? getOneHopLinkedNeighbors(app, seedPaths, {
-			maxNeighborsPerSeed: 4,
+		? getPprLinkedNeighbors(app, seedPaths, {
+			maxHops: 2,
+			iterations: 3,
 			maxTotalNeighbors: 10,
 			allowedPathSet,
 			excludePathSet: topKPathSet,

@@ -6,6 +6,7 @@ import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
 import { settingsStore } from '../../../core/store/settingsStore';
 import type LuminaPlugin from '../../../main';
 import { t } from '../../../shared/locales/helpers';
+import * as clipboardUtils from '../../../shared/utils/clipboardUtils';
 import CaptureTemplatePreviewPane from '../ui/CaptureTemplatePreviewPane.svelte';
 
 describe('CaptureTemplatePreviewPane', () => {
@@ -27,7 +28,8 @@ describe('CaptureTemplatePreviewPane', () => {
 		container.remove();
 	});
 
-	it('Pro 커스텀 볼트 템플릿에서 원문 인라인 편집·지원 변수 커서 삽입·실시간 렌더링 미리보기·저장 버튼을 동작시킨다', async () => {
+	it('Pro 커스텀 볼트 템플릿에서 렌더링 모드 변수 클릭 시 클립보드 복사하고, 원문 인라인 편집 모드에서는 커서 삽입·실시간 미리보기·저장 버튼을 동작시킨다', async () => {
+		const copySpy = vi.spyOn(clipboardUtils, 'copyToClipboard').mockResolvedValue(undefined);
 		const renderSpy = vi.mocked(MarkdownRenderer.render).mockImplementation(async (_app, md, el) => {
 			const div = document.createElement('div');
 			div.textContent = md;
@@ -79,7 +81,7 @@ describe('CaptureTemplatePreviewPane', () => {
 
 		const saveBtn = container.querySelector<HTMLButtonElement>('[data-template-action="save"]');
 
-		// 지원 변수 토글 후 렌더링 상태에서 {{summary}} 클릭 -> 원문 편집기로 자동 전환 및 삽입
+		// 지원 변수 토글 후 렌더링 상태에서 {{summary}} 클릭 -> 원문 전환 없이 클립보드 복사만 수행
 		container.querySelector<HTMLButtonElement>('.lumina-capture-tpl-preview__vars-toggle')?.click();
 		flushSync();
 
@@ -87,6 +89,26 @@ describe('CaptureTemplatePreviewPane', () => {
 			container.querySelectorAll<HTMLButtonElement>('.lumina-capture-tpl-preview__var-chip'),
 		).find((btn) => btn.textContent?.trim() === '{{summary}}');
 		expect(summaryChip).toBeDefined();
+		expect(summaryChip?.title).toContain(t('sourceCapture.preview.copyVarTooltip'));
+
+		summaryChip?.click();
+		await Promise.resolve();
+		flushSync();
+
+		expect(copySpy).toHaveBeenCalledWith(
+			'{{summary}}',
+			t('sourceCapture.preview.varCopied', { token: '{{summary}}' }),
+		);
+		expect(container.querySelector('.lumina-capture-tpl-preview__editor')).toBeNull();
+		expect(saveBtn?.disabled).toBe(true);
+
+		// 원문 탭으로 전환 후 툴팁이 삽입 안내로 바뀌며 클릭 시 편집기에 삽입
+		const sourceBtn = Array.from(
+			container.querySelectorAll<HTMLButtonElement>('.lumina-capture-tpl-preview__mode-btn'),
+		).find((btn) => btn.textContent?.trim() === t('sourceCapture.preview.sourceViewBtn'));
+		sourceBtn?.click();
+		flushSync();
+
 		expect(summaryChip?.title).toContain(t('common.insertVarTooltip'));
 
 		summaryChip?.click();
@@ -114,10 +136,23 @@ describe('CaptureTemplatePreviewPane', () => {
 			).toContain('{{summary}}');
 		});
 
-		// 렌더링 상태에서 {{quotes}} 칩 클릭 시 원문 편집기로 자동 전환되어 삽입됨
+		// 렌더링 상태에서 {{quotes}} 칩 클릭 시 원문 전환 없이 클립보드 복사만 수행
 		const quotesChip = Array.from(
 			container.querySelectorAll<HTMLButtonElement>('.lumina-capture-tpl-preview__var-chip'),
 		).find((btn) => btn.textContent?.trim() === '{{quotes}}');
+		quotesChip?.click();
+		await Promise.resolve();
+		flushSync();
+
+		expect(copySpy).toHaveBeenCalledWith(
+			'{{quotes}}',
+			t('sourceCapture.preview.varCopied', { token: '{{quotes}}' }),
+		);
+		expect(container.querySelector('.lumina-capture-tpl-preview__editor')).toBeNull();
+
+		// 다시 원문 탭으로 전환 후 {{quotes}} 칩 클릭 시 기존 저장 커서 위치에 이어 삽입됨
+		sourceBtn?.click();
+		flushSync();
 		quotesChip?.click();
 		await Promise.resolve();
 		flushSync();

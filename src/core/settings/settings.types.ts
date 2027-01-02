@@ -186,6 +186,8 @@ export interface MiscSettings {
 	// ── Advanced ──
 	/** 프론트매터 자동생성 여부 */
 	autoFrontmatter: boolean;
+	/** 자동 프론트매터/추천 태그에서 볼트 기존 태그만 사용 여부 */
+	autoFrontmatterStrictTags?: boolean;
 	/** 프론트매터 저장 경로 (autoFrontmatter=true 일 때) */
 
 	/** 디버그 모드 */

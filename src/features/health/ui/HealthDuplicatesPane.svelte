@@ -1,11 +1,12 @@
 <script lang="ts">
-	import { Notice, Platform } from "obsidian";
+	import { Notice, Platform, TFile, normalizePath } from "obsidian";
 	import { onDestroy, tick, untrack } from "svelte";
 	import type LuminaPlugin from "../../../main";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
 	import {
 		clearAllDuplicateMergeSessions,
 		clearDuplicateMergeDraft,
+		clearFocusedDuplicate,
 		closeDuplicateMergeSession,
 		getHealthState,
 		healthStore,
@@ -13,7 +14,6 @@
 		patchDuplicateMergeDraft,
 		patchDuplicateMergeOptions,
 		patchDuplicateMergeSession,
-		patchHealthState,
 	} from "../../../core/store/healthStore";
 	import { activeProject, activeProjectId } from "../../../core/store/projectStore";
 	import { settingsStore, verifiedProviders } from "../../../core/store/settingsStore";
@@ -52,6 +52,9 @@
 		pairs,
 		totalCount = pairs.length,
 		focusedPath = null,
+		focusedSourcePath = null,
+		focusedSimilarity = null,
+		focusRequestSeq = 0,
 		onRescan,
 	}: {
 		plugin: LuminaPlugin;
@@ -59,6 +62,9 @@
 		pairs: DuplicateNotePair[];
 		totalCount?: number;
 		focusedPath?: string | null;
+		focusedSourcePath?: string | null;
+		focusedSimilarity?: number | null;
+		focusRequestSeq?: number;
 		onRescan?: (opts?: { waitForMetadata?: boolean }) => void;
 	} = $props();
 
@@ -72,8 +78,15 @@
 	const mergeSession = $derived($healthStore.duplicateMergeSession);
 	const mergeDrafts = $derived($healthStore.duplicateMergeDrafts);
 	const activeMergePairId = $derived(mergeSession?.pairId ?? null);
+	/** 상위 100건 절단 등으로 스캔 목록에 없는 스마트 탐색 포커스 쌍을 임시 표시하기 위한 폴백 항목 */
+	let pinnedPair = $state<DuplicateNotePair | null>(null);
+	const effectivePairs = $derived.by(() => {
+		if (!pinnedPair) return pairs;
+		if (pairs.some((p) => p.id === pinnedPair?.id)) return pairs;
+		return [pinnedPair, ...pairs];
+	});
 	const activeMergePair = $derived(
-		activeMergePairId ? (pairs.find((p) => p.id === activeMergePairId) ?? null) : null,
+		activeMergePairId ? (effectivePairs.find((p) => p.id === activeMergePairId) ?? null) : null,
 	);
 	const keepSide = $derived(mergeSession?.keepSide ?? "A");
 	const showFullDiff = $derived(mergeSession?.showFullDiff ?? false);
@@ -167,6 +180,7 @@
 		}
 	}
 	const CONFIRM_TIMEOUT_MS = 3500;
+	const FOCUS_HIGHLIGHT_DURATION_MS = 2200;
 	const discardConfirm = useConfirmKey<string>({ timeoutMs: CONFIRM_TIMEOUT_MS });
 	const regenerateConfirm = useConfirmKey<string>({ timeoutMs: CONFIRM_TIMEOUT_MS });
 	let generatingPairId = $state<string | null>(null);
@@ -174,10 +188,154 @@
 	let isApplying = $state(false);
 	let compactBarOpen = $state(false);
 	let paneEl = $state<HTMLDivElement | null>(null);
+	let highlightedPairId = $state<string | null>(null);
+	let highlightClearTimer: number | null = null;
+	let pendingScrollRaf: number | null = null;
 	let lastScrolledFocusKey = "";
 	let draftAbortController: AbortController | null = null;
 	let isDestroyed = false;
 	let silentAbort = false;
+
+	function clearFocusHighlightTimer(): void {
+		if (highlightClearTimer !== null) {
+			window.clearTimeout(highlightClearTimer);
+			highlightClearTimer = null;
+		}
+		if (pendingScrollRaf !== null && typeof window.cancelAnimationFrame === "function") {
+			window.cancelAnimationFrame(pendingScrollRaf);
+			pendingScrollRaf = null;
+		}
+	}
+
+	/** 볼트 조회 결과가 파일(TFile 호환)인지 판별합니다. */
+	function asVaultFile(abstractFile: unknown): TFile | null {
+		if (abstractFile instanceof TFile) return abstractFile;
+		if (
+			abstractFile &&
+			typeof abstractFile === "object" &&
+			typeof (abstractFile as { path?: unknown }).path === "string" &&
+			typeof (abstractFile as { basename?: unknown }).basename === "string"
+		) {
+			return abstractFile as TFile;
+		}
+		return null;
+	}
+
+	/**
+	 * 스마트 탐색에서 넘어온 (원본, 대상) 쌍이 상위 100건 절단·캐시 시점 차이 등으로
+	 * 현재 `pairs`에 없을 때, 실제 볼트 파일 정보로 즉시 비교·병합 가능한 임시 쌍을 구성합니다.
+	 */
+	function buildFallbackFocusedPair(
+		targetPath: string,
+		sourcePath: string | null,
+		similarity: number | null,
+	): DuplicateNotePair | null {
+		if (!sourcePath) return null;
+		const normSource = normalizePath(sourcePath);
+		const normTarget = normalizePath(targetPath);
+		if (!normSource || !normTarget || normSource === normTarget) return null;
+
+		const fileSource = asVaultFile(plugin.app.vault?.getAbstractFileByPath?.(normSource));
+		const fileTarget = asVaultFile(plugin.app.vault?.getAbstractFileByPath?.(normTarget));
+		if (!fileSource || !fileTarget) return null;
+
+		const [fileA, fileB] =
+			normSource.localeCompare(normTarget) <= 0
+				? [fileSource, fileTarget]
+				: [fileTarget, fileSource];
+		const pathA = normalizePath(fileA.path);
+		const pathB = normalizePath(fileB.path);
+
+		let resolvedSim =
+			typeof similarity === "number" && Number.isFinite(similarity)
+				? Math.min(1, Math.max(0, similarity))
+				: null;
+		if (resolvedSim === null) {
+			const centroids = plugin.indexer?.documentCentroids;
+			const vecA = centroids?.get(pathA);
+			const vecB = centroids?.get(pathB);
+			if (vecA && vecB && vecA.length > 0 && vecA.length === vecB.length) {
+				let dot = 0;
+				for (let i = 0; i < vecA.length; i++) dot += vecA[i] * vecB[i];
+				if (Number.isFinite(dot)) {
+					resolvedSim = Math.min(1, Math.max(0, dot));
+				}
+			}
+		}
+
+		return {
+			id: `${pathA}::${pathB}`,
+			pathA,
+			pathB,
+			basenameA: fileA.basename,
+			basenameB: fileB.basename,
+			similarity: resolvedSim ?? 0,
+			sizeA: fileA.stat?.size ?? 0,
+			sizeB: fileB.stat?.size ?? 0,
+			mtimeA: fileA.stat?.mtime ?? 0,
+			mtimeB: fileB.stat?.mtime ?? 0,
+		};
+	}
+
+	/**
+	 * 대상 카드를 `.lumina-health-pane` 가시 영역 중앙(sticky 설정 바 하단)으로 스크롤합니다.
+	 */
+	function scrollFocusedCardIntoView(targetEl: HTMLElement): void {
+		const scroller = paneEl;
+		if (scroller && scroller.scrollHeight > scroller.clientHeight) {
+			const scrollerRect = scroller.getBoundingClientRect();
+			if (scrollerRect.height > 0) {
+				const stickyBar = scroller.querySelector<HTMLElement>(".lumina-health-dup-bar");
+				const stickyHeight = stickyBar ? stickyBar.getBoundingClientRect().height : 0;
+				const targetRect = targetEl.getBoundingClientRect();
+				const visibleHeight = Math.max(0, scrollerRect.height - stickyHeight);
+				const desiredTop =
+					scroller.scrollTop +
+					(targetRect.top - scrollerRect.top) -
+					stickyHeight -
+					Math.max(12, (visibleHeight - targetRect.height) / 2);
+				if (typeof scroller.scrollTo === "function") {
+					scroller.scrollTo({ top: Math.max(0, desiredTop), behavior: "smooth" });
+					return;
+				}
+			}
+		}
+		if (typeof targetEl.scrollIntoView === "function") {
+			targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+		}
+	}
+
+	/**
+	 * 스마트 탐색에서 넘어온 원본/대상 경로에 가장 정확히 대응하는 중복 쌍을 찾습니다.
+	 * (source, target) 양방향 정확 일치를 우선하고, 없으면 target이 포함된 첫 번째 쌍으로 폴백합니다.
+	 */
+	function findFocusedPair(
+		list: DuplicateNotePair[],
+		targetPath: string | null,
+		sourcePath: string | null,
+	): DuplicateNotePair | null {
+		if (!targetPath || list.length === 0) return null;
+		const normTarget = normalizePath(targetPath);
+		const normSource = sourcePath ? normalizePath(sourcePath) : null;
+		if (normSource && normSource !== normTarget) {
+			const exactMatch = list.find((p) => {
+				const a = normalizePath(p.pathA);
+				const b = normalizePath(p.pathB);
+				return (
+					(a === normSource && b === normTarget) ||
+					(a === normTarget && b === normSource)
+				);
+			});
+			if (exactMatch) return exactMatch;
+		}
+		return (
+			list.find(
+				(p) =>
+					normalizePath(p.pathA) === normTarget ||
+					normalizePath(p.pathB) === normTarget,
+			) ?? null
+		);
+	}
 
 	function cancelDraftGeneration(silent = false): void {
 		silentAbort = silent;
@@ -186,6 +344,7 @@
 
 	onDestroy(() => {
 		isDestroyed = true;
+		clearFocusHighlightTimer();
 		cancelDraftGeneration(true);
 	});
 
@@ -193,6 +352,9 @@
 
 	function resetMergeState(): void {
 		cancelDraftGeneration(true);
+		clearFocusHighlightTimer();
+		highlightedPairId = null;
+		pinnedPair = null;
 		discardConfirm.reset();
 		regenerateConfirm.reset();
 		clearAllDuplicateMergeSessions();
@@ -239,7 +401,19 @@
 	});
 
 	$effect(() => {
-		const pairIds = new Set(pairs.map((p) => p.id));
+		// 재스캔으로 원래 목록에 포함되었거나 파일이 제거된 경우 임시 폴백 카드를 정리
+		const currentPinned = untrack(() => pinnedPair);
+		if (currentPinned) {
+			const existsInReport = pairs.some((p) => p.id === currentPinned.id);
+			const filesStillExist =
+				Boolean(asVaultFile(plugin.app.vault?.getAbstractFileByPath?.(currentPinned.pathA))) &&
+				Boolean(asVaultFile(plugin.app.vault?.getAbstractFileByPath?.(currentPinned.pathB)));
+			if (existsInReport || !filesStillExist) {
+				pinnedPair = null;
+			}
+		}
+
+		const pairIds = new Set(effectivePairs.map((p) => p.id));
 		const activeGenId = untrack(() => generatingPairId);
 		if (activeGenId !== null && !pairIds.has(activeGenId)) {
 			cancelDraftGeneration(true);
@@ -257,33 +431,65 @@
 	});
 
 	$effect(() => {
-		if (!focusedPath || pairs.length === 0) {
+		if (!focusedPath) {
 			lastScrolledFocusKey = "";
 			return;
 		}
-		const matchedPair = pairs.find(
-			(p) => p.pathA === focusedPath || p.pathB === focusedPath,
-		);
-		if (!matchedPair) return;
-		const focusKey = `${focusedPath}::${matchedPair.id}`;
+		if (!ragAvailable && pairs.length === 0) {
+			return;
+		}
+		const matchedInPairs = findFocusedPair(pairs, focusedPath, focusedSourcePath);
+		const targetPair =
+			matchedInPairs ??
+			buildFallbackFocusedPair(focusedPath, focusedSourcePath, focusedSimilarity);
+		if (!targetPair) return;
+		const focusKey = `${focusRequestSeq}::${focusedPath}::${focusedSourcePath ?? ""}::${targetPair.id}`;
 		if (focusKey === lastScrolledFocusKey) return;
 		lastScrolledFocusKey = focusKey;
+		pinnedPair = matchedInPairs ? null : targetPair;
+		clearFocusHighlightTimer();
+		highlightedPairId = targetPair.id;
 		void tick().then(() => {
+			if (isDestroyed) return;
 			const targetEl = paneEl?.querySelector<HTMLElement>('[data-focused="true"]');
-			if (targetEl && typeof targetEl.scrollIntoView === "function") {
-				targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+			if (!targetEl) return;
+			// 동일 카드 재클릭 시에도 짧은 강조 애니메이션이 다시 재생되도록 리셋
+			targetEl.style.animation = "none";
+			void targetEl.offsetWidth;
+			targetEl.style.animation = "";
+			scrollFocusedCardIntoView(targetEl);
+			// 백그라운드 탭 노출 직후 레이아웃이 아직 0px이면 다음 프레임에 한 번 더 스크롤 보정
+			if (
+				paneEl &&
+				paneEl.getBoundingClientRect().height === 0 &&
+				typeof window.requestAnimationFrame === "function"
+			) {
+				pendingScrollRaf = window.requestAnimationFrame(() => {
+					pendingScrollRaf = null;
+					if (isDestroyed) return;
+					const retryEl = paneEl?.querySelector<HTMLElement>('[data-focused="true"]');
+					if (retryEl) {
+						scrollFocusedCardIntoView(retryEl);
+					}
+				});
 			}
 		});
+		highlightClearTimer = window.setTimeout(() => {
+			highlightClearTimer = null;
+			if (isDestroyed) return;
+			highlightedPairId = null;
+			clearFocusedDuplicate();
+		}, FOCUS_HIGHLIGHT_DURATION_MS);
 	});
 
 	const vaultFolders = $derived.by(() => {
-		void pairs;
+		void effectivePairs;
 		return listVaultFolders(plugin.app);
 	});
 
 	const recommendationsByPairId = $derived.by(() => {
 		const map = new Map<string, ReturnType<typeof recommendKeepSide>>();
-		for (const p of pairs) {
+		for (const p of effectivePairs) {
 			map.set(p.id, recommendKeepSide(plugin.app, p));
 		}
 		return map;
@@ -387,7 +593,7 @@
 			if (
 				controller.signal.aborted ||
 				isDestroyed ||
-				!pairs.some((p) => p.id === pair.id)
+				!effectivePairs.some((p) => p.id === pair.id)
 			) {
 				return;
 			}
@@ -466,8 +672,13 @@
 				);
 			}
 			clearDuplicateMergeDraft(pair.id);
-			if (focusedPath !== null) {
-				patchHealthState({ focusedDuplicatePath: null });
+			clearFocusHighlightTimer();
+			highlightedPairId = null;
+			if (pinnedPair?.id === pair.id) {
+				pinnedPair = null;
+			}
+			if (focusedPath !== null || focusedSourcePath !== null) {
+				clearFocusedDuplicate();
 			}
 			onRescan?.({ waitForMetadata: true });
 		} catch (err) {
@@ -486,7 +697,7 @@
 			<span class="lumina-health-empty__icon" use:icon={"sparkles"}></span>
 			<p>{$tStore("vaultHealth.ragDisabledHint")}</p>
 		</div>
-	{:else if pairs.length === 0}
+	{:else if effectivePairs.length === 0}
 		<div class="lumina-health-empty">
 			<span class="lumina-health-empty__icon" use:icon={"check-circle"}></span>
 			<p>{$tStore("vaultHealth.emptyCategory")}</p>
@@ -627,8 +838,8 @@
 						})}
 					</div>
 				{/if}
-				{#each pairs as pair (pair.id)}
-				{@const isFocused = focusedPath !== null && (pair.pathA === focusedPath || pair.pathB === focusedPath)}
+				{#each effectivePairs as pair (pair.id)}
+				{@const isFocused = highlightedPairId === pair.id}
 				{@const isMergeOpen = activeMergePairId === pair.id}
 				{@const isGeneratingThisPair = generatingPairId === pair.id}
 				{@const isRegenerateConfirming = regenerateConfirm.isConfirming(pair.id)}
@@ -1093,15 +1304,47 @@
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
+		min-width: 0;
 		padding: 12px 14px;
 		border-radius: 8px;
 		border: 1px solid var(--background-modifier-border);
 		background: var(--background-secondary);
+		scroll-margin-top: 120px;
+		transition:
+			border-color 0.35s ease,
+			box-shadow 0.35s ease,
+			background-color 0.35s ease;
 	}
 
 	.lumina-health-item.is-focused {
 		border-color: var(--interactive-accent);
-		box-shadow: 0 0 0 1px var(--interactive-accent);
+		box-shadow: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 32%, transparent);
+		background: color-mix(in srgb, var(--interactive-accent) 10%, var(--background-secondary));
+		animation: lumina-health-focus-fade 2.2s ease-out forwards;
+	}
+
+	@keyframes lumina-health-focus-fade {
+		0% {
+			border-color: var(--interactive-accent);
+			box-shadow: 0 0 0 3px color-mix(in srgb, var(--interactive-accent) 42%, transparent);
+			background: color-mix(in srgb, var(--interactive-accent) 16%, var(--background-secondary));
+		}
+		45% {
+			border-color: var(--interactive-accent);
+			box-shadow: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 26%, transparent);
+			background: color-mix(in srgb, var(--interactive-accent) 10%, var(--background-secondary));
+		}
+		100% {
+			border-color: var(--background-modifier-border);
+			box-shadow: 0 0 0 0 transparent;
+			background: var(--background-secondary);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.lumina-health-item.is-focused {
+			animation: none;
+		}
 	}
 
 	.lumina-health-item.is-merge-open {
@@ -1224,6 +1467,9 @@
 
 	.lumina-health-note-link {
 		flex: 1 1 220px;
+		align-self: stretch;
+		min-width: 0;
+		max-width: 100%;
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
@@ -1233,6 +1479,7 @@
 		border: 1px solid var(--background-modifier-border);
 		background: var(--background-primary);
 		text-align: left;
+		white-space: normal;
 		cursor: pointer;
 		height: auto;
 	}
@@ -1242,8 +1489,11 @@
 	}
 
 	.lumina-health-note-path {
+		max-width: 100%;
 		font-size: 11px;
+		line-height: 1.35;
 		color: var(--text-muted);
+		overflow-wrap: anywhere;
 		word-break: break-all;
 	}
 
@@ -1358,6 +1608,15 @@
 		align-items: center;
 		gap: 6px;
 		flex-wrap: wrap;
+		max-width: 100%;
+	}
+
+	.lumina-health-note-head strong {
+		min-width: 0;
+		max-width: 100%;
+		line-height: 1.35;
+		overflow-wrap: anywhere;
+		word-break: break-word;
 	}
 
 	.lumina-health-rec-badge {

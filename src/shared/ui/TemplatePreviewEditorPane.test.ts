@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { MarkdownRenderer, TFile, type App } from 'obsidian';
 import { flushSync, mount, unmount } from 'svelte';
+import { t } from '../locales/helpers';
 import { copyToClipboard } from '../utils/clipboardUtils';
 import TemplatePreviewEditorPane from './TemplatePreviewEditorPane.svelte';
 
@@ -44,7 +45,7 @@ describe('TemplatePreviewEditorPane', () => {
 		} as unknown as App;
 	}
 
-	it('기본 렌더링 모드에서 변수 클릭 시 원문 편집기로 전환·삽입되고 실시간 미리보기·저장·Cmd+S가 동작한다', async () => {
+	it('렌더링 모드에서 변수 클릭 시 클립보드 복사만 하고, 원문 편집 모드에서는 커서 삽입·실시간 미리보기·저장·Cmd+S가 동작한다', async () => {
 		const tplFile = new TFile();
 		tplFile.path = 'Templates/SharedTest.md';
 		tplFile.extension = 'md';
@@ -81,6 +82,7 @@ describe('TemplatePreviewEditorPane', () => {
 				],
 				supportedVarsLabel: 'Variables',
 				copyVarTooltip: 'Copy',
+				formatVarCopied: (token: string) => `Copied ${token}`,
 			},
 		});
 		flushSync();
@@ -93,20 +95,39 @@ describe('TemplatePreviewEditorPane', () => {
 		const saveBtn = container.querySelector<HTMLButtonElement>('[data-template-action="save"]');
 		expect(saveBtn?.disabled).toBe(true);
 
-		// 변수 칩 토글 후 클릭 -> 원문 편집기로 자동 전환 & 삽입
+		// 렌더링 모드에서 변수 칩 토글 후 클릭 -> 원문 전환 없이 클립보드 복사만 수행
 		container.querySelector<HTMLButtonElement>('.lumina-tpl-preview__vars-toggle')?.click();
 		flushSync();
 		const chip = container.querySelector<HTMLButtonElement>('.lumina-tpl-preview__var-chip');
+		expect(chip?.title).toContain('Copy');
+		expect(chip?.title).not.toContain(t('common.insertVarTooltip'));
 		chip?.click();
 		await Promise.resolve();
 		flushSync();
 
+		expect(copyToClipboard).toHaveBeenCalledTimes(1);
+		expect(copyToClipboard).toHaveBeenCalledWith('{{summary}}', 'Copied {{summary}}');
+		expect(container.querySelector('.lumina-tpl-preview__editor')).toBeNull();
+		expect(modeBtns[1]?.getAttribute('aria-pressed')).toBe('true');
+		expect(saveBtn?.disabled).toBe(true);
+
+		// 원문 탭으로 전환하면 편집기가 열리고 툴팁이 삽입 안내로 바뀜
+		modeBtns[0]?.click();
+		flushSync();
 		const editor = container.querySelector<HTMLTextAreaElement>('.lumina-tpl-preview__editor');
 		expect(editor).not.toBeNull();
+		expect(chip?.title).toContain(t('common.insertVarTooltip'));
+
+		// 원문 모드에서 클릭 -> 클립보드 복사 없이 편집기에 삽입
+		chip?.click();
+		await Promise.resolve();
+		flushSync();
+
+		expect(copyToClipboard).toHaveBeenCalledTimes(1);
 		expect(editor?.value).toBe('## Intro\n{{summary}}');
 		expect(saveBtn?.disabled).toBe(false);
 
-		// 렌더링 탭으로 전환 시 저장 전 실시간 미리보기와 칩 반영
+		// 렌더링 탭으로 전환 시 저장 전 실시간 미리보기와 칩 반영, 칩 클릭 시 복사만 수행
 		modeBtns[1]?.click();
 		flushSync();
 		await vi.waitFor(() => {
@@ -115,6 +136,13 @@ describe('TemplatePreviewEditorPane', () => {
 			);
 		});
 		expect(container.querySelector('.lumina-tpl-preview__chip')?.textContent?.trim()).toBe('dirty: true');
+
+		chip?.click();
+		await Promise.resolve();
+		flushSync();
+		expect(copyToClipboard).toHaveBeenCalledTimes(2);
+		expect(container.querySelector('.lumina-tpl-preview__editor')).toBeNull();
+		expect(modeBtns[1]?.getAttribute('aria-pressed')).toBe('true');
 
 		// Cmd+S 저장
 		modeBtns[0]?.click();

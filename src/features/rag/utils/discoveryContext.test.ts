@@ -170,3 +170,141 @@ describe('buildContextFromActiveFile - documentCentroids priority', () => {
 		expect(vectors).toEqual([[1, 0]]);
 	});
 });
+
+describe('buildContextFromActiveFile - empty note & MOC fallback', () => {
+	beforeEach(() => {
+		searchVaultMock.mockReset();
+		searchVaultMock.mockResolvedValue([]);
+	});
+
+	function makeFallbackPlugin(options: {
+		content?: string;
+		cache?: Record<string, unknown> | null;
+		extraOtherChunks?: Array<{ id: string; path: string; text: string; chunkIndex: number }>;
+	}) {
+		const others = options.extraOtherChunks ?? [
+			{ id: 'pb', path: 'other.md', text: 'y'.repeat(200), chunkIndex: 0 },
+		];
+		return {
+			app: {
+				metadataCache: { getCache: () => options.cache ?? null },
+				vault: { read: vi.fn().mockResolvedValue(options.content ?? '') },
+			},
+			settings: {
+				rag: { parentChunkSize: 2000, minSimilarity: 0.3 },
+				connections: {
+					embedding: { mode: 'custom', modelId: 'text-embedding-f2llm-v2-0.6b' },
+					providers: [],
+				},
+			},
+			indexer: {
+				projectId: 'p',
+				indexedFileCount: others.length + 1,
+				oramaDb: {},
+				indexedParentChunks: others,
+				indexedChildChunks: [],
+				embed: vi.fn().mockResolvedValue([[1, 0]]),
+			},
+		} as never;
+	}
+
+	function makeNamedFile(path: string, basename: string): TFile {
+		return { path, basename, stat: { mtime: ++fileCounter } } as unknown as TFile;
+	}
+
+	it('빈 노트는 제목 기반 폴백 검색을 수행하고 duplicateNote는 null로 유지한다', async () => {
+		const highScoreHit = {
+			chunk: { id: 'pb', path: 'other.md', text: 'y'.repeat(200) },
+			score: 0.95,
+			vectorScore: 0.95,
+			rawVectorScore: 0.95,
+		} as unknown as SearchResult;
+		searchVaultMock.mockResolvedValue([highScoreHit]);
+
+		const res = await buildContextFromActiveFile(
+			makeFallbackPlugin({ content: '' }),
+			makeNamedFile('Notes/Vector Search.md', 'Vector Search'),
+			'',
+		);
+
+		expect(searchVaultMock).toHaveBeenCalledTimes(1);
+		expect(searchVaultMock.mock.calls[0][0]).toBe('Vector Search');
+		expect(res.contextMode).toBe('empty-note');
+		expect(res.duplicateNote).toBeNull();
+		expect(res.similarNotes).toHaveLength(1);
+	});
+
+	it('MOC 파일명 및 #moc 태그 노트는 MOC 표식을 제거하고 메타데이터를 조합해 최대 12건을 반환한다', async () => {
+		const hits = Array.from({ length: 15 }, (_, i) => ({
+			chunk: { id: `p${i}`, path: `note_${i}.md`, text: 'z'.repeat(120) },
+			score: 0.8 - i * 0.01,
+			vectorScore: 0.8 - i * 0.01,
+			rawVectorScore: 0.8 - i * 0.01,
+		})) as unknown as SearchResult[];
+		searchVaultMock.mockResolvedValue(hits);
+
+		const res = await buildContextFromActiveFile(
+			makeFallbackPlugin({
+				content: '---\ntags: [moc, machine-learning]\naliases: [AI Index, 인공지능]\n---\n',
+				cache: {
+					frontmatter: {
+						tags: ['moc', 'machine-learning'],
+						aliases: ['AI Index', '인공지능'],
+						description: 'Core AI notes',
+					},
+				},
+			}),
+			makeNamedFile('MOCs/AI MOC.md', 'AI MOC'),
+			'',
+		);
+
+		expect(searchVaultMock).toHaveBeenCalledTimes(1);
+		const usedQuery = searchVaultMock.mock.calls[0][0] as string;
+		expect(usedQuery).toContain('AI');
+		expect(usedQuery).toContain('AI Index');
+		expect(usedQuery).toContain('Core AI notes');
+		expect(usedQuery).toContain('machine-learning');
+		expect(usedQuery).not.toMatch(/\bmoc\b/i);
+		expect(res.contextMode).toBe('moc');
+		expect(res.similarNotes).toHaveLength(12);
+		expect(res.duplicateNote).toBeNull();
+	});
+
+	it('Untitled 또는 제목 없음 기본 파일명의 빈 노트는 무의미한 폴백 검색을 생략한다', async () => {
+		const resEn = await buildContextFromActiveFile(
+			makeFallbackPlugin({ content: '' }),
+			makeNamedFile('Untitled 2.md', 'Untitled 2'),
+			'',
+		);
+		const resKo = await buildContextFromActiveFile(
+			makeFallbackPlugin({ content: '   ' }),
+			makeNamedFile('제목 없음.md', '제목 없음'),
+			'',
+		);
+
+		expect(searchVaultMock).not.toHaveBeenCalled();
+		expect(resEn.contextMode).toBe('empty-note');
+		expect(resEn.similarNotes).toEqual([]);
+		expect(resKo.contextMode).toBe('empty-note');
+		expect(resKo.similarNotes).toEqual([]);
+	});
+
+	it('충분한 본문이 있는 일반 노트는 기존 content 모드를 유지하고 최대 8건만 반환한다', async () => {
+		const hits = Array.from({ length: 12 }, (_, i) => ({
+			chunk: { id: `p${i}`, path: `note_${i}.md`, text: 'w'.repeat(120) },
+			score: 0.8 - i * 0.01,
+			vectorScore: 0.8 - i * 0.01,
+			rawVectorScore: 0.8 - i * 0.01,
+		})) as unknown as SearchResult[];
+		searchVaultMock.mockResolvedValue(hits);
+
+		const res = await buildContextFromActiveFile(
+			makePlugin({ minSimilarity: 0.3 }),
+			makeFile(),
+			'',
+		);
+
+		expect(res.contextMode).toBe('content');
+		expect(res.similarNotes).toHaveLength(8);
+	});
+});

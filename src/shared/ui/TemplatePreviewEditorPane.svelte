@@ -210,6 +210,9 @@
 		(canEditTemplate || Boolean(rawTemplateText)) && viewMode === "source",
 	);
 
+	// 원문 편집기가 활성화된 상태에서만 변수 칩 클릭을 커서 삽입으로 처리하고, 렌더링(미리보기) 모드에서는 클립보드 복사로 동작
+	const canInsertVarAtCursor = $derived(canEditTemplate && showSourceView);
+
 	function captureTextareaSelection(): void {
 		if (!sourceTextareaEl) return;
 		lastSelection = {
@@ -219,7 +222,7 @@
 	}
 
 	async function handleVarChipClick(token: string): Promise<void> {
-		if (!canEditTemplate) {
+		if (!canInsertVarAtCursor) {
 			const copiedMsg = formatVarCopied ? formatVarCopied(token) : token;
 			await copyToClipboard(token, copiedMsg);
 			return;
@@ -234,10 +237,6 @@
 						end: sourceTextareaEl.selectionEnd ?? sourceDraft.length,
 					}
 				: lastSelection;
-
-		if (viewMode !== "source") {
-			viewMode = "source";
-		}
 
 		const { nextText, nextCursor } = insertTemplateTokenAtSelection(
 			sourceDraft,
@@ -473,9 +472,9 @@
 						<button
 							type="button"
 							class={`lumina-tpl-preview__var-chip ${compat.varChip ?? ""}`.trim()}
-							title={`${$tStore(spec.descKey)} — ${canEditTemplate ? $tStore("common.insertVarTooltip") : (copyVarTooltip ?? "")}`}
+							title={`${$tStore(spec.descKey)} — ${canInsertVarAtCursor ? $tStore("common.insertVarTooltip") : (copyVarTooltip ?? "")}`}
 							onmousedown={(ev) => {
-								if (canEditTemplate) {
+								if (canInsertVarAtCursor) {
 									ev.preventDefault();
 								}
 							}}
