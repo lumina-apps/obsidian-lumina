@@ -239,11 +239,6 @@ export class ResearchStateMachine {
 	private stopAndSynthesizeFlag = false;
 	private evidenceStore = new EvidenceStore();
 
-	/** 현재 수집된 근거 스냅샷 */
-	public getEvidenceSnapshot(): ResearchEvidenceItem[] {
-		return this.evidenceStore.toArray();
-	}
-
 	/** 수집·갭 분석 단계만 중단하고 현재 확보된 자료로 즉시 합성 단계에 진입합니다. */
 	public requestStopAndSynthesize(): boolean {
 		if (!this.inCollectionPhase && !this.collectAbort && !this.gapAbort) return false;

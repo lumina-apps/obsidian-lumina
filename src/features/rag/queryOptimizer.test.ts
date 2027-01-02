@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
 	optimizeSearchQueries,
-	generateBroadFallbackQuery,
 	generateCragFallbackPlan,
 	sanitizeRewrittenQueries,
 	resetQueryOptimizerCircuitBreaker,
@@ -267,31 +266,6 @@ Thinking about the user's follow-up query...
 
 			expect(res.status).toBe('invalid_output');
 			expect(res.reason).toBe('thinking_only_truncated');
-		});
-	});
-
-	describe('generateBroadFallbackQuery', () => {
-		it('CRAG 1회 재검색용 넓은 키워드 쿼리를 반환하고 실패 시 null을 반환한다', async () => {
-			const mockProvider = {
-				chat: vi.fn()
-					.mockResolvedValueOnce({ content: '벡터 검색 임베딩 오라마' })
-					.mockRejectedValueOnce(new Error('Network down')),
-			};
-			vi.mocked(createProvider).mockReturnValue(mockProvider as unknown as ReturnType<typeof createProvider>);
-
-			const okQuery = await generateBroadFallbackQuery({
-				userText: 'Orama에서 코사인 유사도 계산은 어떻게 되나요?',
-				providerConfig: mockConfig,
-				modelId: 'gpt-4o-mini',
-			});
-			expect(okQuery).toBe('벡터 검색 임베딩 오라마');
-
-			const failQuery = await generateBroadFallbackQuery({
-				userText: 'Orama에서 코사인 유사도 계산은 어떻게 되나요?',
-				providerConfig: mockConfig,
-				modelId: 'gpt-4o-mini',
-			});
-			expect(failQuery).toBeNull();
 		});
 	});
 

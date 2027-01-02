@@ -12,7 +12,6 @@ import {
 	resetEntitlementState,
 	initEntitlementStore,
 	FREE_MAX_SPLIT_SLOTS,
-	PRO_MAX_SPLIT_SLOTS,
 	FREE_MAX_BATCH_FILES,
 	FREE_MAX_VOICE_DURATION_SEC,
 	FREE_MAX_CAPTURE_SOURCES,
@@ -145,7 +144,6 @@ describe('entitlementStore', () => {
 
 	it('Freemium releasedFeatures 제어 시 진입점 접근(canUseFeature)만 열리거나 닫히며 Pro 등급(canUseProFeature/hasProFeature)은 false를 유지한다', () => {
 		expect(FREE_MAX_SPLIT_SLOTS).toBe(2);
-		expect(PRO_MAX_SPLIT_SLOTS).toBe(4);
 		expect(FREE_MAX_BATCH_FILES).toBe(5);
 		expect(FREE_MAX_VOICE_DURATION_SEC).toBe(300);
 		expect(FREE_MAX_CAPTURE_SOURCES).toBe(2);

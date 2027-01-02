@@ -186,14 +186,6 @@ export function getHealthState(): VaultHealthState {
 	return get(healthStore);
 }
 
-/** 볼트 건강검진 상태 일부를 부분 업데이트합니다. */
-export function patchHealthState(patch: Partial<VaultHealthState>): void {
-	healthStore.update((state) => ({
-		...state,
-		...patch,
-	}));
-}
-
 /** 볼트 건강검진 활성 탭을 전환합니다. (일반 탭 전환 시 이전 중복 노트 강조 경로 초기화) */
 export function setHealthActiveTab(tab: VaultHealthTab): void {
 	healthStore.update((state) => ({
@@ -379,26 +371,6 @@ export function clearAllDuplicateMergeSessions(): void {
 	}));
 }
 
-/** 중복 노트 지능형 통합 세션 상태를 설정하거나 닫습니다. (null 전달 시 패널만 닫고 초안 캐시는 유지) */
-export function setDuplicateMergeSession(session: DuplicateMergeSessionState | null): void {
-	healthStore.update((state) => {
-		if (!session) {
-			return {
-				...state,
-				duplicateMergeSession: null,
-			};
-		}
-		return {
-			...state,
-			duplicateMergeSession: session,
-			duplicateMergeDrafts: {
-				...state.duplicateMergeDrafts,
-				[session.pairId]: session,
-			},
-		};
-	});
-}
-
 /** 현재 열려 있는 중복 노트 지능형 통합 세션 상태를 부분 갱신하고 쌍별 캐시에도 반영합니다. */
 export function patchDuplicateMergeSession(
 	patch: Partial<DuplicateMergeSessionState>,
@@ -509,19 +481,6 @@ export function setGardenerReportModel(providerId: string, modelId: string): voi
 	});
 }
 
-/** AI 정리 리포트 세션 상태를 초기화합니다. */
-export function resetGardenerReportSession(opts?: { keepFolder?: boolean }): void {
-	healthStore.update((state) => ({
-		...state,
-		gardenerReportSession: {
-			...createDefaultGardenerReportSession(),
-			reportFolder: opts?.keepFolder
-				? state.gardenerReportSession.reportFolder
-				: DEFAULT_GARDENER_REPORT_FOLDER,
-		},
-	}));
-}
-
 /** 깨진 링크 RAG 매칭 후보 캐시를 갱신합니다. */
 export function setBrokenLinkRagCandidates(
 	brokenLinkRagCandidates: Record<string, BrokenLinkCandidate[]>,
@@ -580,18 +539,6 @@ export function syncHealthReportOrphans(
 			},
 		};
 	});
-}
-
-/** 스캔 진행 여부 및 진행률을 갱신합니다. */
-export function setHealthScanning(
-	isScanning: boolean,
-	scanProgress: HealthScanProgress | null = null,
-): void {
-	healthStore.update((state) => ({
-		...state,
-		isScanning,
-		scanProgress,
-	}));
 }
 
 /** 새 건강검진 스캔 세션을 시작하고 경합 방지를 위한 고유 스캔 ID를 반환합니다. */

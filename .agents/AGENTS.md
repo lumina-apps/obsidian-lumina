@@ -17,7 +17,7 @@
   - Exclude `docs/README_*.md` (read root `README.md` instead), `scripts/e2e-cdp-runner.mjs` (160KB; inspect `scripts/e2e/*-suite.mjs` instead), and test files (`*.test.ts`, `**/__tests__/**`) during initial code discovery; start from feature Manager/Controller/Store entrypoints.
   - Detailed pipeline walkthroughs (when created for deep audits) belong in `.agents/flows/*.md` — read on demand only; keep `AGENTS.md` compact.
 - **Path Routing Gotchas**:
-  - Document parser implementations live in `src/core/parsers/`; `src/features/rag/parsers/*.ts` are re-export shims (unit tests live there).
+  - Document parser implementations live in `src/core/parsers/`; `src/features/rag/parsers/DocumentParserRouter.ts` is a re-export shim (parser unit tests live in `src/features/rag/parsers/`).
   - `projects` is split: UI modal in `src/features/projects/ui/`, state in `src/core/store/projectStore.ts`, index cache in `src/features/rag/projectIndexCache.ts`.
   - `settings.types.ts` is split by layer: `src/shared/types/settings.types.ts` holds layer-neutral shared contracts & constants (provider types/labels/base URLs, embedding/web-search/quick-action primitives); `src/core/settings/settings.types.ts` defines the root `LuminaSettings` & section schemas combining domain `*Preferences`.
 
@@ -52,7 +52,7 @@
   - `graph/`: Semantic/link graph view (`graphView.ts`, `graphDataBuilder.ts`, `mcp/`, `ui/`).
   - `health/`: Vault Health scanners, orphan detection, fixers, persisted reports (`vaultHealthView.ts`, `healthReportPersistence.ts`, `scanners/`, `fixers/`, `orphans/`, `mcp/`, `ui/`).
   - `projects/`: Project settings modal UI (`ui/ProjectSettingsModal.ts`).
-  - `rag/`: Hybrid search (Orama/BM25), chunking, indexing, worker bridge, watcher (`indexer.ts`, `search.ts`, `workerBridge.ts`, `watchManager.ts`, `indexPersistence.ts`, `embeddingStore.ts`; `parsers/*.ts` are shims to `core/parsers/`).
+  - `rag/`: Hybrid search (Orama/BM25), chunking, indexing, worker bridge, watcher (`indexer.ts`, `search.ts`, `workerBridge.ts`, `watchManager.ts`, `indexPersistence.ts`, `embeddingStore.ts`; `parsers/DocumentParserRouter.ts` is a shim to `core/parsers/`).
   - `research/`: Deep Research Studio 5-phase pipeline, session persistence, templates, writer (`researchManager.ts`, `researchController.ts`, `researchSessionPersistence.ts`, `researchPreferences.ts`, `researchProGuard.ts`, `engine/`, `mcp/`, `templates/`, `writer/`, `ui/`).
   - `voice/`: Voice note recording, STT, live transcription, recovery, deferred queue, note writing (`voiceManager.ts`, `voicePipelineService.ts`, `audio/`, `stt/`, `deferred/`, `llm/`, `mcp/`).
   - `web-search/`: Multi-provider web search (`providers/`, `webSearchService.ts`, `webSearchTool.ts`).
@@ -102,7 +102,7 @@
 
 ## 5. FORBIDDEN (Obsidian Guidelines)
 - `eval()`, `new Function()`, `innerHTML`, `outerHTML` -> Use `createEl` / `createDiv` / `setIcon`. In Svelte, `{@html}` is allowed ONLY for trusted static SVG constants (`svgIcons.ts`), NEVER for user/LLM content.
-- `console.log`, `console.info`, `console.debug` -> Use `debugLogger.logInfo` / `logDebug` / `logWarn` / `logError`. (`console.warn` and `console.error` are allowed as fallback.)
+- `console.log`, `console.info`, `console.debug` -> Use `debugLogger.logSystem` / `logDebug` / `logWarn` / `logError`. (`console.warn` and `console.error` are allowed as fallback.)
 - Dangling event listeners or timers (memory leaks) -> Register via `this.plugin.registerEvent(...)` and clear timers/subscriptions in `destroy()` / `onunload()`.
 - Testing Obsidian API without `vitest.setup.ts` / `src/core/mocks/obsidian.js` mocks -> Reuse/extend those mocks rather than ad-hoc globals.
 - Reading settings from disk directly -> Use `plugin.settings.x` (or `$settingsStore` in UI) and `SecretStorage` via `settingsManager` for secrets.

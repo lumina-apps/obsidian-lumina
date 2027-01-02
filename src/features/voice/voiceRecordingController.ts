@@ -103,14 +103,6 @@ export class VoiceRecordingController {
 		this.deps = deps;
 	}
 
-	getRecorder(): VoiceAudioRecorder | null {
-		return this.recorder;
-	}
-
-	getLiveTranscriber(): VoiceLiveTranscriber {
-		return this.liveTranscriber;
-	}
-
 	getAbortController(): AbortController | null {
 		return this.abortController;
 	}

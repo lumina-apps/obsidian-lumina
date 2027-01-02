@@ -8,7 +8,6 @@
     "connections": {
       "title": "Connections\n& Models",
       "singleLineTitle": "Connections & Models",
-      "provider": "Provider",
       "language": {
         "name": "Plugin Language",
         "desc": "Select the language for the plugin interface.",
@@ -86,17 +85,6 @@
         "name": "Reranker Model (Optional)",
         "desc": "Select a model to rerank RAG search results and improve context relevance (automatically applied to Chat RAG and Deep Research vault search).",
         "noneSelected": "None Selected (Disabled)"
-      },
-      "connectionStatus": {
-        "noConnection": "Not connected",
-        "availableModelsCount": "{{models}} model(s) available",
-        "localModelsDisabled": "Local models disabled",
-        "connectedCountLabel": "{{provider}}: {{count}} model(s)",
-        "success": "Connection successful",
-        "syncFail": "Sync failed",
-        "mcpDisconnected": "MCP disconnected",
-        "mcpConnected": "MCP connected",
-        "connected": "Connected: {{name}}"
       },
       "localEmbeddingWebgpu": {
         "name": "WebGPU Acceleration for Local Embeddings",
@@ -359,7 +347,6 @@
         "urlInputPlaceholder": "Enter URL (e.g., https://...)",
         "urlInputPrompt": "Press Enter to add URL",
         "urlInputInvalid": "Please enter a valid http(s) URL.",
-        "includeNote": "Include Note",
         "excludeNote": "Exclude Note",
         "activeNoteNone": "No Active Note",
         "activeNoteExcluded": "Excluded Note",
@@ -720,9 +707,7 @@
         "success": "✅ Plugin settings have been reset."
       },
       "donate": {
-        "name": "Donate & Support",
         "desc": "If you enjoy Lumina, consider giving it a star on GitHub!",
-        "githubSponsors": "💖 GitHub Sponsors",
         "guide": "📖 Guide"
       },
       "uiSection": "Interface & Menus",
@@ -981,10 +966,6 @@
     "indexError": "An error occurred during RAG indexing.",
     "noActiveFile": "Open a Markdown note to discover related notes.",
     "clearFilter": "Clear filter",
-    "orphanBarCount": "Orphan notes: {{count}}",
-    "orphanBarZero": "Orphan notes: 0",
-    "orphanBarAction": "Review",
-    "orphanBarOpen": "Open",
     "healthBarScore": "Vault Health {{score}} · {{count}} to clean",
     "healthBarQuick": "Vault Health · {{count}} issues",
     "healthBarClean": "Vault Health · Looking good",
@@ -1055,7 +1036,6 @@
     "noSearchResults": "No search results.",
     "unsupportedFileType": "Unsupported file type: {{ext}}",
     "attachFileFailed": "Failed to attach file: {{file}}",
-    "attachWorkerNotReady": "Document parser worker is not ready yet. Please try again in a moment.",
     "attachFileEmpty": "File content is empty and was not attached: {{file}}",
     "attachmentsSkipped": "Some attachments could not be read and were skipped: {{files}}",
     "cliImageNotSupported": "CLI agent does not support image analysis. Only text context was included.",
@@ -1551,7 +1531,6 @@
   "splitChat": {
     "title": "Model Compare",
     "commandTitle": "Open Model Compare Chat",
-    "openTooltip": "Compare models side-by-side",
     "newComparison": "New Comparison",
     "historyToggle": "Comparison History",
     "modeSideBySide": "Side-by-Side",
@@ -1611,7 +1590,6 @@
     "historyDeleteFail": "Failed to delete comparison.",
     "historyRenameSuccess": "Comparison renamed.",
     "historyRenameFail": "Failed to rename comparison.",
-    "exportReportTitle": "Model Comparison Report",
     "exportReportMode": "Mode",
     "exportReportContext": "Context",
     "exportReportModels": "Models",
@@ -1686,7 +1664,6 @@
       "calloutTitleLabel": "Callout Title",
       "calloutTitlePlaceholder": "Summary",
       "customPromptPlaceholder": "Write instructions for each note... e.g., Extract 3 key action items in bullet points.",
-      "outputModeLabel": "Output Mode",
       "outputFmKey": "Save to Frontmatter Key",
       "outputPrepend": "Prepend to Body",
       "outputAppend": "Append to Body",
@@ -1710,7 +1687,6 @@
       "moveConflictLabel": "If File Exists",
       "moveConflictRename": "Keep both (append number)",
       "moveConflictSkip": "Skip moving",
-      "moveCreateFolderLabel": "Create target folder if missing",
       "moveNoTargetNotice": "Please specify a target folder.",
       "moveNoRulesNotice": "Add at least one tag-to-folder rule or an unmatched folder.",
       "moveNoCandidatesNotice": "Add at least one candidate folder for AI classification.",
@@ -1720,12 +1696,9 @@
       "strictVaultTagsHint": "Only assign tags that already exist in your vault to prevent invented tags."
     },
     "sample": {
-      "sectionTitle": "Sample Preview (1 Note)",
-      "selectNote": "Select sample note",
       "runSampleBtn": "Preview 1 Note",
       "runningSample": "Testing...",
       "noTargetNotes": "No matching notes found.",
-      "sampleResultTitle": "Sample Result",
       "sampleNoChanges": "No changes needed for this note.",
       "sampleError": "Sample failed: {{error}}",
       "previewOnlyHint": "Previews 1 note in memory without modifying the original file"
@@ -1757,7 +1730,6 @@
       "confirmClearResults": "Close this result list? ({{count}} unfinished item(s) will be cleared)"
     },
     "queue": {
-      "title": "Batch Queue",
       "tabAll": "All",
       "tabStaged": "Review",
       "tabApplied": "Applied",
@@ -1765,7 +1737,6 @@
       "tabFailed": "Failed",
       "selectAll": "Select All",
       "deselectAll": "Deselect All",
-      "emptyQueue": "Configure targets above and click Start Batch to begin.",
       "statusQueued": "Queued",
       "statusStaged": "Pending Review",
       "statusApplied": "Applied",
@@ -1776,7 +1747,6 @@
       "tabRejected": "Rejected"
     },
     "inspector": {
-      "title": "Diff Inspector",
       "emptySelection": "Select a note from the queue to review proposed changes.",
       "openNoteBtn": "Open Note",
       "beforeLabel": "Before",
@@ -1790,9 +1760,6 @@
       "undoRejectBtn": "Undo Reject",
       "acceptSingleBtn": "Apply & Next",
       "acceptAllSelectedBtn": "Apply Selected ({{count}})",
-      "appliedBadge": "Applied to Note",
-      "rejectedBadge": "Rejected",
-      "skippedBadge": "Skipped (No Changes)",
       "errorTitle": "Processing Error",
       "applySuccessSingle": "Applied changes to {{name}}.",
       "applySuccessBatch": "Applied changes to {{count}} notes.",
@@ -1985,7 +1952,6 @@
       "dirToOrphanHint": "Modifies target note: inserts [[{{orphan}}]] (creates a backlink to this note).",
       "loadingRecommendations": "Finding related notes...",
       "noRecommendations": "No related notes found for this note.",
-      "reasonRag": "Semantic",
       "reasonKeyword": "Keyword",
       "reasonRagTooltip": "RAG semantic similarity: {{score}}%",
       "reasonKeywordTooltip": "Title, tag, and folder keyword similarity: {{score}}%",
@@ -2079,13 +2045,6 @@
         "name": "Note Formatting Model",
         "desc": "Connected LLM used to clean and structure notes (auto follows active chat/task model).",
         "autoOption": "Auto (Active / Task Model)"
-      },
-      "localWhisperModel": {
-        "name": "Local Whisper Model",
-        "desc": "On-device model used when running offline or without a cloud STT key (desktop only).",
-        "tiny": "whisper-tiny (Fastest, Multilingual)",
-        "base": "whisper-base (Balanced)",
-        "small": "whisper-small (Higher Accuracy)"
       },
       "localWhisperNotice": "Offline fallback uses on-device whisper-small (no API key needed, slower on CPU). Automatic language detection is not supported locally — choose your spoken language in Voice Studio if speaking a language other than the UI language. For faster, higher-accuracy multilingual STT, connect OpenAI, Groq, or Gemini.",
       "autoWikiLink": {
@@ -2182,7 +2141,6 @@
       "noSttAvailable": "No STT engine available. Connect OpenAI, Groq, Gemini, or use desktop Local Whisper.",
       "noLlmAvailable": "No verified LLM provider connected for note formatting. Inserted raw transcript instead.",
       "localWhisperMobileUnsupported": "Local Whisper is only supported on desktop. Please connect OpenAI, Groq, or Gemini on mobile.",
-      "fileTooLargeDecodeError": "Failed to decode audio file for splitting.",
       "transcribeFailed": "Voice-to-Note failed: {{error}}",
       "recoveredSuccess": "Recovered and processed unfinished recording.",
       "createdNote": "Created voice note: {{path}}",
@@ -2209,7 +2167,6 @@
       "waitingAudioNotice": "Audio files are still syncing. Please try again shortly.",
       "desktopOnlyNotice": "Pending voice note conversion is available on desktop."
     },
-    "proMaxDurationReachedNotice": "Reached the 5-minute Free recording limit. Saving your dictation now.",
     "proFileTooLongNotice": "Audio files longer than 5 minutes require Lumina Pro.",
     "proTemplateNotice": "Meeting / Lecture and Custom (.md) templates are Lumina Pro features. Free mode supports Verbatim Dictation, Clean Note, and Daily Journal.",
     "proSettingNotice": "Auto Wiki-Links and Custom Vocabulary are Lumina Pro features.",
@@ -2265,7 +2222,6 @@
       "pendingListTitle": "Pending Mobile Recordings",
       "convertOneBtn": "Convert",
       "waitingAudioShort": "Waiting for audio sync...",
-      "templatePreviewTitle": "Output Structure Preview",
       "previewMeetingSummary": "Concise 2–4 bullet conclusions of the meeting.",
       "previewMeetingAgenda": "Discussion Agenda",
       "previewMeetingPoint": "Key context, rationale, numbers, and names.",
@@ -2277,8 +2233,6 @@
       "previewJournalNote": "Quick notes and observations",
       "previewJournalReflection": "Personal thoughts or reflections",
       "previewVerbatimBody": "Full spoken transcript cleaned of filler words, punctuation fixed, and proper nouns corrected without summarizing.",
-      "previewCustomBody": "Formatted strictly according to your custom Markdown template.",
-      "previewCustomUnset": "Configure a custom Markdown template path in Workflows → Voice settings.",
       "previewCleanSummary": "1–3 bullet summary of the core takeaways.",
       "previewCleanHeading": "Structured Notes",
       "previewCleanBody": "Clear headings and concise bullet points with typos corrected.",
@@ -2347,7 +2301,6 @@
     "trustByok": "Use your own API keys & local models",
     "trustOffline": "Offline ready (30-day cache)",
     "trustAgentMcp": "Run Pro features from AI chat · External AI (MCP) included",
-    "otherFeaturesHeading": "Also included in Lumina Pro",
     "includedFeaturesHeading": "Included in Lumina Pro ({{count}})",
     "featurePreviewHint": "Click to preview",
     "contextBatchBulkAccept": "Apply all {{count}} staged note(s) in one click with Batch Studio Pro.",
@@ -2418,13 +2371,11 @@
     "totalNotesLabel": "{{count}} markdown notes",
     "ragDisabledHint": "Enable RAG indexing to automatically detect semantic duplicate notes.",
     "openSideBySideBtn": "Open Side-by-Side",
-    "proHealBtn": "Heal with Pro",
     "proMergeBtn": "AI Smart Merge",
     "proBrokenLinkBtn": "Search {{count}} Missing with RAG",
     "proTagNormalizeBtn": "Normalize Selected Tag Group",
     "proFrontmatterFillBtn": "Fill Missing in Batch Studio",
     "proWeeklyReportBtn": "AI Cleanup Report",
-    "phase2ComingNotice": "This Pro auto-healing workflow will be unlocked in the next update.",
     "tagCanonicalLabel": "Canonical tag",
     "tagCanonicalHint": "click a tag above to change",
     "previewDiffBtn": "Preview Diff",
@@ -2508,7 +2459,6 @@
     "mergeRollbackPartialError": "Merge failed ({{reason}}) and only {{restored}}/{{total}} files were restored. Please check files manually.",
     "mergeTooLargeError": "Combined note body exceeds safe merge limit ({{max}} chars). Please trim or split before merging.",
     "mergeTruncatedError": "AI merge output was truncated by the model token limit. Merge cancelled to prevent data loss.",
-    "settingsToggleBtn": "Scan Settings",
     "staleDaysSettingLabel": "Stale threshold",
     "staleDaysUnit": "days",
     "inboxFoldersSettingLabel": "Inbox folders",
@@ -2533,7 +2483,6 @@
     "brokenLinkSelectedSummary": "{{links}} link(s) selected · {{files}} file(s) affected",
     "waitingMetadataCache": "Waiting for Obsidian link index to finish loading...",
     "inboxSelectAllLabel": "Select all inbox notes ({{selected}}/{{total}})",
-    "frontmatterCustomKeyHint": "Custom keys ({{keys}}) can be filled individually with the Custom Prompt recipe (frontmatter-key mode).",
     "duplicatesTopLimitHint": "Showing top {{shown}} most similar pairs out of {{total}} detected.",
     "proBrokenLinkTooltip": "Searches missing-candidate links by note meaning using RAG.",
     "brokenLinkOpenFixCountBtn": "Batch Fix ({{count}})",
@@ -2581,7 +2530,6 @@
     "inputZoneLabel": "Source URL or PDF drop zone",
     "urlPlaceholder": "Paste YouTube or Web URL (one per line)...",
     "pickVaultPdfBtn": "Vault Doc",
-    "pickVaultPdfPlaceholder": "Select a PDF file in your vault...",
     "pickExternalPdfBtn": "Upload File",
     "queueHeading": "Sources ({{count}})",
     "statusPrefetching": "Fetching metadata...",
@@ -2593,9 +2541,7 @@
     "runFreeLimitOnlyBtn": "Generate {{count}} Free",
     "runReadyOnlyBtn": "Generate {{count}} Ready",
     "generateBtn": "Generate Note Draft",
-    "modelLabel": "Model",
     "modelNoLlm": "No LLM (Free)",
-    "modelNotConfigured": "Not configured",
     "saveBtn": "Save Note",
     "saveRemainingBtn": "Save Remaining ({{count}})",
     "allSavedLabel": "All Saved",
@@ -2791,8 +2737,6 @@
     },
     "errors": {
       "invalidUrl": "Please enter a valid http(s) URL.",
-      "playlistLater": "YouTube playlists will be supported in an upcoming update. Please paste a single video URL.",
-      "pdfOnly": "Only PDF files are supported in this step.",
       "pdfParseFailed": "Could not read metadata from this PDF.",
       "emptySources": "Please add at least one source first.",
       "emptyExtractedText": "Extracted content is empty for \"{{title}}\".",
@@ -2946,7 +2890,6 @@
     },
     "vaultFilter": {
       "all": "Entire vault",
-      "project": "Current project",
       "folder": "Specific folder…",
       "activeProject": "Current project ({{name}})",
       "changeFolder": "Change folder…"
@@ -3292,7 +3235,6 @@
       "subtitle": "Summarize your day and review your daily notes with AI.",
       "tabBriefing": "Briefing / Wrap-up",
       "tabRollup": "Periodic Rollup",
-      "recommendedBadge": "Recommended",
       "modelLabel": "Model",
       "openSettingsBtn": "Open Settings",
       "noModelBanner": "No verified API or local LLM model is configured. Configure a provider before generating."

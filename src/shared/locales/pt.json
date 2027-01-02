@@ -8,7 +8,6 @@
     "connections": {
       "title": "Conexões\ne Modelos",
       "singleLineTitle": "Conexões e Modelos",
-      "provider": "Provedor",
       "language": {
         "name": "Idioma do Plugin",
         "desc": "Selecione o idioma para a interface do plugin.",
@@ -86,17 +85,6 @@
         "name": "Modelo Reranker (Opcional)",
         "desc": "Selecione um modelo para reordenar os resultados de pesquisa RAG e melhorar a relevância do contexto (aplicado automaticamente ao RAG do chat e à pesquisa no cofre da Pesquisa Profunda).",
         "noneSelected": "Nenhum selecionado (Desativado)"
-      },
-      "connectionStatus": {
-        "noConnection": "Não conectado",
-        "availableModelsCount": "{{models}} modelo(s) disponível(eis)",
-        "localModelsDisabled": "Modelos locais desativados",
-        "connectedCountLabel": "{{provider}}: {{count}} modelo(s)",
-        "success": "Conexão bem-sucedida",
-        "syncFail": "Falha na sincronização",
-        "mcpDisconnected": "MCP desconectado",
-        "mcpConnected": "MCP conectado",
-        "connected": "Conectado: {{name}}"
       },
       "localEmbeddingWebgpu": {
         "name": "Aceleração WebGPU para embeddings locais",
@@ -359,7 +347,6 @@
         "urlInputPlaceholder": "Inserir URL (ex. https://...)",
         "urlInputPrompt": "Pressione Enter para adicionar URL",
         "urlInputInvalid": "Insira uma URL http(s) válida.",
-        "includeNote": "Incluir Nota",
         "excludeNote": "Excluir Nota",
         "activeNoteNone": "Sem nota ativa",
         "activeNoteExcluded": "Nota excluída",
@@ -720,9 +707,7 @@
         "success": "✅ As configurações do plugin foram redefinidas."
       },
       "donate": {
-        "name": "Doar e Apoiar",
         "desc": "Se você curte o Lumina, considere dar uma estrela no GitHub!",
-        "githubSponsors": "💖 GitHub Sponsors",
         "guide": "📖 Guia"
       },
       "uiSection": "Interface e menus",
@@ -981,10 +966,6 @@
     "indexError": "Ocorreu um erro durante a indexação RAG.",
     "noActiveFile": "Abra uma nota Markdown para descobrir notas relacionadas.",
     "clearFilter": "Limpar filtro",
-    "orphanBarCount": "Notas órfãs: {{count}}",
-    "orphanBarZero": "Notas órfãs: 0",
-    "orphanBarAction": "Revisar",
-    "orphanBarOpen": "Abrir",
     "healthBarScore": "Saúde {{score}} · {{count}} para limpar",
     "healthBarQuick": "Saúde · {{count}} problemas",
     "healthBarClean": "Saúde · Tudo bem",
@@ -1055,7 +1036,6 @@
     "noSearchResults": "Nenhum resultado encontrado.",
     "unsupportedFileType": "Tipo de arquivo não suportado: {{ext}}",
     "attachFileFailed": "Falha ao anexar arquivo: {{file}}",
-    "attachWorkerNotReady": "O worker do analisador de documentos ainda não está pronto. Tente novamente em um momento.",
     "attachFileEmpty": "O conteúdo do arquivo está vazio e não foi anexado: {{file}}",
     "attachmentsSkipped": "Alguns anexos não puderam ser lidos e foram ignorados: {{files}}",
     "cliImageNotSupported": "O agente CLI não suporta análise de imagens. Apenas o contexto de texto foi incluído.",
@@ -1551,7 +1531,6 @@
   "splitChat": {
     "title": "Comparar modelos",
     "commandTitle": "Abrir chat de comparação de modelos",
-    "openTooltip": "Comparar modelos lado a lado",
     "newComparison": "Nova comparação",
     "historyToggle": "Histórico de comparações",
     "modeSideBySide": "Lado a lado",
@@ -1611,7 +1590,6 @@
     "historyDeleteFail": "Falha ao excluir comparação.",
     "historyRenameSuccess": "Comparação renomeada.",
     "historyRenameFail": "Falha ao renomear comparação.",
-    "exportReportTitle": "Relatório de comparação de modelos",
     "exportReportMode": "Modo",
     "exportReportContext": "Contexto",
     "exportReportModels": "Modelos",
@@ -1686,7 +1664,6 @@
       "calloutTitleLabel": "Título do Callout",
       "calloutTitlePlaceholder": "Resumo",
       "customPromptPlaceholder": "Escreva instruções para cada nota... ex: Extrair 3 ações principais.",
-      "outputModeLabel": "Modo de saída",
       "outputFmKey": "Salvar na chave Frontmatter",
       "outputPrepend": "Inserir no início",
       "outputAppend": "Adicionar ao final",
@@ -1710,7 +1687,6 @@
       "moveConflictLabel": "Se o arquivo existir",
       "moveConflictRename": "Manter ambos (numerar)",
       "moveConflictSkip": "Ignorar movimentação",
-      "moveCreateFolderLabel": "Criar pasta se não existir",
       "moveNoTargetNotice": "Especifique uma pasta de destino.",
       "moveNoRulesNotice": "Adicione pelo menos uma regra de tag ou pasta padrão.",
       "moveNoCandidatesNotice": "Adicione pelo menos uma pasta candidata para a IA.",
@@ -1720,12 +1696,9 @@
       "strictVaultTagsHint": "Atribui apenas tags já existentes no cofre para evitar tags inventadas."
     },
     "sample": {
-      "sectionTitle": "Teste de Amostra (1 Nota)",
-      "selectNote": "Selecionar nota",
       "runSampleBtn": "Pré-visualizar 1 nota",
       "runningSample": "Testando...",
       "noTargetNotes": "Nenhuma nota correspondente encontrada.",
-      "sampleResultTitle": "Resultado da Amostra",
       "sampleNoChanges": "Nenhuma alteração necessária para esta nota.",
       "sampleError": "Falha na amostra: {{error}}",
       "previewOnlyHint": "Pré-visualiza 1 nota sem modificar o arquivo original"
@@ -1757,7 +1730,6 @@
       "confirmClearResults": "Fechar esta lista de resultados? ({{count}} item(ns) pendente(s) serão descartados)"
     },
     "queue": {
-      "title": "Fila do Lote",
       "tabAll": "Todas",
       "tabStaged": "Revisar",
       "tabApplied": "Aplicadas",
@@ -1765,7 +1737,6 @@
       "tabFailed": "Falhas",
       "selectAll": "Selecionar tudo",
       "deselectAll": "Desmarcar tudo",
-      "emptyQueue": "Configure os alvos acima e clique em Iniciar Lote.",
       "statusQueued": "Na fila",
       "statusStaged": "Pendente",
       "statusApplied": "Aplicada",
@@ -1776,7 +1747,6 @@
       "tabRejected": "Rejeitadas"
     },
     "inspector": {
-      "title": "Inspetor de Alterações",
       "emptySelection": "Selecione uma nota da fila para revisar as alterações propostas.",
       "openNoteBtn": "Abrir Nota",
       "beforeLabel": "Antes",
@@ -1790,9 +1760,6 @@
       "undoRejectBtn": "Desfazer rejeição",
       "acceptSingleBtn": "Aplicar e Próxima",
       "acceptAllSelectedBtn": "Aplicar Selecionadas ({{count}})",
-      "appliedBadge": "Aplicada",
-      "rejectedBadge": "Rejeitada",
-      "skippedBadge": "Ignorada",
       "errorTitle": "Erro de processamento",
       "applySuccessSingle": "Alterações aplicadas a {{name}}.",
       "applySuccessBatch": "Alterações aplicadas a {{count}} notas.",
@@ -1979,7 +1946,6 @@
       "dirToOrphanHint": "Modifica a nota de destino: insere [[{{orphan}}]] (cria um backlink para esta nota).",
       "loadingRecommendations": "Buscando notas relacionadas...",
       "noRecommendations": "Nenhuma nota relacionada encontrada.",
-      "reasonRag": "Semântica",
       "reasonKeyword": "Palavra-chave",
       "reasonRagTooltip": "Similaridade semântica RAG: {{score}}%",
       "reasonKeywordTooltip": "Similaridade por título, tags e pasta: {{score}}%",
@@ -2080,13 +2046,6 @@
         "desc": "LLM conectado usado para limpar e estruturar notas.",
         "autoOption": "Auto (Modelo ativo / de tarefa)"
       },
-      "localWhisperModel": {
-        "name": "Modelo Whisper local",
-        "desc": "Modelo local usado offline ou sem chave STT em nuvem (apenas desktop).",
-        "tiny": "whisper-tiny (Mais rápido, Multilíngue)",
-        "base": "whisper-base (Equilibrado)",
-        "small": "whisper-small (Maior precisão)"
-      },
       "localWhisperNotice": "O fallback offline usa o whisper-small localmente (sem chave de API, mais lento na CPU). A detecção automática de idioma não é suportada localmente — selecione o idioma falado no Estúdio de Voz se falar um idioma diferente do da interface. Para reconhecimento multilíngue mais rápido e preciso, conecte OpenAI, Groq ou Gemini.",
       "autoWikiLink": {
         "name": "Wiki-links automáticos ([[...]])",
@@ -2182,7 +2141,6 @@
       "noSttAvailable": "Nenhum motor STT disponível. Conecte OpenAI, Groq, Gemini ou use Whisper local.",
       "noLlmAvailable": "Nenhum LLM verificado conectado. Transcrição bruta inserida.",
       "localWhisperMobileUnsupported": "Whisper local é suportado apenas no desktop.",
-      "fileTooLargeDecodeError": "Falha ao decodificar arquivo de áudio para divisão.",
       "transcribeFailed": "Falha na nota de voz: {{error}}",
       "recoveredSuccess": "Gravação inacabada recuperada e processada.",
       "createdNote": "Nota de voz criada: {{path}}",
@@ -2209,7 +2167,6 @@
       "waitingAudioNotice": "Os arquivos de áudio ainda estão sincronizando. Tente novamente em instantes.",
       "desktopOnlyNotice": "A conversão de notas de voz pendentes está disponível no desktop."
     },
-    "proMaxDurationReachedNotice": "Limite gratuito de 5 minutos atingido. Salvando seu ditado agora.",
     "proFileTooLongNotice": "Arquivos de áudio com mais de 5 minutos exigem o Lumina Pro.",
     "proTemplateNotice": "Os modelos Reunião / Aula e Personalizado (.md) são recursos do Lumina Pro. O modo gratuito inclui Ditado literal, Nota organizada e Diário.",
     "proSettingNotice": "Wiki-links automáticos e vocabulário personalizado são recursos do Lumina Pro.",
@@ -2265,7 +2222,6 @@
       "pendingListTitle": "Gravações móveis pendentes",
       "convertOneBtn": "Converter",
       "waitingAudioShort": "Aguardando sincronização de áudio...",
-      "templatePreviewTitle": "Pré-visualização da estrutura",
       "previewMeetingSummary": "Resumo conciso em 2–4 tópicos das conclusões da reunião.",
       "previewMeetingAgenda": "Pauta de discussão",
       "previewMeetingPoint": "Contexto-chave, justificativas, números e nomes.",
@@ -2277,8 +2233,6 @@
       "previewJournalNote": "Notas rápidas e observações",
       "previewJournalReflection": "Pensamentos pessoais ou reflexões",
       "previewVerbatimBody": "Transcrição completa sem resumir, sem vícios de linguagem e com pontuação e nomes próprios corrigidos.",
-      "previewCustomBody": "Formatado estritamente de acordo com seu modelo Markdown personalizado.",
-      "previewCustomUnset": "Configure o caminho de um modelo Markdown personalizado em Fluxos → Voz para Nota.",
       "previewCleanSummary": "Resumo em 1–3 tópicos das principais conclusões.",
       "previewCleanHeading": "Notas estruturadas",
       "previewCleanBody": "Títulos claros e tópicos concisos com erros de digitação corrigidos.",
@@ -2375,7 +2329,6 @@
     "trustByok": "Use suas próprias chaves de API e modelos locais",
     "trustOffline": "Funciona offline (cache de 30 dias)",
     "trustAgentMcp": "Execute recursos Pro pelo chat IA · IA externa (MCP) incluída",
-    "otherFeaturesHeading": "Também incluído no Lumina Pro",
     "includedFeaturesHeading": "Incluído no Lumina Pro ({{count}})",
     "featurePreviewHint": "Clique para ver detalhes",
     "contextBatchBulkAccept": "Aplique todas as {{count}} nota(s) pendente(s) em um clique com o Batch Studio Pro.",
@@ -2418,13 +2371,11 @@
     "totalNotesLabel": "{{count}} notas Markdown",
     "ragDisabledHint": "Ative a indexação RAG para detectar notas duplicadas semanticamente.",
     "openSideBySideBtn": "Abrir lado a lado",
-    "proHealBtn": "Corrigir com Pro",
     "proMergeBtn": "Mesclagem inteligente IA",
     "proBrokenLinkBtn": "Buscar {{count}} sem candidatos com RAG",
     "proTagNormalizeBtn": "Normalizar grupo de tags",
     "proFrontmatterFillBtn": "Preencher no Estúdio em lote",
     "proWeeklyReportBtn": "Relatório de limpeza IA",
-    "phase2ComingNotice": "Esta correção automática Pro estará disponível na próxima atualização.",
     "tagCanonicalLabel": "Tag canônica",
     "previewDiffBtn": "Prévia do Diff",
     "tagApplyDone": "Tags normalizadas em {{count}} notas.",
@@ -2503,7 +2454,6 @@
     "mergeRollbackPartialError": "Falha ({{reason}}) e apenas {{restored}}/{{total}} arquivos restaurados. Verifique manualmente.",
     "mergeTooLargeError": "O texto combinado excede o limite seguro ({{max}} caracteres).",
     "mergeTruncatedError": "Saída da IA truncada pelo limite de tokens. Mesclagem cancelada para evitar perda de dados.",
-    "settingsToggleBtn": "Configurações de verificação",
     "staleDaysSettingLabel": "Limite de inatividade",
     "staleDaysUnit": "dias",
     "inboxFoldersSettingLabel": "Pastas Inbox",
@@ -2533,7 +2483,6 @@
     "brokenLinkSelectedSummary": "{{links}} link(s) selecionado(s) · {{files}} arquivo(s) afetado(s)",
     "waitingMetadataCache": "Aguardando o carregamento do índice de links do Obsidian...",
     "inboxSelectAllLabel": "Selecionar todas as notas da caixa de entrada ({{selected}}/{{total}})",
-    "frontmatterCustomKeyHint": "Chaves personalizadas ({{keys}}) podem ser preenchidas individualmente com a receita de prompt personalizado (modo frontmatter-key).",
     "duplicatesTopLimitHint": "Exibindo os {{shown}} pares mais semelhantes de {{total}} detectados.",
     "proBrokenLinkTooltip": "Pesquisa via RAG por notas substitutas para links ainda sem candidatos.",
     "brokenLinkOpenFixCountBtn": "Correção em lote ({{count}})",
@@ -2577,7 +2526,6 @@
     "inputZoneLabel": "URL da fonte ou área para soltar PDF",
     "urlPlaceholder": "Cole URL do YouTube ou Web (uma por linha)...",
     "pickVaultPdfBtn": "Documento do cofre",
-    "pickVaultPdfPlaceholder": "Selecione um arquivo PDF no seu cofre...",
     "pickExternalPdfBtn": "Enviar arquivo",
     "queueHeading": "Fontes ({{count}})",
     "statusPrefetching": "Buscando metadados...",
@@ -2712,8 +2660,6 @@
     },
     "errors": {
       "invalidUrl": "Insira uma URL http(s) válida.",
-      "playlistLater": "Playlists do YouTube serão suportadas em uma atualização futura. Cole a URL de um único vídeo.",
-      "pdfOnly": "Apenas arquivos PDF são suportados nesta etapa.",
       "pdfParseFailed": "Não foi possível ler os metadados deste PDF.",
       "emptySources": "Adicione pelo menos uma fonte primeiro.",
       "emptyExtractedText": "O conteúdo extraído de «{{title}}» está vazio.",
@@ -2835,9 +2781,7 @@
     "waitPrefetchHint": "Aguardando metadados da fonte...",
     "moveUpLabel": "Mover para cima",
     "moveDownLabel": "Mover para baixo",
-    "modelLabel": "Modelo",
     "modelNoLlm": "Sem LLM (Grátis)",
-    "modelNotConfigured": "Não configurado",
     "saveRemainingBtn": "Salvar restantes ({{count}})",
     "allSavedLabel": "Tudo salvo",
     "updateSavedBtn": "Atualizar nota",
@@ -2946,7 +2890,6 @@
     },
     "vaultFilter": {
       "all": "Todo o cofre",
-      "project": "Projeto atual",
       "folder": "Pasta específica…",
       "activeProject": "Projeto atual ({{name}})",
       "changeFolder": "Alterar pasta…"
@@ -3292,7 +3235,6 @@
       "subtitle": "Resuma seu dia e revise suas notas diárias com IA.",
       "tabBriefing": "Briefing / Resumo",
       "tabRollup": "Revisão periódica",
-      "recommendedBadge": "Recomendado",
       "modelLabel": "Modelo",
       "openSettingsBtn": "Abrir configurações",
       "noModelBanner": "Nenhum modelo de API ou LLM local verificado está configurado. Configure um provedor antes de gerar."

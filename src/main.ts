@@ -251,10 +251,6 @@ export default class LuminaPlugin extends Plugin {
 		return this.ribbonManager?.graphRibbonEl ?? null;
 	}
 
-	get batchRibbonEl(): HTMLElement | null {
-		return this.ribbonManager?.batchRibbonEl ?? null;
-	}
-
 	get voiceRibbonEl(): HTMLElement | null {
 		return this.ribbonManager?.voiceRibbonEl ?? null;
 	}

@@ -2,9 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
 	runAgentLoop,
 	isTokenLimitReached,
+} from './agentLoop';
+import {
 	pruneMessagesToTokenBudget,
 	calculateLoopInputTokenBudget,
-} from './agentLoop';
+} from './utils/agentContextPruner';
 import { t } from '../../shared/locales/helpers';
 import type { ILLMProvider, ChatMessage, ChatOptions, ToolCall } from '../../shared/types/llm.types';
 import type { ChatSettings } from '../../core/settings/settings.types';

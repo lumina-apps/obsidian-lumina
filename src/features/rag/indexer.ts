@@ -216,11 +216,6 @@ export class VaultIndexer {
 		return null;
 	}
 
-	/** 경로 변경으로 다음 수동 동기화/업데이트가 필요함을 표시합니다. */
-	public markPathsChanged(): void {
-		this.hasPendingScopeChange = true;
-	}
-
 	/** 현재 프로젝트/전역 제외 규칙이 적용된 대상 파일 목록을 반환합니다. */
 	private getFilteredTargetFiles(): TFile[] {
 		const extraExcluded = [...this.skillExcludedPaths, ...this.memoryExcludedPaths];
@@ -514,9 +509,8 @@ export class VaultIndexer {
 
 				// updateIndex()는 이미 fileMtimes 기반으로 변경/누락분을 정확히 산출하므로
 				// checkpoint.processedPaths로 changedFiles를 제외하지 않고 그대로 처리
-				const alreadyProcessed = Math.max(0, files.length - changedFiles.length);
 				this.indexingStartedAt = Date.now();
-				await this.runProcessing(files, changedFiles, alreadyProcessed, Object.keys(this.state.fileMtimes));
+				await this.runProcessing(files, changedFiles, Object.keys(this.state.fileMtimes));
 				return;
 			}
 		}
@@ -586,7 +580,6 @@ export class VaultIndexer {
 		await this.runProcessing(
 			files,
 			filesToProcess,
-			alreadyProcessed,
 			processedPaths,
 		);
 	}
@@ -665,7 +658,6 @@ export class VaultIndexer {
 	private async runProcessing(
 		totalFiles: TFile[],
 		filesToProcess: TFile[],
-		alreadyProcessed: number = 0,
 		previousProcessedPaths: string[] = [],
 	): Promise<void> {
 		const oramaStore = this.oramaStore ?? await this.initOramaStore();

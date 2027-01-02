@@ -65,17 +65,6 @@ export class LocalServerLifecycle {
 		}
 	}
 
-	/**
-	 * 로컬 HTTP 서버 실행 실패 시 서버 설정 정리.
-	 */
-	async teardownServer(): Promise<void> {
-		const mcpSettings = this.plugin.settings.mcp;
-		mcpSettings.serverEnabled = false;
-		await this.stopServer();
-		await this.plugin.saveSettings();
-		this.plugin.refreshSettingTab();
-	}
-
 	/** 서버를 완전히 중지하고 null로 설정합니다. */
 	async stopServer(): Promise<void> {
 		if (this.server) {

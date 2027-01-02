@@ -39,7 +39,6 @@ import {
 	MobileAudioSplitLimitError,
 } from './audio/audioChunker';
 import { hasBackupSession } from './audio/audioRecoveryStore';
-import type { VoiceAudioRecorder } from './audio/audioRecorder';
 import {
 	processAllPendingVoiceItems,
 	processPendingVoiceItem,
@@ -97,23 +96,6 @@ export class VoiceNoteManager {
 	private pendingScanner: PendingVoiceScanner | null = null;
 	private isProcessingPending = false;
 	private hasInitializedStudioPreferences = false;
-
-	/** 기존 테스트 호환용 내부 접근자 */
-	private get recorder(): VoiceAudioRecorder | null {
-		return this.recordingController.getRecorder();
-	}
-
-	private get activeSessionMode(): VoiceSessionMode {
-		return this.recordingController.getActiveSessionMode();
-	}
-
-	private get liveTranscriber() {
-		return this.recordingController.getLiveTranscriber();
-	}
-
-	private enqueueLiveChunkTranscription(wavBlob: Blob, offsetSec: number): void {
-		this.recordingController.enqueueLiveChunkTranscription(wavBlob, offsetSec);
-	}
 
 	constructor(plugin: LuminaPlugin) {
 		this.plugin = plugin;

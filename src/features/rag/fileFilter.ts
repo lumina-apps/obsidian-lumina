@@ -85,38 +85,3 @@ export function getTargetFiles(
 
 	return app.vault.getFiles().filter(f => isIndexableFile(f, criteria));
 }
-
-/**
- * 볼트에서 삭제되었으나 인덱스에 남아있는 파일 경로를 감지합니다.
- * 옵시디언 캐시 지연으로 인한 오탐지를 막기 위해 adapter.exists()로 확인합니다.
- */
-export async function detectDeletedPaths(
-	app: App,
-	currentPaths: Set<string>,
-	indexedPaths: string[],
-): Promise<Set<string>> {
-	const pathsToDelete = new Set<string>();
-	const lowerCurrentPaths = new Set(
-		Array.from(currentPaths)
-			.filter((p): p is string => typeof p === 'string' && p.length > 0)
-			.map(p => p.toLowerCase()),
-	);
-
-	for (const path of indexedPaths) {
-		if (!path || typeof path !== 'string') continue;
-		if (!currentPaths.has(path)) {
-			// Windows/macOS 대소문자 변경(rename) 대응: 대소문자만 다른 파일이 존재하면 이전 대소문자 경로는 삭제 대상
-			if (lowerCurrentPaths.has(path.toLowerCase())) {
-				pathsToDelete.add(path);
-				continue;
-			}
-
-			const actuallyExists = await app.vault.adapter.exists(path);
-			if (!actuallyExists) {
-				pathsToDelete.add(path);
-			}
-		}
-	}
-
-	return pathsToDelete;
-}

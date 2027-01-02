@@ -38,20 +38,6 @@ import {
 	type QueryTermGroup,
 } from './settingSearchUtils';
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// Re-exports (backward compatibility)
-// ═══════════════════════════════════════════════════════════════════════════════
-
-export {
-	wrapAsync,
-	addSliderWithInput,
-	isEmbeddingModel,
-	addModelSelector,
-	FUZZY_MODAL_THRESHOLD,
-	MCP_REFRESH_DELAY,
-} from '../../shared/utils/settingHelpers';
-export const REASONING_MODEL_NOTICE_DURATION = 15000;
-
 export type TabId = 'connections' | 'chat' | 'rag' | 'mcp' | 'workflows' | 'misc';
 /** 구 TabId('webSearch')를 포함한 네비게이션 호환 탭 ID */
 export type NavigableTabId = TabId | 'webSearch';

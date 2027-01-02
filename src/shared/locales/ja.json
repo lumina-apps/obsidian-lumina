@@ -8,7 +8,6 @@
     "connections": {
       "title": "接続と\nモデル",
       "singleLineTitle": "接続とモデル",
-      "provider": "プロバイダー",
       "language": {
         "name": "プラグインの言語",
         "desc": "プラグインのインターフェース言語を選択します。",
@@ -86,17 +85,6 @@
         "name": "リランカーモデル (任意)",
         "desc": "RAG検索結果を再ランキングしてコンテキストの関連性を高めるモデルを選択します（チャットRAGとディープリサーチのボールト検索に自動適用されます）。",
         "noneSelected": "未選択 (無効)"
-      },
-      "connectionStatus": {
-        "noConnection": "未接続",
-        "availableModelsCount": "{{models}} モデル利用可能",
-        "localModelsDisabled": "ローカルモデル無効",
-        "connectedCountLabel": "{{provider}}: {{count}} モデル",
-        "success": "接続成功",
-        "syncFail": "同期失敗",
-        "mcpDisconnected": "MCP切断",
-        "mcpConnected": "MCP接続",
-        "connected": "接続済み: {{name}}"
       },
       "localEmbeddingWebgpu": {
         "name": "ローカル埋め込み WebGPU アクセラレーション",
@@ -359,7 +347,6 @@
         "urlInputPlaceholder": "URLを入力（例: https://...）",
         "urlInputPrompt": "EnterでURLを追加",
         "urlInputInvalid": "有効な http(s) URL を入力してください。",
-        "includeNote": "ノートを含める",
         "excludeNote": "ノートを除外",
         "activeNoteNone": "ノートなし",
         "activeNoteExcluded": "除外されたノート",
@@ -720,9 +707,7 @@
         "success": "✅ プラグイン設定が初期化されました。"
       },
       "donate": {
-        "name": "寄付とサポート",
         "desc": "Luminaを気に入っていただけたら、GitHubでStarをつけて応援してください！",
-        "githubSponsors": "💖 GitHub Sponsors",
         "guide": "📖 ガイド"
       },
       "uiSection": "インターフェースとメニュー",
@@ -981,10 +966,6 @@
     "indexError": "RAGインデックス作成中にエラーが発生しました。",
     "noActiveFile": "Markdownノートを開くと、関連ノートが表示されます。",
     "clearFilter": "フィルターをクリア",
-    "orphanBarCount": "孤立ノート {{count}}件",
-    "orphanBarZero": "孤立ノート 0件",
-    "orphanBarAction": "整理する",
-    "orphanBarOpen": "開く",
     "healthBarScore": "ボールト健全性 {{score}}点 · 要整理 {{count}}件",
     "healthBarQuick": "ボールト健全性 · 要整理 {{count}}件",
     "healthBarClean": "ボールト健全性 · 良好",
@@ -1055,7 +1036,6 @@
     "noSearchResults": "検索結果がありません。",
     "unsupportedFileType": "サポートされていないファイル形式です: {{ext}}",
     "attachFileFailed": "ファイルの添付に失敗しました: {{file}}",
-    "attachWorkerNotReady": "ドキュメントパーサーワーカーの準備ができていません。しばらくしてから再試行してください。",
     "attachFileEmpty": "ファイルの内容が空のため添付されませんでした: {{file}}",
     "attachmentsSkipped": "一部の添付ファイルを読み込めなかったためスキップしました: {{files}}",
     "cliImageNotSupported": "CLIエージェントは画像分析をサポートしていません。テキストコンテキストのみ送信されました。",
@@ -1551,7 +1531,6 @@
   "splitChat": {
     "title": "モデル比較",
     "commandTitle": "モデル比較チャットを開く",
-    "openTooltip": "複数モデルを並べて比較",
     "newComparison": "新規比較",
     "historyToggle": "比較履歴",
     "modeSideBySide": "並列比較",
@@ -1611,7 +1590,6 @@
     "historyDeleteFail": "比較履歴の削除に失敗しました。",
     "historyRenameSuccess": "比較タイトルを変更しました。",
     "historyRenameFail": "比較タイトルの変更に失敗しました。",
-    "exportReportTitle": "モデル比較レポート",
     "exportReportMode": "モード",
     "exportReportContext": "コンテキスト",
     "exportReportModels": "モデル",
@@ -1686,7 +1664,6 @@
       "calloutTitleLabel": "コールアウト見出し",
       "calloutTitlePlaceholder": "要約",
       "customPromptPlaceholder": "各ノートへの指示を入力... 例: 重要なアクション項目を3つ箇条書きで抽出してください。",
-      "outputModeLabel": "反映方法",
       "outputFmKey": "フロントマターキーに保存",
       "outputPrepend": "本文の先頭に挿入",
       "outputAppend": "本文の末尾に追記",
@@ -1710,7 +1687,6 @@
       "moveConflictLabel": "同名ファイル存在時",
       "moveConflictRename": "両方保持（番号を付与）",
       "moveConflictSkip": "移動をスキップ",
-      "moveCreateFolderLabel": "移動先フォルダがなければ自動作成",
       "moveNoTargetNotice": "移動先フォルダを指定してください。",
       "moveNoRulesNotice": "タグ規則または未分類の移動先フォルダを1つ以上設定してください。",
       "moveNoCandidatesNotice": "AI分類用の候補フォルダを1つ以上追加してください。",
@@ -1720,12 +1696,9 @@
       "strictVaultTagsHint": "不要な新規タグを防ぐため、ボールト内の既存タグのみを割り当てます。"
     },
     "sample": {
-      "sectionTitle": "サンプルテスト (1件)",
-      "selectNote": "サンプルノートを選択",
       "runSampleBtn": "1件プレビュー",
       "runningSample": "テスト中...",
       "noTargetNotes": "一致するノートがありません。",
-      "sampleResultTitle": "サンプル結果",
       "sampleNoChanges": "このノートに変更はありません。",
       "sampleError": "サンプル失敗: {{error}}",
       "previewOnlyHint": "元のファイルを変更せず1件のみ事前確認します"
@@ -1757,7 +1730,6 @@
       "confirmClearResults": "未完了の項目が{{count}}件残っています。結果一覧を閉じますか？"
     },
     "queue": {
-      "title": "処理キュー",
       "tabAll": "すべて",
       "tabStaged": "確認待ち",
       "tabApplied": "適用済み",
@@ -1765,7 +1737,6 @@
       "tabFailed": "失敗",
       "selectAll": "すべて選択",
       "deselectAll": "すべて解除",
-      "emptyQueue": "上で対象とオプションを設定し、「バッチ開始」をクリックしてください。",
       "statusQueued": "待機中",
       "statusStaged": "確認待ち",
       "statusApplied": "適用済み",
@@ -1776,7 +1747,6 @@
       "tabRejected": "却下済み"
     },
     "inspector": {
-      "title": "差分インスペクター",
       "emptySelection": "左のキューからノートを選択して提案内容を確認してください。",
       "openNoteBtn": "ノートを開く",
       "beforeLabel": "変更前",
@@ -1790,9 +1760,6 @@
       "undoRejectBtn": "却下を取り消す",
       "acceptSingleBtn": "適用して次へ",
       "acceptAllSelectedBtn": "選択した {{count}} 件を一括適用",
-      "appliedBadge": "ノートに適用済み",
-      "rejectedBadge": "却下済み",
-      "skippedBadge": "スキップ (変更なし)",
       "errorTitle": "処理エラー",
       "applySuccessSingle": "{{name}} に変更を適用しました。",
       "applySuccessBatch": "{{count}} 件のノートに変更を適用しました。",
@@ -1979,7 +1946,6 @@
       "dirToOrphanHint": "編集対象: 対象ノート（本文に [[{{orphan}}]] のバックリンクを追加）",
       "loadingRecommendations": "関連ノートを検索中...",
       "noRecommendations": "関連ノートが見つかりませんでした。",
-      "reasonRag": "意味",
       "reasonKeyword": "キーワード",
       "reasonRagTooltip": "RAG 意味類似度 {{score}}%",
       "reasonKeywordTooltip": "タイトル・タグ・フォルダのキーワード類似度 {{score}}%",
@@ -2080,13 +2046,6 @@
         "desc": "文字起こしを整形・構造化する接続済みLLMです（デフォルトはアクティブ/Taskモデルを自動使用）。",
         "autoOption": "自動（アクティブ / Task モデル）"
       },
-      "localWhisperModel": {
-        "name": "ローカルWhisperモデル",
-        "desc": "オフライン時やクラウドSTTキーがない場合に使用するオンデバイスモデルです（デスクトップ専用）。",
-        "tiny": "whisper-tiny（最速・多言語）",
-        "base": "whisper-base（バランス型）",
-        "small": "whisper-small（高精度）"
-      },
       "localWhisperNotice": "オフラインフォールバックはオンデバイスの whisper-small を使用します（APIキー不要、CPU環境では低速）。ローカル Whisper は自動言語検出に非対応のため、UI言語と異なる言語を話す場合はボイススタジオで音声言語を選択してください。高速・高精度な多言語認識には OpenAI、Groq、または Gemini の接続をおすすめします。",
       "autoWikiLink": {
         "name": "自動Wikiリンク ([[...]])",
@@ -2182,7 +2141,6 @@
       "noSttAvailable": "利用可能なSTTエンジンがありません。OpenAI・Groq・Geminiを接続するか、デスクトップ版ローカルWhisperをご使用ください。",
       "noLlmAvailable": "ノート整理用の認証済みLLMがないため、元の文字起こしテキストのみ挿入しました。",
       "localWhisperMobileUnsupported": "ローカルWhisperはデスクトップ版のみ対応しています。モバイルではOpenAI、Groq、またはGeminiを接続してください。",
-      "fileTooLargeDecodeError": "分割処理のための音声ファイルデコードに失敗しました。",
       "transcribeFailed": "音声ノートの処理に失敗しました: {{error}}",
       "recoveredSuccess": "未完了の録音を復元してノートに変換しました。",
       "createdNote": "音声ノートを作成しました: {{path}}",
@@ -2209,7 +2167,6 @@
       "waitingAudioNotice": "音声ファイルがまだ同期中です。しばらくしてから再試行してください。",
       "desktopOnlyNotice": "保留中の音声ノートの変換はデスクトップで利用できます。"
     },
-    "proMaxDurationReachedNotice": "無料版の録音上限（5分）に達したため、ここまでの文字起こしを保存します。",
     "proFileTooLongNotice": "5分を超える音声ファイルの変換には Lumina Pro が必要です。",
     "proTemplateNotice": "会議録 / 講義およびカスタム(.md)テンプレートは Lumina Pro の機能です。無料版ではそのまま文字起こし、すっきり整理、デイリージャーナルを利用できます。",
     "proSettingNotice": "自動Wikiリンクと専門用語辞書は Lumina Pro の機能です。",
@@ -2265,7 +2222,6 @@
       "pendingListTitle": "モバイル録音の変換待ち",
       "convertOneBtn": "変換",
       "waitingAudioShort": "音声の同期を待機中...",
-      "templatePreviewTitle": "出力構造プレビュー",
       "previewMeetingSummary": "会議の結論を2〜4個の箇条書きで簡潔に要約します。",
       "previewMeetingAgenda": "議題・議論内容",
       "previewMeetingPoint": "背景・根拠・数値・固有名詞などの要点。",
@@ -2277,8 +2233,6 @@
       "previewJournalNote": "メモや気づき",
       "previewJournalReflection": "個人的な考えや振り返り",
       "previewVerbatimBody": "要約せず、フィラー語を除去し句読点や固有名詞を補正した全文文字起こしです。",
-      "previewCustomBody": "指定したカスタムMarkdownテンプレートに沿って整形されます。",
-      "previewCustomUnset": "「ワークフロー → 音声からノート作成」設定でカスタムMarkdownテンプレートのパスを設定してください。",
       "previewCleanSummary": "要点を1〜3個の箇条書きで要約します。",
       "previewCleanHeading": "整理されたノート",
       "previewCleanBody": "誤字を補正し、分かりやすい見出しと簡潔な箇条書きに構造化します。",
@@ -2375,7 +2329,6 @@
     "trustByok": "自分の API キー・ローカルモデルをそのまま使用",
     "trustOffline": "オフライン利用対応（30日キャッシュ）",
     "trustAgentMcp": "AIチャットからPro機能を直接実行・外部AI（MCP）連携対応",
-    "otherFeaturesHeading": "Lumina Pro に含まれるその他の機能",
     "includedFeaturesHeading": "Lumina Pro に含まれる機能 ({{count}})",
     "featurePreviewHint": "クリックして詳細を表示",
     "contextBatchBulkAccept": "確認待ちの {{count}} 件のノートをワンクリックで一括適用できます。",
@@ -2418,13 +2371,11 @@
     "totalNotesLabel": "Markdownノート {{count}}件",
     "ragDisabledHint": "RAGインデックスを有効にすると、意味ベースの重複ノートを自動検出します。",
     "openSideBySideBtn": "並べて開く",
-    "proHealBtn": "Proで修復",
     "proMergeBtn": "AIスマート統合",
     "proBrokenLinkBtn": "候補なし {{count}}件をRAG検索",
     "proTagNormalizeBtn": "選択グループを一括正規化",
     "proFrontmatterFillBtn": "バッチスタジオで一括補完",
     "proWeeklyReportBtn": "AI 整理レポート作成",
-    "phase2ComingNotice": "このPro自動修復ワークフローは次のアップデートで提供されます。",
     "tagCanonicalLabel": "代表タグ",
     "previewDiffBtn": "Diffプレビュー",
     "tagApplyDone": "{{count}}件のノートのタグを正規化しました。",
@@ -2503,7 +2454,6 @@
     "mergeRollbackPartialError": "統合に失敗({{reason}})し、{{restored}}/{{total}}件のみ復元されました。ファイルを確認してください。",
     "mergeTooLargeError": "2つのノート本文の合計が安全上限({{max}}文字)を超えているため統合できません。",
     "mergeTruncatedError": "AI統合出力がトークン上限で途切れたため、データ損失を防ぐため中止しました。",
-    "settingsToggleBtn": "スキャン設定",
     "staleDaysSettingLabel": "放置判定日数",
     "staleDaysUnit": "日",
     "inboxFoldersSettingLabel": "Inboxフォルダ",
@@ -2533,7 +2483,6 @@
     "brokenLinkSelectedSummary": "選択リンク {{links}}件 · 対象ファイル {{files}}件",
     "waitingMetadataCache": "Obsidianのリンクインデックス読み込み完了を待機中...",
     "inboxSelectAllLabel": "受信箱ノートをすべて選択 ({{selected}}/{{total}})",
-    "frontmatterCustomKeyHint": "カスタムキー({{keys}})はカスタムプロンプトレシピ(フロントマターキーモード)で個別に補完できます。",
     "duplicatesTopLimitHint": "検出された全{{total}}件のうち、類似度上位{{shown}}件を表示しています。",
     "proBrokenLinkTooltip": "候補のないリンク切れを対象に、ノート内容の意味（RAG）から代替候補を検索します。",
     "brokenLinkOpenFixCountBtn": "一括修正 ({{count}})",
@@ -2577,7 +2526,6 @@
     "inputZoneLabel": "ソース URL または PDF ドロップ領域",
     "urlPlaceholder": "YouTube または Web URL を貼り付け（1 行に 1 件）...",
     "pickVaultPdfBtn": "Vault文書",
-    "pickVaultPdfPlaceholder": "Vault 内の PDF ファイルを選択...",
     "pickExternalPdfBtn": "ファイルを選択",
     "queueHeading": "ソース ({{count}})",
     "statusPrefetching": "メタデータを取得中...",
@@ -2712,8 +2660,6 @@
     },
     "errors": {
       "invalidUrl": "有効な http(s) URL を入力してください。",
-      "playlistLater": "YouTube プレイリストは今後のアップデートで対応予定です。単一の動画 URL を貼り付けてください。",
-      "pdfOnly": "この手順では PDF ファイルのみサポートされています。",
       "pdfParseFailed": "この PDF のメタデータを読み取れませんでした。",
       "emptySources": "先にソースを 1 つ以上追加してください。",
       "emptyExtractedText": "「{{title}}」から抽出されたテキストが空です。",
@@ -2835,9 +2781,7 @@
     "waitPrefetchHint": "ソースのメタデータを取得中です...",
     "moveUpLabel": "上へ移動",
     "moveDownLabel": "下へ移動",
-    "modelLabel": "使用モデル",
     "modelNoLlm": "LLM未使用（無料）",
-    "modelNotConfigured": "未設定",
     "saveRemainingBtn": "残りを保存 ({{count}})",
     "allSavedLabel": "すべて保存済み",
     "updateSavedBtn": "変更を保存",
@@ -2946,7 +2890,6 @@
     },
     "vaultFilter": {
       "all": "Vault全体",
-      "project": "現在のプロジェクト",
       "folder": "指定フォルダ…",
       "activeProject": "現在のプロジェクト ({{name}})",
       "changeFolder": "フォルダを変更…"
@@ -3292,7 +3235,6 @@
       "subtitle": "1日のブリーフィングと期間別の振り返りをAIで整理します。",
       "tabBriefing": "ブリーフィング / まとめ",
       "tabRollup": "週次・月次振り返り",
-      "recommendedBadge": "おすすめ",
       "modelLabel": "モデル",
       "openSettingsBtn": "設定を開く",
       "noModelBanner": "認証済みの API またはローカル LLM モデルが設定されていません。生成前にプロバイダーを設定してください。"

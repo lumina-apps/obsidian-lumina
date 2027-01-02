@@ -1,7 +1,7 @@
 import { readFileSync } from "fs";
 import { resolve } from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useAutoScroll } from "./useAutoScroll.svelte";
+import { useAutoScroll } from "../../../../shared/utils/useAutoScroll.svelte";
 
 /** 테스트용 스크롤 컨테이너 목 객체를 생성합니다. */
 function createMockScrollEl(initial: {

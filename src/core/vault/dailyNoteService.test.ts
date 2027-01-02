@@ -4,7 +4,6 @@ import {
 	calculateInclusiveDateRangeDays,
 	ensureDailyNoteFile,
 	getDailyNotePath,
-	getPeriodicNotePath,
 	insertIntoDailyNote,
 	listDailyNotesInRange,
 	parseStrictIsoDate,
@@ -246,12 +245,10 @@ describe('dailyNoteService', () => {
 		});
 	});
 
-	describe('getDailyNotePath & getPeriodicNotePath', () => {
-		it('주간/월간 경로를 기본 폴백으로 생성한다', async () => {
+	describe('getDailyNotePath', () => {
+		it('데일리 노트 경로를 기본 폴백으로 생성한다', async () => {
 			const { app } = createMockApp();
 			expect(await getDailyNotePath(app, '2026-12-25')).toBe('2026-12-25.md');
-			expect(await getPeriodicNotePath(app, 'monthly', '2026-12-25')).toBe('2026-12.md');
-			expect(await getPeriodicNotePath(app, 'weekly', '2026-12-25')).toBe('2026-W52.md');
 		});
 	});
 

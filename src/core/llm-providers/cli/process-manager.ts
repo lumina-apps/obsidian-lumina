@@ -447,8 +447,8 @@ export function resolveNpmCmdShim(
 		}
 	}
 
-	let preArgsRaw = '';
-	let scriptRelPath = '';
+	let preArgsRaw: string;
+	let scriptRelPath: string;
 
 	// 1. 최신 npm cmd-shim 포맷 ("%_prog%" [preArgs] "%dp0%\...\cli.js" %*)
 	const modernMatch = content.match(/"%_prog%"\s+([^\r\n]*?)"%(?:~)?dp0%?[\\/]+([^"]+)"\s+%\*/i);

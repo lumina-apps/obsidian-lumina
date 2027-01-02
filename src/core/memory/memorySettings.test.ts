@@ -1,6 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
-	DEFAULT_LONG_TERM_MEMORY_PREFERENCES,
 	DEFAULT_MEMORY_MAX_TOKENS,
 	DEFAULT_MEMORY_ROOT_PATH,
 	MAX_MEMORY_MAX_TOKENS,
@@ -59,7 +58,12 @@ describe('memorySettings', () => {
 
 	describe('resolveMemoryPreferences', () => {
 		it('미정의 입력 시 기본값을 반환한다', () => {
-			expect(resolveMemoryPreferences(undefined)).toEqual(DEFAULT_LONG_TERM_MEMORY_PREFERENCES);
+			expect(resolveMemoryPreferences(undefined)).toEqual({
+				enabled: false,
+				rootPath: DEFAULT_MEMORY_ROOT_PATH,
+				writeMode: 'auto',
+				maxTotalTokens: DEFAULT_MEMORY_MAX_TOKENS,
+			});
 		});
 
 		it('무효 경로는 기본 경로로 폴백하고 옵션을 정규화한다', () => {
@@ -135,7 +139,12 @@ describe('memorySettings', () => {
 			const customSave = vi.fn().mockResolvedValue(undefined);
 			const plugin: MemoryTogglePluginLike = {
 				settings: {
-					memory: { ...DEFAULT_LONG_TERM_MEMORY_PREFERENCES, enabled: true },
+					memory: {
+						enabled: true,
+						rootPath: DEFAULT_MEMORY_ROOT_PATH,
+						writeMode: 'auto',
+						maxTotalTokens: DEFAULT_MEMORY_MAX_TOKENS,
+					},
 				},
 				memoryManager: { destroy: destroyMock },
 				saveSettings: vi.fn().mockResolvedValue(undefined),

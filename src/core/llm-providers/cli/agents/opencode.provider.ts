@@ -336,7 +336,7 @@ export class OpenCodeProvider extends BaseCliAgent {
 
 		// 7. 에러 (Error)
 		if (eventType === 'error') {
-			let errorMsg = '';
+			let errorMsg: string;
 			if (typeof obj.error === 'string') {
 				errorMsg = obj.error;
 			} else if (obj.error && typeof obj.error === 'object') {

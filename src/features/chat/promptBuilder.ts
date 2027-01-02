@@ -457,7 +457,7 @@ export function buildMessages(
 		sessionSummary &&
 		!trimmedTurns.some(m => m.isContextSummary)
 	) {
-		systemContent = appendSessionSummaryToSystem(messages, systemContent, sessionSummary);
+		appendSessionSummaryToSystem(messages, systemContent, sessionSummary);
 	}
 
 	// ── 3. 이전 대화 추가 ─────────────────────────────────────────────────────

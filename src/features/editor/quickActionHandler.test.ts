@@ -235,7 +235,7 @@ describe('QuickActionHandler', () => {
 		expect(docEditor.setValue).not.toHaveBeenCalled();
 	});
 
-	it('executeCustomPrompt는 일회성 지시를 실행하고 applyApprovedContent/onApprovalQueued 콜백을 호출한다', async () => {
+	it('일회성 지시 실행 시 applyApprovedContent/onApprovalQueued 콜백을 호출한다', async () => {
 		mockPlugin.settings.chat.streaming = false;
 		const docEditor = {
 			...mockEditor,
@@ -256,9 +256,8 @@ describe('QuickActionHandler', () => {
 		const applied: string[] = [];
 		const results: boolean[] = [];
 
-		await handler.executeCustomPrompt(
-			'Make it shorter',
-			'replace',
+		await handler.executeAction(
+			{ id: '__adhoc__', name: 'Make it shorter', prompt: 'Make it shorter', actionType: 'replace' },
 			docEditor,
 			{ file: { path: 'Note.md' } as TFile } as MarkdownView,
 			{
@@ -295,9 +294,8 @@ describe('QuickActionHandler', () => {
 		const onError = vi.fn();
 		const onGenFinished = vi.fn();
 
-		await handler.executeCustomPrompt(
-			'Rewrite',
-			'replace',
+		await handler.executeAction(
+			{ id: '__adhoc__', name: 'Rewrite', prompt: 'Rewrite', actionType: 'replace' },
 			mockEditor,
 			{ file: { path: 'Note.md' } as TFile } as MarkdownView,
 			{
@@ -371,9 +369,8 @@ describe('QuickActionHandler', () => {
 			content: '',
 		});
 
-		await handler.executeCustomPrompt(
-			'인사해줘',
-			'replace',
+		await handler.executeAction(
+			{ id: '__adhoc__', name: '인사해줘', prompt: '인사해줘', actionType: 'replace' },
 			mockEditor,
 			{ file: { path: 'Note.md' } as TFile } as MarkdownView,
 			{

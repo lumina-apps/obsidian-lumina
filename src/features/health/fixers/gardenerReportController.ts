@@ -12,7 +12,6 @@ import {
 	getHealthState,
 	patchGardenerReportSession,
 	registerHealthStoreResetCleanup,
-	resetGardenerReportSession,
 } from '../../../core/store/healthStore';
 import { debugLogger } from '../../../shared/debugLogger';
 import { t } from '../../../shared/locales/helpers';
@@ -181,10 +180,4 @@ export function closeGardenerReportPanel(opts?: {
 		isOpen: false,
 		...(opts?.discardProposal ? { proposal: null } : {}),
 	});
-}
-
-/** 진행 중 요청을 중단하고 AI 정리 리포트 세션을 초기화합니다. */
-export function resetGardenerReportController(opts?: { keepFolder?: boolean }): void {
-	cancelGardenerReportGeneration(true);
-	resetGardenerReportSession(opts);
 }

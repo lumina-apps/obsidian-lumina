@@ -521,7 +521,7 @@ export async function buildGraphData(
 	);
 	const isCacheHit = isGlobalCacheHit || isLocalCacheHit;
 
-	let activeEdges: GraphEdge[] = [];
+	let activeEdges: GraphEdge[];
 
 	if (isGlobalCacheHit && edgeCache) {
 		activeEdges = edgeCache;

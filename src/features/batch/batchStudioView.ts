@@ -8,7 +8,6 @@
 import { ItemView, WorkspaceLeaf } from 'obsidian';
 import { mount, unmount } from 'svelte';
 import type LuminaPlugin from '../../main';
-import { setBatchTargetFolder } from '../../core/store/batchStore';
 import { canUseFeature } from '../../core/store/entitlementStore';
 import { BATCH_STUDIO_VIEW_TYPE } from '../../shared/constants/viewTypes';
 import { debugLogger } from '../../shared/debugLogger';
@@ -37,13 +36,6 @@ export class BatchStudioView extends ItemView {
 
 	getIcon(): string {
 		return 'lumina-batch-studio';
-	}
-
-	/**
-	 * 폴더 컨텍스트 메뉴 등에서 특정 폴더를 대상으로 바로 열 때 호출합니다.
-	 */
-	setInitialFolder(folderPath: string): void {
-		setBatchTargetFolder(folderPath);
 	}
 
 	async onOpen(): Promise<void> {

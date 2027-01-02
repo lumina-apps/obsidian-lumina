@@ -8,7 +8,6 @@
     "connections": {
       "title": "連線與\n模型設定",
       "singleLineTitle": "連線與模型設定",
-      "provider": "提供者",
       "language": {
         "name": "外掛語言",
         "desc": "選擇外掛的介面語言。",
@@ -86,17 +85,6 @@
         "name": "重排序模型 (可選)",
         "desc": "選擇用於重新排序 RAG 搜尋結果以提高上下文相關性的模型（將自動套用於聊天 RAG 與深度研究保管庫搜尋）。",
         "noneSelected": "未選擇 (停用)"
-      },
-      "connectionStatus": {
-        "noConnection": "未連線",
-        "availableModelsCount": "{{models}} 個模型可用",
-        "localModelsDisabled": "本地模型已停用",
-        "connectedCountLabel": "{{provider}}: {{count}} 個模型",
-        "success": "連線成功",
-        "syncFail": "同步失敗",
-        "mcpDisconnected": "MCP 已斷線",
-        "mcpConnected": "MCP 已連線",
-        "connected": "已連線: {{name}}"
       },
       "localEmbeddingWebgpu": {
         "name": "本機嵌入 WebGPU 加速",
@@ -359,7 +347,6 @@
         "urlInputPlaceholder": "輸入網址（例：https://...）",
         "urlInputPrompt": "按 Enter 新增網址",
         "urlInputInvalid": "請輸入有效的 http(s) URL。",
-        "includeNote": "包含筆記",
         "excludeNote": "排除筆記",
         "activeNoteNone": "無目前筆記",
         "activeNoteExcluded": "已排除筆記",
@@ -720,9 +707,7 @@
         "success": "✅ 外掛設定已重置。"
       },
       "donate": {
-        "name": "贊助與支持",
         "desc": "如果您喜歡 Lumina，歡迎在 GitHub 上點個 Star 支持！",
-        "githubSponsors": "💖 GitHub Sponsors",
         "guide": "📖 使用指南"
       },
       "uiSection": "介面與選單",
@@ -981,10 +966,6 @@
     "indexError": "RAG 建立索引時發生錯誤。",
     "noActiveFile": "開啟 Markdown 筆記以探索相關筆記。",
     "clearFilter": "清除篩選",
-    "orphanBarCount": "孤立筆記 {{count}} 篇",
-    "orphanBarZero": "孤立筆記 0 篇",
-    "orphanBarAction": "去整理",
-    "orphanBarOpen": "開啟",
     "healthBarScore": "庫健康 {{score}} 分 · {{count}} 項待整理",
     "healthBarQuick": "庫健康 · {{count}} 項問題",
     "healthBarClean": "庫健康 · 狀態良好",
@@ -1055,7 +1036,6 @@
     "noSearchResults": "沒有搜尋結果。",
     "unsupportedFileType": "不支援的檔案類型：{{ext}}",
     "attachFileFailed": "附加檔案失敗：{{file}}",
-    "attachWorkerNotReady": "文件解析器工作執行緒尚未就緒，請稍後重試。",
     "attachFileEmpty": "檔案內容為空，未加入附件：{{file}}",
     "attachmentsSkipped": "部分附件無法讀取已被跳過：{{files}}",
     "cliImageNotSupported": "CLI 代理不支援圖像分析，僅包含文字上下文。",
@@ -1551,7 +1531,6 @@
   "splitChat": {
     "title": "模型對比",
     "commandTitle": "開啟模型對比聊天",
-    "openTooltip": "並排對比多個模型",
     "newComparison": "新增對比",
     "historyToggle": "對比歷史",
     "modeSideBySide": "並排對比",
@@ -1611,7 +1590,6 @@
     "historyDeleteFail": "刪除對比記錄失敗。",
     "historyRenameSuccess": "對比記錄已重新命名。",
     "historyRenameFail": "重新命名對比記錄失敗。",
-    "exportReportTitle": "模型對比報告",
     "exportReportMode": "模式",
     "exportReportContext": "上下文",
     "exportReportModels": "模型",
@@ -1686,7 +1664,6 @@
       "calloutTitleLabel": "標註區塊標題",
       "calloutTitlePlaceholder": "摘要",
       "customPromptPlaceholder": "輸入對每篇筆記的處理指令... 例如：擷取 3 項核心待辦事項。",
-      "outputModeLabel": "寫入方式",
       "outputFmKey": "儲存至 Frontmatter 鍵",
       "outputPrepend": "插入至內文頂部",
       "outputAppend": "附加至內文底部",
@@ -1710,7 +1687,6 @@
       "moveConflictLabel": "同名檔案衝突時",
       "moveConflictRename": "保留兩者（加上編號）",
       "moveConflictSkip": "略過移動",
-      "moveCreateFolderLabel": "目標資料夾不存在時自動建立",
       "moveNoTargetNotice": "請指定目標資料夾。",
       "moveNoRulesNotice": "請至少新增一條標籤規則或設定未分類預設資料夾。",
       "moveNoCandidatesNotice": "請至少新增一個供 AI 分類的候選資料夾。",
@@ -1720,12 +1696,9 @@
       "strictVaultTagsHint": "僅從庫中既有的標籤中選擇，避免產生虛構標籤。"
     },
     "sample": {
-      "sectionTitle": "單篇樣本測試",
-      "selectNote": "選擇測試筆記",
       "runSampleBtn": "預覽 1 篇",
       "runningSample": "測試中...",
       "noTargetNotes": "找不到符合條件的筆記。",
-      "sampleResultTitle": "樣本結果",
       "sampleNoChanges": "此筆記無需修改。",
       "sampleError": "樣本測試失敗: {{error}}",
       "previewOnlyHint": "僅在記憶體中預覽 1 篇效果，不會修改原檔案"
@@ -1757,7 +1730,6 @@
       "confirmClearResults": "仍有 {{count}} 個未完成項目。確定要關閉此結果清單嗎？"
     },
     "queue": {
-      "title": "任務佇列",
       "tabAll": "全部",
       "tabStaged": "待審核",
       "tabApplied": "已套用",
@@ -1765,7 +1737,6 @@
       "tabFailed": "失敗",
       "selectAll": "全選",
       "deselectAll": "取消全選",
-      "emptyQueue": "請在上方設定目標與選項後點擊「開始批次處理」。",
       "statusQueued": "排隊中",
       "statusStaged": "待審核",
       "statusApplied": "已套用",
@@ -1776,7 +1747,6 @@
       "tabRejected": "已拒絕"
     },
     "inspector": {
-      "title": "變更檢視器",
       "emptySelection": "請從左側佇列選擇一篇筆記以檢視並編輯建議的變更。",
       "openNoteBtn": "開啟原筆記",
       "beforeLabel": "變更前",
@@ -1790,9 +1760,6 @@
       "undoRejectBtn": "復原拒絕",
       "acceptSingleBtn": "套用並下一篇",
       "acceptAllSelectedBtn": "批次套用已選 ({{count}})",
-      "appliedBadge": "已套用至筆記",
-      "rejectedBadge": "已拒絕",
-      "skippedBadge": "已略過 (無變更)",
       "errorTitle": "處理錯誤",
       "applySuccessSingle": "已將變更套用至 {{name}}。",
       "applySuccessBatch": "已將變更批次套用至 {{count}} 篇筆記。",
@@ -1979,7 +1946,6 @@
       "dirToOrphanHint": "將修改目標筆記：插入 [[{{orphan}}]]（為本筆記建立反向連結）。",
       "loadingRecommendations": "正在尋找相關筆記...",
       "noRecommendations": "找不到相關推薦筆記。",
-      "reasonRag": "語意",
       "reasonKeyword": "關鍵字",
       "reasonRagTooltip": "RAG 語意相似度 {{score}}%",
       "reasonKeywordTooltip": "標題、標籤與資料夾關鍵字相似度 {{score}}%",
@@ -2080,13 +2046,6 @@
         "desc": "用於校對與結構化筆記的已連線 LLM（預設自動跟隨目前工作階段/任務模型）。",
         "autoOption": "自動（目前工作階段 / 任務模型）"
       },
-      "localWhisperModel": {
-        "name": "本地 Whisper 模型",
-        "desc": "離線執行或未設定雲端 STT 金鑰時使用的本地模型（僅限桌面端）。",
-        "tiny": "whisper-tiny（最快，多語言）",
-        "base": "whisper-base（均衡）",
-        "small": "whisper-small（更高準確率）"
-      },
       "localWhisperNotice": "離線回退使用本地 whisper-small 模型（無需 API 金鑰，CPU 環境下較慢）。本地 Whisper 不支援自動語言偵測，如使用與介面不同的語言請在語音工作室中選擇語音語言。如需更快更準的多語言辨識，建議連接 OpenAI、Groq 或 Gemini。",
       "autoWikiLink": {
         "name": "自動雙向連結 ([[...]])",
@@ -2182,7 +2141,6 @@
       "noSttAvailable": "沒有可用的 STT 引擎。請連線 OpenAI、Groq、Gemini 或使用桌面端本地 Whisper。",
       "noLlmAvailable": "未設定可用於整理筆記的已驗證 LLM，已直接插入原始轉錄文字。",
       "localWhisperMobileUnsupported": "本地 Whisper 僅支援桌面端。行動端請連線 OpenAI、Groq 或 Gemini。",
-      "fileTooLargeDecodeError": "音訊檔案解碼分段失敗。",
       "transcribeFailed": "語音筆記處理失敗: {{error}}",
       "recoveredSuccess": "已復原並轉換未完成的錄音。",
       "createdNote": "已建立語音筆記: {{path}}",
@@ -2209,7 +2167,6 @@
       "waitingAudioNotice": "音訊檔案仍在同步中，請稍後再試。",
       "desktopOnlyNotice": "待處理語音筆記轉換僅支援在桌面端執行。"
     },
-    "proMaxDurationReachedNotice": "已達免費版 5 分鐘錄音上限，正在儲存目前的聽寫內容。",
     "proFileTooLongNotice": "轉換超過 5 分鐘的音訊檔案需要 Lumina Pro。",
     "proTemplateNotice": "會議紀錄 / 課堂筆記與自訂 (.md) 範本為 Lumina Pro 功能。免費版支援逐字聽寫、精簡整理與日記。",
     "proSettingNotice": "自動雙向連結與自訂詞庫為 Lumina Pro 功能。",
@@ -2265,7 +2222,6 @@
       "pendingListTitle": "待處理的行動裝置錄音",
       "convertOneBtn": "轉換",
       "waitingAudioShort": "等待音訊同步...",
-      "templatePreviewTitle": "輸出結構預覽",
       "previewMeetingSummary": "以 2–4 條精簡重點總結會議結論。",
       "previewMeetingAgenda": "討論議題",
       "previewMeetingPoint": "關鍵背景、依據、數據與專有名詞。",
@@ -2277,8 +2233,6 @@
       "previewJournalNote": "隨手記錄與觀察",
       "previewJournalReflection": "個人想法與反思",
       "previewVerbatimBody": "不作摘要，僅去除贅詞並修正標點與專有名詞的完整轉錄內容。",
-      "previewCustomBody": "嚴格依照您的自訂 Markdown 範本格式整理。",
-      "previewCustomUnset": "請在「工作流程 → 語音轉筆記」設定中指定自訂 Markdown 範本路徑。",
       "previewCleanSummary": "以 1–3 條重點概括核心內容。",
       "previewCleanHeading": "結構化筆記",
       "previewCleanBody": "修正錯別字，並以清晰標題與簡潔條列呈現。",
@@ -2375,7 +2329,6 @@
     "trustByok": "繼續使用自有 API Key 與本地模型",
     "trustOffline": "支援離線使用（30 天快取）",
     "trustAgentMcp": "在 AI 聊天中直接執行 Pro 功能 · 支援外部 AI（MCP）連線",
-    "otherFeaturesHeading": "Lumina Pro 同時解鎖",
     "includedFeaturesHeading": "Lumina Pro 包含的功能 ({{count}})",
     "featurePreviewHint": "點擊查看詳情",
     "contextBatchBulkAccept": "在 Batch Studio Pro 中一鍵批次套用待確認的 {{count}} 篇筆記。",
@@ -2418,13 +2371,11 @@
     "totalNotesLabel": "{{count}} 篇 Markdown 筆記",
     "ragDisabledHint": "啟用 RAG 索引即可自動偵測語意重複筆記。",
     "openSideBySideBtn": "並排開啟",
-    "proHealBtn": "使用 Pro 修復",
     "proMergeBtn": "AI 智慧合併",
     "proBrokenLinkBtn": "用 RAG 搜尋 {{count}} 項無候選連結",
     "proTagNormalizeBtn": "批次正規化所選標籤組",
     "proFrontmatterFillBtn": "在批次工作室補全",
     "proWeeklyReportBtn": "產生 AI 整理報告",
-    "phase2ComingNotice": "此 Pro 自動修復工作流程將於下一階段啟用。",
     "tagCanonicalLabel": "標準標籤",
     "previewDiffBtn": "預覽 Diff",
     "tagApplyDone": "已正規化 {{count}} 篇筆記中的標籤。",
@@ -2503,7 +2454,6 @@
     "mergeRollbackPartialError": "合併失敗（{{reason}}），僅復原 {{restored}}/{{total}} 個檔案，請手動檢查。",
     "mergeTooLargeError": "兩篇筆記內文總長度超過安全上限（{{max}} 字元），無法合併。",
     "mergeTruncatedError": "AI 合併輸出因模型 Token 上限遭截斷，為避免資料遺失已取消合併。",
-    "settingsToggleBtn": "掃描設定",
     "staleDaysSettingLabel": "閒置門檻",
     "staleDaysUnit": "天",
     "inboxFoldersSettingLabel": "Inbox 資料夾",
@@ -2533,7 +2483,6 @@
     "brokenLinkSelectedSummary": "已選取 {{links}} 個連結 · 影響 {{files}} 個檔案",
     "waitingMetadataCache": "正在等待 Obsidian 連結索引載入完成...",
     "inboxSelectAllLabel": "全選收件匣筆記 ({{selected}}/{{total}})",
-    "frontmatterCustomKeyHint": "自訂鍵（{{keys}}）可透過自訂提示詞配方（frontmatter-key 模式）逐項填補。",
     "duplicatesTopLimitHint": "共偵測到 {{total}} 組，目前僅顯示相似度最高的前 {{shown}} 組。",
     "proBrokenLinkTooltip": "針對尚無候選的失效連結，透過 RAG 依筆記語意搜尋替代候選。",
     "brokenLinkOpenFixCountBtn": "批次修復 ({{count}})",
@@ -2577,7 +2526,6 @@
     "inputZoneLabel": "來源 URL 或 PDF 拖放區域",
     "urlPlaceholder": "貼上 YouTube 或網頁 URL（每行一個）...",
     "pickVaultPdfBtn": "庫中文件",
-    "pickVaultPdfPlaceholder": "選擇保管庫中的 PDF 檔案...",
     "pickExternalPdfBtn": "上傳檔案",
     "queueHeading": "來源 ({{count}})",
     "statusPrefetching": "正在取得中繼資料...",
@@ -2712,8 +2660,6 @@
     },
     "errors": {
       "invalidUrl": "請輸入有效的 http(s) URL。",
-      "playlistLater": "即將推出的更新將支援 YouTube 播放清單。請貼上單一影片 URL。",
-      "pdfOnly": "此步驟僅支援 PDF 檔案。",
       "pdfParseFailed": "無法讀取此 PDF 的中繼資料。",
       "emptySources": "請先至少新增一個來源。",
       "emptyExtractedText": "「{{title}}」擷取到的內容為空。",
@@ -2835,9 +2781,7 @@
     "waitPrefetchHint": "正在取得來源中繼資料...",
     "moveUpLabel": "上移",
     "moveDownLabel": "下移",
-    "modelLabel": "使用模型",
     "modelNoLlm": "不使用 LLM（免費）",
-    "modelNotConfigured": "未設定",
     "saveRemainingBtn": "儲存其餘 ({{count}})",
     "allSavedLabel": "已全部儲存",
     "updateSavedBtn": "更新筆記",
@@ -2946,7 +2890,6 @@
     },
     "vaultFilter": {
       "all": "整個儲存庫",
-      "project": "目前專案",
       "folder": "指定資料夾…",
       "activeProject": "目前專案 ({{name}})",
       "changeFolder": "變更資料夾…"
@@ -3292,7 +3235,6 @@
       "subtitle": "用 AI 整理今日簡報與週期回顧。",
       "tabBriefing": "簡報 / 總結",
       "tabRollup": "週期回顧",
-      "recommendedBadge": "推薦",
       "modelLabel": "模型",
       "openSettingsBtn": "開啟設定",
       "noModelBanner": "尚未設定已驗證的 API 或本地 LLM 模型。請先在設定中設定供應商。"

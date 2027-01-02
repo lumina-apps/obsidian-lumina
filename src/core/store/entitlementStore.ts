@@ -28,8 +28,6 @@ export const PRODUCTION_RELEASED_FEATURES: readonly ProFeatureId[] = [
 
 /** 무료 티어 모델 비교 최대 슬롯 수 */
 export const FREE_MAX_SPLIT_SLOTS = 2;
-/** Pro 티어 모델 비교 최대 슬롯 수 */
-export const PRO_MAX_SPLIT_SLOTS = 4;
 /** 무료 티어 배치 작업 1회 최대 처리 노트 수 */
 export const FREE_MAX_BATCH_FILES = 5;
 /** 무료 티어 Voice-to-Note 1회 최대 오디오 길이(초, 5분) */

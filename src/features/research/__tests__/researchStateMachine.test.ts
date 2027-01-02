@@ -339,7 +339,7 @@ describe('ResearchStateMachine', () => {
 			}),
 		});
 		expect(partial.draft.bodyMarkdown).toContain('[1]');
-		expect(machine.getEvidenceSnapshot().length).toBeGreaterThanOrEqual(1);
+		expect(partial.evidence.length).toBeGreaterThanOrEqual(1);
 
 		// 근거 0건 예외
 		await expect(

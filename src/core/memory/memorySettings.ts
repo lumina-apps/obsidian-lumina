@@ -19,14 +19,6 @@ export const DEFAULT_MEMORY_MAX_TOKENS = 1500;
 export const MIN_MEMORY_MAX_TOKENS = 200;
 export const MAX_MEMORY_MAX_TOKENS = 8000;
 
-/** 기본 장기메모리 설정 (Opt-In: 비활성 상태) */
-export const DEFAULT_LONG_TERM_MEMORY_PREFERENCES: LongTermMemoryPreferences = {
-	enabled: false,
-	rootPath: DEFAULT_MEMORY_ROOT_PATH,
-	writeMode: 'auto',
-	maxTotalTokens: DEFAULT_MEMORY_MAX_TOKENS,
-};
-
 /** 파일시스템 금지 문자 및 제어문자 패턴 */
 const UNSAFE_PATH_CHARS_REGEX = /[:*?"<>|\r\n\t\p{Cc}]/u;
 

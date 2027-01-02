@@ -16,7 +16,6 @@ vi.mock('../../rag/reranker', () => ({
 
 vi.mock('../../rag/queryOptimizer', () => ({
 	optimizeSearchQueries: vi.fn(),
-	generateBroadFallbackQuery: vi.fn(),
 	generateCragFallbackPlan: vi.fn(),
 }));
 

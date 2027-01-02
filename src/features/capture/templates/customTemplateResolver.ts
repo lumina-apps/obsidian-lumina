@@ -15,8 +15,6 @@ export {
 	CUSTOM_TEMPLATE_VARIABLE_SPECS,
 	LUMINA_LINKS_START_MARKER,
 	LUMINA_LINKS_END_MARKER,
-	applyConditionalTemplateBlocks,
-	renderCustomTemplateVariables,
 } from './customTemplateVars';
 
 export {

@@ -45,15 +45,6 @@ export class ChatHistoryController {
 	}
 
 	/**
-	 * 활성 프로젝트를 기반으로 히스토리 저장 경로를 계산합니다.
-	 * - Default 프로젝트(historySubfolder=''): chat.historyPath 그대로 (빈 값시 chatHistory 기본값)
-	 * - 다른 프로젝트: chat.historyPath/historySubfolder
-	 */
-	public resolveHistoryPath(): string {
-		return this.resolveLocation().basePath;
-	}
-
-	/**
 	 * 현재 store 상태를 기반으로 히스토리를 저장합니다.
 	 * autoSaveHistory 설정이 꺼져있으면 무시.
 	 */

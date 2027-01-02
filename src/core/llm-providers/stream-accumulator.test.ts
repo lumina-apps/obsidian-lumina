@@ -10,7 +10,6 @@ vi.mock('../../shared/debugLogger', () => ({
 		logError: vi.fn(),
 		logWarn: vi.fn(),
 		logDebug: vi.fn(),
-		logInfo: vi.fn(),
 		log: vi.fn(),
 		warn: vi.fn(),
 		info: vi.fn(),

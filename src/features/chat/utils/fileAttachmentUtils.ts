@@ -121,7 +121,7 @@ export async function readFileContent(
 		return null;
 	}
 
-	let content: string | null = null;
+	let content: string | null;
 	if (IMAGE_EXTS.has(ext)) {
 		content = await readImageAsDataURL(file, ext);
 	} else if (TEXT_EXTS.has(ext) || file.type.startsWith("text/") || file.type === "application/json" || file.type === "application/javascript") {

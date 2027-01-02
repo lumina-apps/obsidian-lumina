@@ -15,10 +15,10 @@ import {
 	loadVaultTemplateContent,
 	mergeCaptureFrontmatter,
 	prepareCustomTemplateForLlm,
-	renderCustomTemplateVariables,
 	resolveStarterCustomTemplatePath,
 	validateVaultTemplatePath,
 } from '../templates/customTemplateResolver';
+import { renderCustomTemplateVariables } from '../templates/customTemplateVars';
 
 describe('customTemplateResolver', () => {
 	it('볼트 커스텀 .md 템플릿을 안전하게 로드하고 미존재/비-MD 파일은 null을 반환한다', async () => {

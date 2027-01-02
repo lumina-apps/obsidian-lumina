@@ -626,7 +626,7 @@ describe('LuminaSettingTab scroll preservation', () => {
 				const { discoveryState, addToStaging } = await import('../store/discoveryStore');
 				const { getBatchState, patchBatchState } = await import('../store/batchStore');
 				const { getBatchWatchState, patchBatchWatchState } = await import('../store/batchWatchStore');
-				const { getHealthState, patchHealthState } = await import('../store/healthStore');
+				const { getHealthState, setHealthActiveTab, setHealthError } = await import('../store/healthStore');
 				const { get } = await import('svelte/store');
 
 				let confirmPromise: Promise<void> | undefined;
@@ -684,7 +684,8 @@ describe('LuminaSettingTab scroll preservation', () => {
 				addToStaging({ path: 'note.md', name: 'note', tokens: 50 });
 				patchBatchState({ runState: 'completed', selectedPath: 'old.md' });
 				patchBatchWatchState({ dailyProcessedCount: 5, activeJobPath: 'watch.md' });
-				patchHealthState({ activeTab: 'tags', lastError: 'old-err' });
+				setHealthActiveTab('tags');
+				setHealthError('old-err');
 				setEntitlementState({
 					tier: 'pro',
 					status: 'active',

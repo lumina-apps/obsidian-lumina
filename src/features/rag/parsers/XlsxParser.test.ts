@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import JSZip from 'jszip';
-import { XlsxParser } from './XlsxParser';
-import { MAX_ZIP_ENTRIES } from './zipSafety';
+import { XlsxParser } from '../../../core/parsers/XlsxParser';
+import { MAX_ZIP_ENTRIES } from '../../../core/parsers/zipSafety';
 
 describe('XlsxParser', () => {
 	it('should parse XLSX zip buffer with shared strings, inline strings, numbers, and sparse cells', async () => {

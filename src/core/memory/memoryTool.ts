@@ -25,18 +25,6 @@ export const UPDATE_MEMORY_TOOL_NAME = 'lumina_update_memory';
 export const DELETE_MEMORY_TOOL_NAME = 'lumina_delete_memory';
 export const SEARCH_MEMORY_TOOL_NAME = 'lumina_search_memory';
 
-const MEMORY_TOOL_NAMES = new Set([
-	SAVE_MEMORY_TOOL_NAME,
-	UPDATE_MEMORY_TOOL_NAME,
-	DELETE_MEMORY_TOOL_NAME,
-	SEARCH_MEMORY_TOOL_NAME,
-]);
-
-/** 도구 이름이 장기메모리 내장 도구인지 확인합니다. */
-export function isMemoryToolName(name: string): boolean {
-	return MEMORY_TOOL_NAMES.has(name);
-}
-
 /** 장기메모리 내장 도구 3종 정의 반환 */
 export function getLongTermMemoryToolDefinitions(): ToolDefinition[] {
 	return [

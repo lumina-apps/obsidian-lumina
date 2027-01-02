@@ -6,8 +6,6 @@ import { renderLocalServerSection } from './mcp/LocalServerSection';
 import { renderExternalServersSection } from './mcp/ExternalServersSection';
 import { renderWebSearchSection } from './web-search/WebSearchTab';
 
-export { renderMcpServerCard } from './mcp/McpServerCard';
-
 export function renderMcpTab(tab: LuminaSettingTab, el: HTMLElement): void {
 	const s = tab.plugin.settings.mcp;
 

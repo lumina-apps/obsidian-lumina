@@ -8,7 +8,6 @@
     "connections": {
       "title": "API\nи модели",
       "singleLineTitle": "API и модели",
-      "provider": "Провайдер",
       "language": {
         "name": "Язык плагина",
         "desc": "Выберите язык интерфейса плагина.",
@@ -86,17 +85,6 @@
         "name": "Модель переранжирования (необязательно)",
         "desc": "Выберите модель для переранжирования результатов поиска RAG и повышения релевантности контекста (автоматически применяется к RAG в чате и поиску по хранилищу в Глубоком исследовании).",
         "noneSelected": "Не выбрано (Отключено)"
-      },
-      "connectionStatus": {
-        "noConnection": "Не подключено",
-        "availableModelsCount": "{{models}} модель(и) доступно",
-        "localModelsDisabled": "Локальные модели отключены",
-        "connectedCountLabel": "{{provider}}: {{count}} модель(и)",
-        "success": "Подключение успешно",
-        "syncFail": "Синхронизация не удалась",
-        "mcpDisconnected": "MCP отключен",
-        "mcpConnected": "MCP подключен",
-        "connected": "Подключено: {{name}}"
       },
       "localEmbeddingWebgpu": {
         "name": "Ускорение WebGPU для локальных эмбеддингов",
@@ -359,7 +347,6 @@
         "urlInputPlaceholder": "Введите URL (напр. https://...)",
         "urlInputPrompt": "Нажмите Enter, чтобы добавить URL",
         "urlInputInvalid": "Введите корректный http(s) URL.",
-        "includeNote": "Включить заметку",
         "excludeNote": "Исключить заметку",
         "activeNoteNone": "Нет заметки",
         "activeNoteExcluded": "Исключена",
@@ -720,9 +707,7 @@
         "success": "✅ Настройки плагина успешно сброшены."
       },
       "donate": {
-        "name": "Пожертвовать и поддержать",
         "desc": "Если вам нравится Lumina, поддержите проект звездой на GitHub!",
-        "githubSponsors": "💖 GitHub Sponsors",
         "guide": "📖 Руководство"
       },
       "uiSection": "Интерфейс и меню",
@@ -981,10 +966,6 @@
     "indexError": "Произошла ошибка при индексации RAG.",
     "noActiveFile": "Откройте заметку Markdown, чтобы найти связанные заметки.",
     "clearFilter": "Очистить фильтр",
-    "orphanBarCount": "Заметки-сироты: {{count}}",
-    "orphanBarZero": "Заметки-сироты: 0",
-    "orphanBarAction": "Разобрать",
-    "orphanBarOpen": "Открыть",
     "healthBarScore": "Здоровье {{score}} · {{count}} исправить",
     "healthBarQuick": "Здоровье · {{count}} проблем",
     "healthBarClean": "Здоровье · Всё хорошо",
@@ -1055,7 +1036,6 @@
     "noSearchResults": "Нет результатов поиска.",
     "unsupportedFileType": "Неподдерживаемый тип файла: {{ext}}",
     "attachFileFailed": "Не удалось прикрепить файл: {{file}}",
-    "attachWorkerNotReady": "Воркер синтаксического анализа документов еще не готов. Повторите попытку через минуту.",
     "attachFileEmpty": "Содержимое файла пусто и не прикреплено: {{file}}",
     "attachmentsSkipped": "Некоторые вложения не удалось прочитать и они были пропущены: {{files}}",
     "cliImageNotSupported": "Агент CLI не поддерживает анализ изображений. Был включен только текстовый контекст.",
@@ -1551,7 +1531,6 @@
   "splitChat": {
     "title": "Сравнение моделей",
     "commandTitle": "Открыть чат сравнения моделей",
-    "openTooltip": "Сравнить модели рядом",
     "newComparison": "Новое сравнение",
     "historyToggle": "История сравнений",
     "modeSideBySide": "Рядом",
@@ -1611,7 +1590,6 @@
     "historyDeleteFail": "Не удалось удалить сравнение.",
     "historyRenameSuccess": "Сравнение переименовано.",
     "historyRenameFail": "Не удалось переименовать сравнение.",
-    "exportReportTitle": "Отчёт сравнения моделей",
     "exportReportMode": "Режим",
     "exportReportContext": "Контекст",
     "exportReportModels": "Модели",
@@ -1686,7 +1664,6 @@
       "calloutTitleLabel": "Заголовок выноски",
       "calloutTitlePlaceholder": "Резюме",
       "customPromptPlaceholder": "Введите инструкцию для каждой заметки... напр.: Выдели 3 главных вывода.",
-      "outputModeLabel": "Способ записи",
       "outputFmKey": "Сохранить в ключ Frontmatter",
       "outputPrepend": "Вставить в начало",
       "outputAppend": "Добавить в конец",
@@ -1710,7 +1687,6 @@
       "moveConflictLabel": "При совпадении имени",
       "moveConflictRename": "Сохранить оба (добавить номер)",
       "moveConflictSkip": "Пропустить перемещение",
-      "moveCreateFolderLabel": "Создавать папку, если отсутствует",
       "moveNoTargetNotice": "Укажите целевую папку.",
       "moveNoRulesNotice": "Добавьте хотя бы одно правило тега или папку по умолчанию.",
       "moveNoCandidatesNotice": "Добавьте хотя бы одну папку-кандидата для ИИ.",
@@ -1720,12 +1696,9 @@
       "strictVaultTagsHint": "Назначать только теги, уже существующие в хранилище."
     },
     "sample": {
-      "sectionTitle": "Тест на образце (1 заметка)",
-      "selectNote": "Выберите заметку",
       "runSampleBtn": "Предпросмотр 1 заметки",
       "runningSample": "Выполняется...",
       "noTargetNotes": "Подходящие заметки не найдены.",
-      "sampleResultTitle": "Результат теста",
       "sampleNoChanges": "Для этой заметки изменений не требуется.",
       "sampleError": "Ошибка теста: {{error}}",
       "previewOnlyHint": "Показывает предпросмотр 1 заметки без изменения исходного файла"
@@ -1757,7 +1730,6 @@
       "confirmClearResults": "Закрыть этот список результатов? ({{count}} незавершённых элементов будут очищены)"
     },
     "queue": {
-      "title": "Очередь",
       "tabAll": "Все",
       "tabStaged": "На проверку",
       "tabApplied": "Применено",
@@ -1765,7 +1737,6 @@
       "tabFailed": "Ошибки",
       "selectAll": "Выбрать все",
       "deselectAll": "Снять выделение",
-      "emptyQueue": "Настройте фильтры выше и нажмите «Запустить пакет».",
       "statusQueued": "В очереди",
       "statusStaged": "Ожидает",
       "statusApplied": "Применено",
@@ -1776,7 +1747,6 @@
       "tabRejected": "Отклонённые"
     },
     "inspector": {
-      "title": "Инспектор изменений",
       "emptySelection": "Выберите заметку из очереди для просмотра и правки изменений.",
       "openNoteBtn": "Открыть заметку",
       "beforeLabel": "Было",
@@ -1790,9 +1760,6 @@
       "undoRejectBtn": "Отменить отклонение",
       "acceptSingleBtn": "Применить и далее",
       "acceptAllSelectedBtn": "Применить выбранные ({{count}})",
-      "appliedBadge": "Применено",
-      "rejectedBadge": "Отклонено",
-      "skippedBadge": "Пропущено",
       "errorTitle": "Ошибка обработки",
       "applySuccessSingle": "Изменения применены к {{name}}.",
       "applySuccessBatch": "Изменения применены к {{count}} заметкам.",
@@ -1979,7 +1946,6 @@
       "dirToOrphanHint": "Изменяет целевую заметку: вставляет [[{{orphan}}]] (создаёт обратную ссылку на эту заметку).",
       "loadingRecommendations": "Поиск связанных заметок...",
       "noRecommendations": "Связанные заметки не найдены.",
-      "reasonRag": "Смысл",
       "reasonKeyword": "Ключевые слова",
       "reasonRagTooltip": "Смысловое сходство RAG: {{score}}%",
       "reasonKeywordTooltip": "Сходство по заголовку, тегам и папке: {{score}}%",
@@ -2080,13 +2046,6 @@
         "desc": "Подключённая LLM для очистки и структурирования текста.",
         "autoOption": "Авто (Активная / Task-модель)"
       },
-      "localWhisperModel": {
-        "name": "Локальная модель Whisper",
-        "desc": "Локальная модель для офлайн-режима или работы без облачного STT-ключа (только ПК).",
-        "tiny": "whisper-tiny (Самая быстрая, Мультиязычная)",
-        "base": "whisper-base (Сбалансированная)",
-        "small": "whisper-small (Высокая точность)"
-      },
       "localWhisperNotice": "Офлайн-режим использует локальную модель whisper-small (ключ API не нужен, медленнее на CPU). Автоопределение языка локально не поддерживается — выберите язык речи в Голосовой студии, если говорите не на языке интерфейса. Для более быстрого и точного распознавания подключите OpenAI, Groq или Gemini.",
       "autoWikiLink": {
         "name": "Авто-викиссылки ([[...]])",
@@ -2182,7 +2141,6 @@
       "noSttAvailable": "Нет доступного движка STT. Подключите OpenAI, Groq, Gemini или используйте локальный Whisper на ПК.",
       "noLlmAvailable": "Не подключена проверенная LLM. Вставлен исходный текст расшифровки.",
       "localWhisperMobileUnsupported": "Локальный Whisper поддерживается только на ПК. На мобильном подключите OpenAI, Groq или Gemini.",
-      "fileTooLargeDecodeError": "Не удалось декодировать аудиофайл для разделения.",
       "transcribeFailed": "Ошибка голосовой заметки: {{error}}",
       "recoveredSuccess": "Незавершённая запись восстановлена и обработана.",
       "createdNote": "Создана голосовая заметка: {{path}}",
@@ -2209,7 +2167,6 @@
       "waitingAudioNotice": "Аудиофайлы ещё синхронизируются. Повторите попытку чуть позже.",
       "desktopOnlyNotice": "Обработка ожидающих голосовых заметок доступна на ПК."
     },
-    "proMaxDurationReachedNotice": "Достигнут бесплатный лимит записи (5 минут). Сохраняем текущую диктовку.",
     "proFileTooLongNotice": "Для аудиофайлов длиннее 5 минут требуется Lumina Pro.",
     "proTemplateNotice": "Шаблоны «Встреча / Лекция» и «Пользовательский (.md)» доступны в Lumina Pro. Бесплатно доступны «Дословная диктовка», «Структурированная заметка» и «Дневник».",
     "proSettingNotice": "Авто-викиссылки и словарь терминов доступны в Lumina Pro.",
@@ -2265,7 +2222,6 @@
       "pendingListTitle": "Отложенные мобильные записи",
       "convertOneBtn": "Конвертировать",
       "waitingAudioShort": "Ожидание синхронизации аудио...",
-      "templatePreviewTitle": "Предпросмотр структуры вывода",
       "previewMeetingSummary": "Краткое резюме итогов встречи в 2–4 пунктах.",
       "previewMeetingAgenda": "Обсуждаемые вопросы",
       "previewMeetingPoint": "Ключевой контекст, аргументы, цифры и имена.",
@@ -2277,8 +2233,6 @@
       "previewJournalNote": "Быстрые заметки и наблюдения",
       "previewJournalReflection": "Личные мысли и размышления",
       "previewVerbatimBody": "Полная расшифровка речи без сокращения: убраны слова-паразиты, исправлены пунктуация и имена собственные.",
-      "previewCustomBody": "Форматируется строго по вашему пользовательскому Markdown-шаблону.",
-      "previewCustomUnset": "Укажите путь к пользовательскому Markdown-шаблону в настройках «Сценарии → Голос в заметку».",
       "previewCleanSummary": "Краткое резюме главных выводов в 1–3 пунктах.",
       "previewCleanHeading": "Структурированные заметки",
       "previewCleanBody": "Чёткие заголовки и лаконичные списки с исправленными опечатками.",
@@ -2375,7 +2329,6 @@
     "trustByok": "Ваши API-ключи и локальные модели",
     "trustOffline": "Работа офлайн (кэш на 30 дней)",
     "trustAgentMcp": "Запуск Pro-функций из ИИ-чата · Поддержка внешних ИИ (MCP)",
-    "otherFeaturesHeading": "Также включено в Lumina Pro",
     "includedFeaturesHeading": "Включено в Lumina Pro ({{count}})",
     "featurePreviewHint": "Нажмите для подробностей",
     "contextBatchBulkAccept": "Примените все {{count}} ожидающих замет. в один клик с Batch Studio Pro.",
@@ -2418,13 +2371,11 @@
     "totalNotesLabel": "Заметок Markdown: {{count}}",
     "ragDisabledHint": "Включите индексацию RAG для автоматического поиска смысловых дубликатов.",
     "openSideBySideBtn": "Открыть рядом",
-    "proHealBtn": "Исправить с Pro",
     "proMergeBtn": "ИИ-слияние",
     "proBrokenLinkBtn": "Искать {{count}} без кандидатов через RAG",
     "proTagNormalizeBtn": "Нормализовать группу тегов",
     "proFrontmatterFillBtn": "Заполнить в Пакетной студии",
     "proWeeklyReportBtn": "ИИ-отчёт по очистке",
-    "phase2ComingNotice": "Это автоисправление Pro станет доступно в следующем обновлении.",
     "tagCanonicalLabel": "Основной тег",
     "previewDiffBtn": "Предпросмотр Diff",
     "tagApplyDone": "Теги нормализованы в {{count}} заметках.",
@@ -2503,7 +2454,6 @@
     "mergeRollbackPartialError": "Ошибка ({{reason}}), восстановлено {{restored}}/{{total}} файлов. Проверьте вручную.",
     "mergeTooLargeError": "Суммарный текст превышает безопасный лимит ({{max}} символов).",
     "mergeTruncatedError": "Ответ ИИ обрезан по лимиту токенов. Объединение отменено во избежание потери данных.",
-    "settingsToggleBtn": "Настройки сканирования",
     "staleDaysSettingLabel": "Порог неактивности",
     "staleDaysUnit": "дн.",
     "inboxFoldersSettingLabel": "Папки Inbox",
@@ -2533,7 +2483,6 @@
     "brokenLinkSelectedSummary": "Выбрано ссылок: {{links}} · затронуто файлов: {{files}}",
     "waitingMetadataCache": "Ожидание завершения загрузки индекса ссылок Obsidian...",
     "inboxSelectAllLabel": "Выбрать все заметки из входящих ({{selected}}/{{total}})",
-    "frontmatterCustomKeyHint": "Пользовательские ключи ({{keys}}) можно заполнять отдельно с помощью рецепта пользовательского промпта (режим ключа frontmatter).",
     "duplicatesTopLimitHint": "Показаны {{shown}} наиболее похожих пар из {{total}} найденных.",
     "proBrokenLinkTooltip": "Ищет замены через RAG по смыслу заметок для ссылок без кандидатов.",
     "brokenLinkOpenFixCountBtn": "Пакетное исправление ({{count}})",
@@ -2577,7 +2526,6 @@
     "inputZoneLabel": "URL источника или область перетаскивания PDF",
     "urlPlaceholder": "Вставьте URL YouTube или веб-страницы (по одному на строку)...",
     "pickVaultPdfBtn": "Документ хранилища",
-    "pickVaultPdfPlaceholder": "Выберите PDF-файл в хранилище...",
     "pickExternalPdfBtn": "Загрузить файл",
     "queueHeading": "Источники ({{count}})",
     "statusPrefetching": "Загрузка метаданных...",
@@ -2712,8 +2660,6 @@
     },
     "errors": {
       "invalidUrl": "Введите корректный http(s) URL.",
-      "playlistLater": "Плейлисты YouTube будут поддержаны в ближайшем обновлении. Вставьте URL одного видео.",
-      "pdfOnly": "На этом шаге поддерживаются только файлы PDF.",
       "pdfParseFailed": "Не удалось прочитать метаданные этого PDF.",
       "emptySources": "Сначала добавьте хотя бы один источник.",
       "emptyExtractedText": "Извлечённое содержимое для «{{title}}» пусто.",
@@ -2835,9 +2781,7 @@
     "waitPrefetchHint": "Ожидание метаданных источника...",
     "moveUpLabel": "Вверх",
     "moveDownLabel": "Вниз",
-    "modelLabel": "Модель",
     "modelNoLlm": "Без LLM (бесплатно)",
-    "modelNotConfigured": "Не настроена",
     "saveRemainingBtn": "Сохранить оставшиеся ({{count}})",
     "allSavedLabel": "Все сохранено",
     "updateSavedBtn": "Обновить заметку",
@@ -2946,7 +2890,6 @@
     },
     "vaultFilter": {
       "all": "Всё хранилище",
-      "project": "Текущий проект",
       "folder": "Конкретная папка…",
       "activeProject": "Текущий проект ({{name}})",
       "changeFolder": "Сменить папку…"
@@ -3292,7 +3235,6 @@
       "subtitle": "Подводите итоги дня и делайте периодические обзоры заметок с ИИ.",
       "tabBriefing": "Брифинг / Итог",
       "tabRollup": "Периодический обзор",
-      "recommendedBadge": "Рекомендуется",
       "modelLabel": "Модель",
       "openSettingsBtn": "Открыть настройки",
       "noModelBanner": "Не настроена проверенная API или локальная модель LLM. Настройте провайдер перед генерацией."

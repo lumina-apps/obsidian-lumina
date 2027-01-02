@@ -6,10 +6,10 @@ import { searchVault } from '../../rag/search';
 import {
 	buildFallbackPlan,
 	estimatePlanCalls,
-	extractJsonObject,
 	generateResearchPlan,
 	runVaultPreflightCheck,
 } from '../engine/researchPlanner';
+import { extractJsonObject } from '../engine/researchJsonUtils';
 import { getResearchTemplateDefinition } from '../templates/researchTemplates';
 
 vi.mock('../../rag/search', () => ({

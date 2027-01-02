@@ -218,17 +218,4 @@ describe('LocalServerLifecycle', () => {
 			logErrorSpy.mockRestore();
 		}
 	});
-
-	it('teardownServer는 서버를 비활성화하고 중지한 뒤 설정을 저장하고 탭을 새로고침한다', async () => {
-		const { plugin, saveSettings, refreshSettingTab } = createMockPlugin({ serverEnabled: true });
-		const lifecycle = new LocalServerLifecycle(plugin);
-
-		await lifecycle.syncServer();
-		await lifecycle.teardownServer();
-
-		expect(plugin.settings.mcp.serverEnabled).toBe(false);
-		expect(lifecycle.server).toBeNull();
-		expect(saveSettings).toHaveBeenCalledTimes(1);
-		expect(refreshSettingTab).toHaveBeenCalledTimes(1);
-	});
 });

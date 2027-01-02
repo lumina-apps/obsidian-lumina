@@ -1,12 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
 import JSZip from 'jszip';
-import { DocxParser } from './DocxParser';
+import { DocxParser } from '../../../core/parsers/DocxParser';
 
 vi.mock('../../../shared/debugLogger', () => ({
 	debugLogger: {
 		logError: vi.fn(),
 		logWarn: vi.fn(),
-		logInfo: vi.fn(),
 	},
 }));
 

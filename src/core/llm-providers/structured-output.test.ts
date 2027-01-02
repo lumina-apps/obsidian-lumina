@@ -13,7 +13,6 @@ import {
 	isOpenAIStructuredOutputModel,
 	isStructuredOutputRetryableError,
 	structuredOutputFallbackCache,
-	toStructuredOutputProvider,
 } from './structured-output';
 import type { ResponseFormatOptions } from '../../shared/types/llm.types';
 
@@ -38,22 +37,6 @@ const SAMPLE_SCHEMA: ResponseFormatOptions = {
 describe('structured-output', () => {
 	beforeEach(() => {
 		structuredOutputFallbackCache.clear();
-	});
-
-	it('toStructuredOutputProvider는 1단계 지원 6개 프로바이더만 허용하고 나머지는 제외한다', () => {
-		expect(toStructuredOutputProvider('openai')).toBe('openai');
-		expect(toStructuredOutputProvider('google')).toBe('google');
-		expect(toStructuredOutputProvider('anthropic')).toBe('anthropic');
-		expect(toStructuredOutputProvider('xai')).toBe('xai');
-		expect(toStructuredOutputProvider('ollama')).toBe('ollama');
-		expect(toStructuredOutputProvider('lmstudio')).toBe('lmstudio');
-
-		expect(toStructuredOutputProvider('deepseek')).toBeUndefined();
-		expect(toStructuredOutputProvider('groq')).toBeUndefined();
-		expect(toStructuredOutputProvider('openrouter')).toBeUndefined();
-		expect(toStructuredOutputProvider('custom')).toBeUndefined();
-		expect(toStructuredOutputProvider('cli-claude-code')).toBeUndefined();
-		expect(toStructuredOutputProvider('cli-codex')).toBeUndefined();
 	});
 
 	it('OpenAI 모델 가드는 json_schema 지원/미지원 모델과 비채팅 모델을 정확히 구분한다', () => {

@@ -5,7 +5,6 @@
  */
 
 import type { ResponseFormatOptions } from '../../shared/types/llm.types';
-import type { ProviderType } from '../../shared/types/settings.types';
 import {
 	isTruncatedFinishReason,
 	stripAllReasoningBlocks,
@@ -19,26 +18,6 @@ export type StructuredOutputProvider =
 	| 'xai'
 	| 'ollama'
 	| 'lmstudio';
-
-const STRUCTURED_OUTPUT_PROVIDERS: ReadonlySet<ProviderType> = new Set<ProviderType>([
-	'openai',
-	'google',
-	'anthropic',
-	'xai',
-	'ollama',
-	'lmstudio',
-]);
-
-/**
- * 프로바이더 타입이 Structured Outputs 1단계 지원 대상인지 판별합니다.
- * deepseek, groq, openrouter, custom, cli-*는 undefined를 반환합니다.
- */
-export function toStructuredOutputProvider(type: ProviderType): StructuredOutputProvider | undefined {
-	if (STRUCTURED_OUTPUT_PROVIDERS.has(type)) {
-		return type as StructuredOutputProvider;
-	}
-	return undefined;
-}
 
 // ─── 모델 지원 가드 (순수 함수) ────────────────────────────────────────────────
 

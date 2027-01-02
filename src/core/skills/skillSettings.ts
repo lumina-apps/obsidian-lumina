@@ -8,13 +8,6 @@ import type { AgentSkillsPreferences } from '../../shared/types/skill.types';
 /** 기본 스킬 루트 폴더 경로 */
 export const DEFAULT_SKILL_ROOT_PATH = 'Lumina/Skills';
 
-/** 기본 Agent Skills 설정 (Opt-In: 비활성 상태) */
-export const DEFAULT_AGENT_SKILLS_PREFERENCES: AgentSkillsPreferences = {
-	enabled: false,
-	paths: [DEFAULT_SKILL_ROOT_PATH],
-	disabledSkills: [],
-};
-
 /** 파일시스템 금지 문자 및 제어문자 패턴 */
 const UNSAFE_PATH_CHARS_REGEX = /[:*?"<>|\r\n\t\p{Cc}]/u;
 

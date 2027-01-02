@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import JSZip from 'jszip';
-import { EpubParser } from './EpubParser';
+import { EpubParser } from '../../../core/parsers/EpubParser';
 
 async function buildEpubBuffer(files: Record<string, string>): Promise<ArrayBuffer> {
 	const zip = new JSZip();

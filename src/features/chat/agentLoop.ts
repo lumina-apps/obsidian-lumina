@@ -45,12 +45,6 @@ import {
 import { parseTextToolCalls } from './utils/textToolParser';
 import { buildAssistantToolMessage } from './utils/toolMessageBuilder';
 
-export {
-	calculateLoopInputTokenBudget,
-	estimateMessagesTokens,
-	pruneMessagesToTokenBudget,
-} from './utils/agentContextPruner';
-
 // ─── 공개 타입 ───────────────────────────────────────────────────────────────
 
 export interface AgentLoopOptions {

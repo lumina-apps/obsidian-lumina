@@ -1236,10 +1236,12 @@ describe('VoiceNoteManager', () => {
 			expect(get(voiceStore).freeLimitExceeded).toBe(true);
 
 			const recorderInst = (manager as unknown as {
-				recorder: {
-					callbacks: { onSpeechChunk?: (c: { wavBlob: Blob; offsetSec: number; durationSec: number }) => void };
+				recordingController: {
+					recorder: {
+						callbacks: { onSpeechChunk?: (c: { wavBlob: Blob; offsetSec: number; durationSec: number }) => void };
+					};
 				};
-			}).recorder;
+			}).recordingController.recorder;
 			const origStop = VoiceAudioRecorder.prototype.stop;
 			vi.spyOn(VoiceAudioRecorder.prototype, 'stop').mockImplementationOnce(async function (this: VoiceAudioRecorder) {
 				recorderInst.callbacks.onSpeechChunk?.({
@@ -1446,12 +1448,14 @@ describe('VoiceNoteManager', () => {
 			expect(get(voiceStore).captionsEnabled).toBe(false);
 
 			const recorderInst = (manager as unknown as {
-				recorder: {
-					callbacks: {
-						onSpeechChunk?: (c: { wavBlob: Blob; offsetSec: number; durationSec: number }) => void;
+				recordingController: {
+					recorder: {
+						callbacks: {
+							onSpeechChunk?: (c: { wavBlob: Blob; offsetSec: number; durationSec: number }) => void;
+						};
 					};
 				};
-			}).recorder;
+			}).recordingController.recorder;
 			recorderInst.callbacks.onSpeechChunk?.({
 				wavBlob: new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/wav' }),
 				offsetSec: 1,
@@ -2636,18 +2640,20 @@ describe('VoiceNoteManager', () => {
 		const manager = new VoiceNoteManager(mockPlugin);
 		try {
 			await manager.init();
-			const internal = manager as unknown as { activeSessionMode: string };
+			const internal = (manager as unknown as {
+				recordingController: { getActiveSessionMode: () => string };
+			}).recordingController;
 
 			// 1) 진행 중 상태 가드 차단
 			voiceStore.update((s) => ({ ...s, status: 'recording' }));
 			await manager.recoverUnfinishedSession({ sessionMode: 'studio-draft' });
-			expect(internal.activeSessionMode).toBe('quick-insert');
+			expect(internal.getActiveSessionMode()).toBe('quick-insert');
 
 			// 2) 백업 부재 가드 차단
 			voiceStore.update((s) => ({ ...s, status: 'idle' }));
 			vi.spyOn(recoveryStore, 'loadBackupSession').mockResolvedValueOnce(null);
 			await manager.recoverUnfinishedSession({ sessionMode: 'studio-draft' });
-			expect(internal.activeSessionMode).toBe('quick-insert');
+			expect(internal.getActiveSessionMode()).toBe('quick-insert');
 
 			// 3) 무료 길이 초과 가드 차단
 			resetEntitlementState();
@@ -2663,7 +2669,7 @@ describe('VoiceNoteManager', () => {
 			});
 			vi.spyOn(audioChunker, 'measureAudioBlobDurationSec').mockResolvedValue(600);
 			await manager.recoverUnfinishedSession({ sessionMode: 'studio-draft' });
-			expect(internal.activeSessionMode).toBe('quick-insert');
+			expect(internal.getActiveSessionMode()).toBe('quick-insert');
 		} finally {
 			manager.destroy();
 		}
@@ -3183,10 +3189,12 @@ describe('VoiceNoteManager', () => {
 			await manager.init();
 			await manager.startRecording();
 
-			const internal = manager as unknown as {
-				enqueueLiveChunkTranscription: (blob: Blob, offsetSec: number) => void;
-				liveTranscriber: { waitForIdle: () => Promise<void> };
-			};
+			const internal = (manager as unknown as {
+				recordingController: {
+					enqueueLiveChunkTranscription: (blob: Blob, offsetSec: number) => void;
+					liveTranscriber: { waitForIdle: () => Promise<void> };
+				};
+			}).recordingController;
 
 			// 1. A 문서에서 첫 번째 실시간 청크 수신 -> A 에디터에 정상 삽입
 			internal.enqueueLiveChunkTranscription(new Blob(['c1']), 0);

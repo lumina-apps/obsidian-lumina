@@ -227,8 +227,8 @@ function readQuantifierAt(pattern: string, idx: number): QuantifierMatch | null 
 	if (idx >= pattern.length) return null;
 	const ch = pattern[idx];
 
-	let isRepeatable = false;
-	let nextIdx = -1;
+	let isRepeatable: boolean;
+	let nextIdx: number;
 
 	if (ch === '*' || ch === '+') {
 		isRepeatable = true;

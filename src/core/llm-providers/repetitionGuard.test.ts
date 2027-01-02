@@ -6,7 +6,6 @@ import { describe, it, expect } from 'vitest';
 import {
 	RepetitionLoopError,
 	detectRepetitionLoop,
-	isRepetitionLoopError,
 } from './repetitionGuard';
 
 describe('repetitionGuard', () => {
@@ -93,8 +92,6 @@ describe('repetitionGuard', () => {
 			expect(err.repeatCount).toBe(14);
 			expect(err.totalChars).toBe(126);
 			expect(err.message).toContain('repetition loop');
-			expect(isRepetitionLoopError(err)).toBe(true);
-			expect(isRepetitionLoopError(new Error('other'))).toBe(false);
 		});
 	});
 });

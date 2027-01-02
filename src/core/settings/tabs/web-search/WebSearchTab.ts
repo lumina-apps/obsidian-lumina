@@ -280,6 +280,3 @@ export function renderWebSearchSection(tab: LuminaSettingTab, el: HTMLElement): 
 		{ searchKeywords: 'content length excerpt max' },
 	);
 }
-
-/** 하위 호환용 alias export */
-export const renderWebSearchTab = renderWebSearchSection;

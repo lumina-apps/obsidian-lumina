@@ -7,7 +7,7 @@ import type LuminaPlugin from '../../main';
 import { createProvider } from '../../core/llm-providers';
 import { formatLlmError } from '../../shared/utils/llmErrorFormatter';
 import { ChatController } from '../chat/chatController';
-import type { QuickAction, QuickActionType } from '../../shared/types/settings.types';
+import type { QuickAction } from '../../shared/types/settings.types';
 import { t } from '../../shared/locales/helpers';
 import { debugLogger } from '../../shared/debugLogger';
 import { normalizeError } from '../../shared/utils/errorUtils';
@@ -167,29 +167,6 @@ export class QuickActionHandler {
 
 	constructor(plugin: LuminaPlugin) {
 		this.plugin = plugin;
-	}
-
-	/**
-	 * 일회성 즉석 프롬프트를 임시 QuickAction으로 감싸 기존 실행 파이프라인을 통해 실행한다.
-	 */
-	async executeCustomPrompt(
-		prompt: string,
-		actionType: QuickActionType,
-		editor: Editor,
-		view: MarkdownView | MarkdownFileInfo,
-		options?: QuickActionExecuteOptions,
-	): Promise<void> {
-		const trimmed = prompt.trim();
-		if (!trimmed && actionType !== 'chat') {
-			return;
-		}
-		const adhocAction: QuickAction = {
-			id: '__adhoc__',
-			name: trimmed.length > 30 ? `${trimmed.slice(0, 30)}…` : (trimmed || 'Prompt'),
-			prompt: trimmed,
-			actionType,
-		};
-		await this.executeAction(adhocAction, editor, view, options);
 	}
 
 	async executeAction(

@@ -5,10 +5,5 @@ export {
 	approvalStore,
 	approvalManager,
 	type DiffChunk,
-	type ActionType,
 	type ApprovalRequest,
-	type ApprovalOptions,
-	type EnrichedChange,
-	type ActionRecord,
-	type ApprovalState,
 } from '../../../core/store/approvalStore';

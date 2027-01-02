@@ -94,7 +94,7 @@ export async function readAndPrepareFile(
 	filterOptions?: MarkdownFilterOptions,
 ): Promise<ReadAndPrepareResult> {
 	const ext = file.extension?.toLowerCase() ?? '';
-	let content = '';
+	let content: string;
 
 	if (BINARY_EXTENSIONS.has(ext)) {
 		const buffer = await app.vault.readBinary(file);

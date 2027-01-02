@@ -21,7 +21,8 @@ import * as splitExecutor from './splitLlmExecutor';
 import * as splitHistory from './splitHistory';
 import * as viewHelper from '../../../core/views/viewHelper';
 import * as proUpgradeModal from '../../../shared/utils/proUpgradeModal';
-import { SplitChatController, buildSlotHistory } from './splitChatController';
+import { SplitChatController } from './splitChatController';
+import { buildSlotHistory } from './splitTurnProjection';
 import type { SplitTurn } from '../../../shared/types/splitChat.types';
 
 function createMockPlugin() {

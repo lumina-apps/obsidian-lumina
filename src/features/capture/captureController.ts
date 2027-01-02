@@ -261,18 +261,8 @@ export class CaptureController {
 		await this.queueService.addVaultFile(file);
 	}
 
-	/** 볼트 내 PDF 파일을 대기열에 추가합니다 (`addVaultFile` 위임). */
-	public async addVaultPdf(file: TFile): Promise<void> {
-		await this.queueService.addVaultFile(file);
-	}
-
 	/** 외부에서 선택/드롭한 문서(PDF 또는 Pro DOCX/EPUB/PPTX) File 객체를 추가합니다. */
 	public async addExternalFile(file: File): Promise<void> {
-		await this.queueService.addExternalFile(file);
-	}
-
-	/** 외부 PDF 파일을 대기열에 추가합니다 (`addExternalFile` 위임). */
-	public async addExternalPdf(file: File): Promise<void> {
 		await this.queueService.addExternalFile(file);
 	}
 

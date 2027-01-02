@@ -183,20 +183,6 @@ function formatWithMoment(
 	return fallback;
 }
 
-function formatPeriodicFallback(period: 'weekly' | 'monthly', isoDate: string): string {
-	if (period === 'monthly') {
-		return isoDate.slice(0, 7);
-	}
-	// ISO-8601 주차 계산 (moment 미지원 환경 폴백)
-	const [y, m, d] = isoDate.split('-').map(Number);
-	const date = new Date(Date.UTC(y, m - 1, d));
-	const dayNum = date.getUTCDay() || 7;
-	date.setUTCDate(date.getUTCDate() + 4 - dayNum);
-	const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
-	const weekNo = Math.ceil((((date.getTime() - yearStart.getTime()) / DAY_MS) + 1) / 7);
-	return `${date.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
-}
-
 async function readJsonFileIfExists(app: App, path: string): Promise<unknown> {
 	try {
 		if (!app.vault?.adapter) return null;
@@ -461,24 +447,6 @@ export function resolveDailyNotePathFromConfig(
 export async function getDailyNotePath(app: App, targetDate?: string): Promise<string> {
 	const config = await resolveDailyNoteConfig(app);
 	return resolveDailyNotePathFromConfig(config, targetDate);
-}
-
-/**
- * Periodic Notes 설정을 기반으로 주간 또는 월간 노트 경로를 반환합니다.
- */
-export async function getPeriodicNotePath(
-	app: App,
-	period: 'weekly' | 'monthly',
-	referenceDate?: string,
-): Promise<string> {
-	const validatedDate =
-		referenceDate !== undefined && referenceDate.trim() !== ''
-			? parseStrictIsoDate(referenceDate)
-			: getTodayIsoDate();
-	const config = await resolvePeriodicNoteConfig(app, period);
-	const fallback = formatPeriodicFallback(period, validatedDate);
-	const filename = formatWithMoment(validatedDate, config.format, fallback);
-	return buildMarkdownPathFromConfig(config.folder, filename);
 }
 
 /**

@@ -6,7 +6,7 @@ vi.mock('obsidian', () => ({
 	loadPdfJs: () => mockLoadPdfJs(),
 }));
 
-import { PdfParser } from './PdfParser';
+import { PdfParser } from '../../../core/parsers/PdfParser';
 
 describe('PdfParser', () => {
 	const mockGetDocument = vi.fn();

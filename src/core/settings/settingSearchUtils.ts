@@ -344,27 +344,6 @@ export function expandQueryGroups(rawQuery: string, locale?: string): QueryTermG
 	return words.map(word => buildGroupForToken(word, synonymMap));
 }
 
-/**
- * 검색어로부터 동의어/교차 언어 검색어 목록을 평탄화하여 추출합니다.
- * 예: "model" -> ["model", "모델"] (한국어 모드) 또는 ["model", "モデル"] (일본어 모드)
- *     "기본 모델" -> ["기본 모델", "기본", "model", "모델"]
- */
-export function expandQueryTerms(rawQuery: string, locale?: string): string[] {
-	const trimmed = rawQuery.replace(/\s+/g, ' ').trim().toLowerCase();
-	if (!trimmed) return [];
-
-	const terms = new Set<string>();
-	terms.add(trimmed);
-
-	for (const group of expandQueryGroups(trimmed, locale)) {
-		for (const term of group) {
-			terms.add(term.value);
-		}
-	}
-
-	return Array.from(terms);
-}
-
 const SHORT_ASCII_WORD_RE = /^[a-z0-9]{1,4}$/;
 const wordBoundaryRegexCache = new Map<string, RegExp>();
 

@@ -10,7 +10,7 @@ import type { OramaStore } from './oramaStore';
 import { applyOneHopLinkExpansion } from './linkExpansion';
 import { debugLogger } from '../../shared/debugLogger';
 
-export { formatRagContext, type FormatRagContextOptions } from './contextFormatter';
+export { formatRagContext } from './contextFormatter';
 
 export interface WeightedSearchQuery {
 	query: string;

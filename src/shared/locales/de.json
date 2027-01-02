@@ -8,7 +8,6 @@
     "connections": {
       "title": "Dienste\n& Modelle",
       "singleLineTitle": "Dienste & Modelle",
-      "provider": "Anbieter",
       "language": {
         "name": "Plugin-Sprache",
         "desc": "Wählen Sie die Sprache für die Plugin-Oberfläche.",
@@ -86,17 +85,6 @@
         "name": "Reranker-Modell (Optional)",
         "desc": "Wählen Sie ein Modell zum Neuordnen von RAG-Suchergebnissen für höhere Kontextrelevanz (wird automatisch auf Chat-RAG und Deep-Research-Vault-Suche angewendet).",
         "noneSelected": "Keines ausgewählt (Deaktiviert)"
-      },
-      "connectionStatus": {
-        "noConnection": "Nicht verbunden",
-        "availableModelsCount": "{{models}} Modell(e) verfügbar",
-        "localModelsDisabled": "Lokale Modelle deaktiviert",
-        "connectedCountLabel": "{{provider}}: {{count}} Modell(e)",
-        "success": "Verbindung erfolgreich",
-        "syncFail": "Sync fehlgeschlagen",
-        "mcpDisconnected": "MCP getrennt",
-        "mcpConnected": "MCP verbunden",
-        "connected": "Verbunden: {{name}}"
       },
       "localEmbeddingWebgpu": {
         "name": "WebGPU-Beschleunigung für lokale Embeddings",
@@ -359,7 +347,6 @@
         "urlInputPlaceholder": "URL eingeben (z. B. https://...)",
         "urlInputPrompt": "Enter drücken, um URL hinzuzufügen",
         "urlInputInvalid": "Bitte gib eine gültige http(s)-URL ein.",
-        "includeNote": "Notiz einschließen",
         "excludeNote": "Notiz ausschließen",
         "activeNoteNone": "Keine Notiz",
         "activeNoteExcluded": "Ausgeschlossen",
@@ -720,9 +707,7 @@
         "success": "✅ Plugin-Einstellungen wurden zurückgesetzt."
       },
       "donate": {
-        "name": "Spenden & Unterstützen",
         "desc": "Wenn Ihnen Lumina gefällt, freuen wir uns über einen Star auf GitHub!",
-        "githubSponsors": "💖 GitHub Sponsoren",
         "guide": "📖 Anleitung"
       },
       "uiSection": "Oberfläche & Menüs",
@@ -981,10 +966,6 @@
     "indexError": "Beim RAG-Indizieren ist ein Fehler aufgetreten.",
     "noActiveFile": "Öffnen Sie eine Markdown-Notiz, um verwandte Notizen zu entdecken.",
     "clearFilter": "Filter löschen",
-    "orphanBarCount": "Verwaiste Notizen: {{count}}",
-    "orphanBarZero": "Verwaiste Notizen: 0",
-    "orphanBarAction": "Prüfen",
-    "orphanBarOpen": "Öffnen",
     "healthBarScore": "Vault-Gesundheit {{score}} · {{count}} zu bereinigen",
     "healthBarQuick": "Vault-Gesundheit · {{count}} Probleme",
     "healthBarClean": "Vault-Gesundheit · Alles sauber",
@@ -1055,7 +1036,6 @@
     "noSearchResults": "Keine Suchergebnisse.",
     "unsupportedFileType": "Nicht unterstützter Dateityp: {{ext}}",
     "attachFileFailed": "Datei konnte nicht angehängt werden: {{file}}",
-    "attachWorkerNotReady": "Dokument-Parser-Worker ist noch nicht bereit. Bitte versuchen Sie es gleich erneut.",
     "attachFileEmpty": "Dateiinhalt ist leer und wurde nicht angehängt: {{file}}",
     "attachmentsSkipped": "Einige Anhänge konnten nicht gelesen werden und wurden übersprungen: {{files}}",
     "cliImageNotSupported": "CLI-Agenten unterstützen keine Bildanalyse. Nur Textkontext wurde einbezogen.",
@@ -1551,7 +1531,6 @@
   "splitChat": {
     "title": "Modellvergleich",
     "commandTitle": "Modellvergleich-Chat öffnen",
-    "openTooltip": "Modelle nebeneinander vergleichen",
     "newComparison": "Neuer Vergleich",
     "historyToggle": "Vergleichsverlauf",
     "modeSideBySide": "Nebeneinander",
@@ -1611,7 +1590,6 @@
     "historyDeleteFail": "Vergleich konnte nicht gelöscht werden.",
     "historyRenameSuccess": "Vergleich umbenannt.",
     "historyRenameFail": "Vergleich konnte nicht umbenannt werden.",
-    "exportReportTitle": "Modell-Vergleichsbericht",
     "exportReportMode": "Modus",
     "exportReportContext": "Kontext",
     "exportReportModels": "Modelle",
@@ -1686,7 +1664,6 @@
       "calloutTitleLabel": "Callout-Titel",
       "calloutTitlePlaceholder": "Zusammenfassung",
       "customPromptPlaceholder": "Anweisung für jede Notiz eingeben... z. B. 3 wichtigste Aufgaben extrahieren.",
-      "outputModeLabel": "Ausgabemodus",
       "outputFmKey": "In Frontmatter-Schlüssel speichern",
       "outputPrepend": "Vor dem Text einfügen",
       "outputAppend": "Am Textende anhängen",
@@ -1710,7 +1687,6 @@
       "moveConflictLabel": "Bei Namenskonflikt",
       "moveConflictRename": "Beide behalten (Nummer anhängen)",
       "moveConflictSkip": "Verschieben überspringen",
-      "moveCreateFolderLabel": "Zielordner automatisch erstellen",
       "moveNoTargetNotice": "Bitte einen Zielordner angeben.",
       "moveNoRulesNotice": "Mindestens eine Tag-Regel oder einen Standardordner angeben.",
       "moveNoCandidatesNotice": "Mindestens einen Zielordner für die KI-Klassifizierung hinzufügen.",
@@ -1720,12 +1696,9 @@
       "strictVaultTagsHint": "Weist nur bereits im Vault vorhandene Tags zu, um erfundene Tags zu vermeiden."
     },
     "sample": {
-      "sectionTitle": "Beispielvorschau (1 Notiz)",
-      "selectNote": "Beispielnotiz wählen",
       "runSampleBtn": "1 Notiz prüfen",
       "runningSample": "Teste...",
       "noTargetNotes": "Keine passenden Notizen gefunden.",
-      "sampleResultTitle": "Beispielergebnis",
       "sampleNoChanges": "Für diese Notiz sind keine Änderungen erforderlich.",
       "sampleError": "Test fehlgeschlagen: {{error}}",
       "previewOnlyHint": "Zeigt 1 Notiz in der Vorschau, ohne das Original zu ändern"
@@ -1757,7 +1730,6 @@
       "confirmClearResults": "Diese Ergebnisliste schließen? ({{count}} unerledigte Einträge werden verworfen)"
     },
     "queue": {
-      "title": "Warteschlange",
       "tabAll": "Alle",
       "tabStaged": "Prüfen",
       "tabApplied": "Angewendet",
@@ -1765,7 +1737,6 @@
       "tabFailed": "Fehler",
       "selectAll": "Alle auswählen",
       "deselectAll": "Auswahl aufheben",
-      "emptyQueue": "Ziele oben festlegen und Batch starten.",
       "statusQueued": "Wartend",
       "statusStaged": "Zur Prüfung",
       "statusApplied": "Angewendet",
@@ -1776,7 +1747,6 @@
       "tabRejected": "Abgelehnt"
     },
     "inspector": {
-      "title": "Diff-Inspektor",
       "emptySelection": "Wählen Sie eine Notiz aus der Warteschlange, um Änderungen zu prüfen.",
       "openNoteBtn": "Notiz öffnen",
       "beforeLabel": "Vorher",
@@ -1790,9 +1760,6 @@
       "undoRejectBtn": "Ablehnung rückgängig",
       "acceptSingleBtn": "Anwenden & Weiter",
       "acceptAllSelectedBtn": "Ausgewählte anwenden ({{count}})",
-      "appliedBadge": "Angewendet",
-      "rejectedBadge": "Abgelehnt",
-      "skippedBadge": "Übersprungen",
       "errorTitle": "Verarbeitungsfehler",
       "applySuccessSingle": "Änderungen auf {{name}} angewendet.",
       "applySuccessBatch": "Änderungen auf {{count}} Notizen angewendet.",
@@ -1979,7 +1946,6 @@
       "dirToOrphanHint": "Ändert Zielnotiz: fügt [[{{orphan}}]] ein (erstellt einen Backlink zu dieser Notiz).",
       "loadingRecommendations": "Suche verwandte Notizen...",
       "noRecommendations": "Keine verwandten Notizen gefunden.",
-      "reasonRag": "Semantik",
       "reasonKeyword": "Schlüsselwort",
       "reasonRagTooltip": "RAG-Semantikähnlichkeit: {{score}}%",
       "reasonKeywordTooltip": "Ähnlichkeit nach Titel, Tags und Ordner: {{score}}%",
@@ -2080,13 +2046,6 @@
         "desc": "Verbundenes LLM zum Bereinigen und Strukturieren von Notizen.",
         "autoOption": "Auto (Aktives / Task-Modell)"
       },
-      "localWhisperModel": {
-        "name": "Lokales Whisper-Modell",
-        "desc": "On-Device-Modell für Offline-Betrieb oder ohne Cloud-STT-Schlüssel (nur Desktop).",
-        "tiny": "whisper-tiny (Schnellste, Mehrsprachig)",
-        "base": "whisper-base (Ausgewogen)",
-        "small": "whisper-small (Höhere Genauigkeit)"
-      },
       "localWhisperNotice": "Der Offline-Fallback nutzt das lokale whisper-small-Modell (kein API-Schlüssel nötig, langsamer auf der CPU). Automatische Spracherkennung wird lokal nicht unterstützt – wähle im Sprachstudio die gesprochene Sprache, wenn du eine andere Sprache als die UI-Sprache sprichst. Für schnellere und genauere mehrsprachige Erkennung empfiehlt sich OpenAI, Groq oder Gemini.",
       "autoWikiLink": {
         "name": "Auto-Wiki-Links ([[...]])",
@@ -2182,7 +2141,6 @@
       "noSttAvailable": "Keine STT-Engine verfügbar. OpenAI, Groq, Gemini verbinden oder lokales Desktop-Whisper nutzen.",
       "noLlmAvailable": "Kein verifiziertes LLM verbunden. Rohtranskript wurde direkt eingefügt.",
       "localWhisperMobileUnsupported": "Lokales Whisper wird nur am Desktop unterstützt. Mobil bitte OpenAI, Groq oder Gemini verbinden.",
-      "fileTooLargeDecodeError": "Audiodatei konnte zum Aufteilen nicht dekodiert werden.",
       "transcribeFailed": "Sprachnotiz fehlgeschlagen: {{error}}",
       "recoveredSuccess": "Unvollständige Aufnahme wiederhergestellt und verarbeitet.",
       "createdNote": "Sprachnotiz erstellt: {{path}}",
@@ -2209,7 +2167,6 @@
       "waitingAudioNotice": "Audiodateien werden noch synchronisiert. Bitte gleich erneut versuchen.",
       "desktopOnlyNotice": "Die Umwandlung ausstehender Sprachnotizen ist nur auf dem Desktop verfügbar."
     },
-    "proMaxDurationReachedNotice": "5-Minuten-Limit der Free-Version erreicht. Diktat wird jetzt gespeichert.",
     "proFileTooLongNotice": "Audiodateien über 5 Minuten erfordern Lumina Pro.",
     "proTemplateNotice": "Meeting / Vorlesung und benutzerdefinierte (.md)-Vorlagen sind Lumina Pro-Funktionen. Free bietet Wortgetreues Diktat, Strukturierte Notiz und Tagesjournal.",
     "proSettingNotice": "Auto-Wiki-Links und eigenes Vokabular sind Lumina Pro-Funktionen.",
@@ -2265,7 +2222,6 @@
       "pendingListTitle": "Ausstehende Mobilaufnahmen",
       "convertOneBtn": "Konvertieren",
       "waitingAudioShort": "Warte auf Audio-Synchronisierung...",
-      "templatePreviewTitle": "Vorschau der Ausgabestruktur",
       "previewMeetingSummary": "Prägnante Zusammenfassung des Meetings in 2–4 Stichpunkten.",
       "previewMeetingAgenda": "Diskussionsthemen",
       "previewMeetingPoint": "Wichtiger Kontext, Begründungen, Zahlen und Namen.",
@@ -2277,8 +2233,6 @@
       "previewJournalNote": "Kurze Notizen und Beobachtungen",
       "previewJournalReflection": "Persönliche Gedanken oder Reflexionen",
       "previewVerbatimBody": "Vollständiges Transkript ohne Zusammenfassung — bereinigt von Füllwörtern, mit korrigierter Zeichensetzung und Eigennamen.",
-      "previewCustomBody": "Wird strikt gemäß deiner benutzerdefinierten Markdown-Vorlage formatiert.",
-      "previewCustomUnset": "Konfiguriere einen benutzerdefinierten Markdown-Vorlagenpfad unter Workflows → Sprache zu Notiz.",
       "previewCleanSummary": "Zusammenfassung der Kernaussagen in 1–3 Stichpunkten.",
       "previewCleanHeading": "Strukturierte Notizen",
       "previewCleanBody": "Klare Überschriften und prägnante Stichpunkte mit korrigierten Tippfehlern.",
@@ -2375,7 +2329,6 @@
     "trustByok": "Eigene API-Schlüssel & lokale Modelle nutzen",
     "trustOffline": "Offline nutzbar (30-Tage-Cache)",
     "trustAgentMcp": "Pro-Funktionen direkt im KI-Chat ausführen · Externe KI (MCP) inklusive",
-    "otherFeaturesHeading": "Ebenfalls in Lumina Pro enthalten",
     "includedFeaturesHeading": "In Lumina Pro enthalten ({{count}})",
     "featurePreviewHint": "Klicken für Details",
     "contextBatchBulkAccept": "Alle {{count}} geprüften Notiz(en) mit einem Klick in Batch Studio Pro übernehmen.",
@@ -2418,13 +2371,11 @@
     "totalNotesLabel": "{{count}} Markdown-Notizen",
     "ragDisabledHint": "Aktivieren Sie die RAG-Indexierung, um semantische Duplikate automatisch zu finden.",
     "openSideBySideBtn": "Nebeneinander öffnen",
-    "proHealBtn": "Mit Pro bereinigen",
     "proMergeBtn": "KI-Zusammenführung",
     "proBrokenLinkBtn": "{{count}} ohne Kandidaten mit RAG suchen",
     "proTagNormalizeBtn": "Ausgewählte Tag-Gruppe vereinheitlichen",
     "proFrontmatterFillBtn": "Im Batch-Studio ausfüllen",
     "proWeeklyReportBtn": "KI-Bereinigungsbericht",
-    "phase2ComingNotice": "Diese Pro-Bereinigung wird im nächsten Update freigeschaltet.",
     "tagCanonicalLabel": "Standard-Tag",
     "previewDiffBtn": "Diff-Vorschau",
     "tagApplyDone": "Tags in {{count}} Notizen vereinheitlicht.",
@@ -2503,7 +2454,6 @@
     "mergeRollbackPartialError": "Fehler ({{reason}}) und nur {{restored}}/{{total}} Dateien wiederhergestellt. Bitte manuell prüfen.",
     "mergeTooLargeError": "Kombinierter Notiztext überschreitet das sichere Limit ({{max}} Zeichen).",
     "mergeTruncatedError": "KI-Ausgabe wurde durch das Token-Limit abgeschnitten. Abbruch zum Schutz vor Datenverlust.",
-    "settingsToggleBtn": "Scan-Einstellungen",
     "staleDaysSettingLabel": "Inaktivitätsgrenze",
     "staleDaysUnit": "Tage",
     "inboxFoldersSettingLabel": "Inbox-Ordner",
@@ -2533,7 +2483,6 @@
     "brokenLinkSelectedSummary": "{{links}} Link(s) ausgewählt · {{files}} Datei(en) betroffen",
     "waitingMetadataCache": "Warte auf den Abschluss des Obsidian-Linkindex...",
     "inboxSelectAllLabel": "Alle Inbox-Notizen auswählen ({{selected}}/{{total}})",
-    "frontmatterCustomKeyHint": "Benutzerdefinierte Schlüssel ({{keys}}) können einzeln mit dem Rezept für benutzerdefinierte Prompts (Frontmatter-Key-Modus) ausgefüllt werden.",
     "duplicatesTopLimitHint": "Zeige die {{shown}} ähnlichsten von insgesamt {{total}} erkannten Paaren.",
     "proBrokenLinkTooltip": "Durchsucht Links ohne Kandidaten per RAG semantisch nach Ersatznotizen.",
     "brokenLinkOpenFixCountBtn": "Stapelkorrektur ({{count}})",
@@ -2577,7 +2526,6 @@
     "inputZoneLabel": "Quell-URL oder PDF-Ablagebereich",
     "urlPlaceholder": "YouTube- oder Web-URL einfügen (eine pro Zeile)...",
     "pickVaultPdfBtn": "Vault-Dokument",
-    "pickVaultPdfPlaceholder": "PDF-Datei im Vault wählen...",
     "pickExternalPdfBtn": "Datei hochladen",
     "queueHeading": "Quellen ({{count}})",
     "statusPrefetching": "Metadaten werden abgerufen...",
@@ -2712,8 +2660,6 @@
     },
     "errors": {
       "invalidUrl": "Bitte gib eine gültige http(s)-URL ein.",
-      "playlistLater": "YouTube-Playlists werden in einem kommenden Update unterstützt. Bitte füge eine einzelne Video-URL ein.",
-      "pdfOnly": "In diesem Schritt werden nur PDF-Dateien unterstützt.",
       "pdfParseFailed": "Metadaten dieser PDF-Datei konnten nicht gelesen werden.",
       "emptySources": "Bitte füge zuerst mindestens eine Quelle hinzu.",
       "emptyExtractedText": "Der extrahierte Inhalt für „{{title}}“ ist leer.",
@@ -2835,9 +2781,7 @@
     "waitPrefetchHint": "Warten auf Quell-Metadaten...",
     "moveUpLabel": "Nach oben",
     "moveDownLabel": "Nach unten",
-    "modelLabel": "Modell",
     "modelNoLlm": "Kein LLM (Kostenlos)",
-    "modelNotConfigured": "Nicht konfiguriert",
     "saveRemainingBtn": "Verbleibende speichern ({{count}})",
     "allSavedLabel": "Alle gespeichert",
     "updateSavedBtn": "Notiz aktualisieren",
@@ -2946,7 +2890,6 @@
     },
     "vaultFilter": {
       "all": "Gesamter Vault",
-      "project": "Aktuelles Projekt",
       "folder": "Bestimmter Ordner…",
       "activeProject": "Aktuelles Projekt ({{name}})",
       "changeFolder": "Ordner ändern…"
@@ -3292,7 +3235,6 @@
       "subtitle": "Fasse deinen Tag zusammen und erstelle KI-Rückblicke aus deinen Tagesnotizen.",
       "tabBriefing": "Briefing / Rückblick",
       "tabRollup": "Periodischer Rückblick",
-      "recommendedBadge": "Empfohlen",
       "modelLabel": "Modell",
       "openSettingsBtn": "Einstellungen öffnen",
       "noModelBanner": "Kein verifiziertes API- oder lokales LLM-Modell konfiguriert. Bitte zuerst einen Anbieter einrichten."

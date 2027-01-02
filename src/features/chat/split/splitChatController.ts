@@ -46,8 +46,6 @@ import { SplitHistoryService } from './splitHistoryService';
 import { runSplitSlotExecution } from './splitSlotRunner';
 import { buildSlotHistory, shuffleSlotIds } from './splitTurnProjection';
 
-export { buildSlotHistory, shuffleSlotIds } from './splitTurnProjection';
-
 /**
  * Split / Arena 비교 채팅 오케스트레이터 컨트롤러.
  * 공유 컨텍스트(첨부·RAG) 1회 준비, 다중 모델 병렬 실행, 개별/전체 중단,

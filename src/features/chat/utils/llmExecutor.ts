@@ -103,7 +103,7 @@ export async function executeLlmCall(
 	const hasTools = mcpTools.length > 0;
 	let fullResponse = '';
 	let tokenUsage: TokenUsage | undefined;
-	let hasTokenLimitBeenHit = false;
+	let hasTokenLimitBeenHit: boolean;
 	let thoughtSignature: string | undefined;
 
 	if (hasTools) {

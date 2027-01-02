@@ -51,7 +51,6 @@ vi.mock('./utils/workerCodec', () => ({
 vi.mock('../../shared/debugLogger', () => ({
 	debugLogger: {
 		logWarn: vi.fn(),
-		logInfo: vi.fn(),
 		logError: vi.fn(),
 		logSystem: vi.fn(),
 	}

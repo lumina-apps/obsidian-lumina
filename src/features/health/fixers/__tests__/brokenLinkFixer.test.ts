@@ -11,7 +11,6 @@ import { t } from '../../../../shared/locales/helpers';
 import {
 	applyBrokenLinkFixes,
 	applySingleBrokenLinkFix,
-	findRagCandidatesForBrokenLink,
 	findRagCandidatesForBrokenLinksBatch,
 	HealthPreviewStaleError,
 	previewBrokenLinkFixes,
@@ -43,7 +42,7 @@ describe('brokenLinkFixer', () => {
 		resetEntitlementState();
 	});
 
-	it('on-demand RAG 후보 조회 시 풀텍스트·벡터 검색 결과를 병합하고 embed 실패 시에도 폴백한다', async () => {
+	it('on-demand RAG 배치 후보 조회 시 풀텍스트·벡터 검색 결과를 병합하고 embed 실패 시에도 폴백한다', async () => {
 		const fTarget = makeFile('Notes/Vector Search Guide.md');
 		const fLocal = makeFile('Notes/Search Basics.md');
 		const fileMap: Record<string, TFile> = {
@@ -70,20 +69,23 @@ describe('brokenLinkFixer', () => {
 			},
 		} as unknown as LuminaPlugin;
 
-		const cands = await findRagCandidatesForBrokenLink(app, plugin, {
-			targetLink: 'Vector Serch',
-			sourcePaths: ['Notes/index.md'],
-			count: 1,
-			candidates: [
-				{
-					path: fLocal.path,
-					basename: 'Search Basics',
-					score: 0.6,
-					reason: 'fuzzy-name',
-				},
-			],
-		});
+		const batchRes = await findRagCandidatesForBrokenLinksBatch(app, plugin, [
+			{
+				targetLink: 'Vector Serch',
+				sourcePaths: ['Notes/index.md'],
+				count: 1,
+				candidates: [
+					{
+						path: fLocal.path,
+						basename: 'Search Basics',
+						score: 0.6,
+						reason: 'fuzzy-name',
+					},
+				],
+			},
+		]);
 
+		const cands = batchRes['Vector Serch'] ?? [];
 		expect(cands.map((c) => c.path)).toContain(fTarget.path);
 		expect(cands[0].reason).toBe('rag');
 	});
@@ -215,9 +217,6 @@ describe('brokenLinkFixer', () => {
 		const issue = { targetLink: 'Alpha', sourcePaths: ['Notes/x.md'], count: 1, candidates: [] };
 
 		await expect(previewBrokenLinkFixes(app, [])).resolves.toEqual([]);
-		await expect(findRagCandidatesForBrokenLink(app, plugin, issue)).rejects.toThrow(
-			t('vaultHealth.proLockedReason'),
-		);
 		await expect(findRagCandidatesForBrokenLinksBatch(app, plugin, [issue])).rejects.toThrow(
 			t('vaultHealth.proLockedReason'),
 		);

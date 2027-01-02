@@ -311,7 +311,6 @@ export async function resolveTurnAttachments(
 				const truncated = turnAttText.slice(0, remaining) + '\n\n... (이전 턴 첨부 컨텍스트 일부 생략됨)';
 				historyTurnAttachmentContexts[turn.id] = truncated;
 				historyAttParts.push(truncated);
-				usedHistoryChars = MAX_HISTORY_ATTACHMENT_CHARS;
 			}
 			break;
 		}

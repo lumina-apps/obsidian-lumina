@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import JSZip from 'jszip';
-import { PptxParser } from './PptxParser';
+import { PptxParser } from '../../../core/parsers/PptxParser';
 
 async function buildPptxBuffer(files: Record<string, string>): Promise<ArrayBuffer> {
 	const zip = new JSZip();

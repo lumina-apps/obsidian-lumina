@@ -215,21 +215,6 @@ export class McpManager {
 		}
 	}
 
-	async restartServer(serverId: string): Promise<void> {
-		const client = this.clients.get(serverId);
-		if (client) {
-			await client.disconnect().catch((err) => {
-				debugLogger.logError('mcp', err instanceof Error ? err : new Error(`Failed to disconnect client ${serverId}: ${err}`));
-			});
-			this.clients.delete(serverId);
-		}
-		const config = this.plugin.settings.mcp.servers.find((c) => c.id === serverId);
-		if (config) {
-			config.status = 'disconnected';
-		}
-		await this.syncServers();
-	}
-
 	async destroy(): Promise<void> {
 		for (const client of this.clients.values()) {
 			await client.disconnect().catch((err) => {

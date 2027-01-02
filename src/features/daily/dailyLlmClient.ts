@@ -155,7 +155,7 @@ export async function callDailyLlmSafely(
 	}
 
 	// 스트리밍 경로와 일관되게 실제 폴백 프로바이더 기준으로 로컬 여부를 판별합니다.
-	let isLocal = false;
+	let isLocal: boolean;
 	try {
 		const resolved = resolveBatchProviderAndModel(plugin, options);
 		isLocal = isLocalProvider(resolved.providerConfig.type, resolved.providerConfig.baseUrl);

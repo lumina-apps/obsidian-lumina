@@ -64,7 +64,7 @@ describe('fileAttachmentUtils', () => {
 			const result = await readBinaryDocument(file, 'pdf', mockPlugin, t);
 			expect(result).toBe('Fallback parsed document');
 			expect(parseBinarySpy).toHaveBeenCalledWith(expect.any(ArrayBuffer), 'pdf');
-			expect(t).not.toHaveBeenCalledWith('uiMessages.attachWorkerNotReady');
+			expect(t).not.toHaveBeenCalled();
 		});
 
 		it('calls embeddingWorker.parse when worker is available', async () => {

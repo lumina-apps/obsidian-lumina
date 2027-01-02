@@ -17,17 +17,13 @@ import {
 	patchDuplicateMergeOptions,
 	patchDuplicateMergeSession,
 	patchGardenerReportSession,
-	patchHealthState,
-	resetGardenerReportSession,
 	resetHealthStore,
 	setBrokenLinkRagCandidates,
-	setDuplicateMergeSession,
 	setGardenerReportFolder,
 	setGardenerReportModel,
 	setHealthActiveTab,
 	setHealthError,
 	setHealthReport,
-	setHealthScanning,
 	syncHealthReportOrphans,
 	updateHealthScanProgress,
 } from './healthStore';
@@ -44,10 +40,10 @@ describe('healthStore', () => {
 		setHealthActiveTab('history');
 		expect(getHealthState().activeTab).toBe('history');
 
-		patchHealthState({ activeTab: 'orphans' });
+		setHealthActiveTab('orphans');
 		expect(getHealthState().activeTab).toBe('orphans');
 
-		setHealthScanning(true, { phase: 'orphans', percent: 25 });
+		const scanId = beginHealthScan({ phase: 'orphans', percent: 25 });
 		expect(getHealthState().isScanning).toBe(true);
 		expect(getHealthState().scanProgress?.percent).toBe(25);
 
@@ -91,7 +87,7 @@ describe('healthStore', () => {
 		expect(getHealthState().brokenLinkRagCandidates['Still Broken']).toHaveLength(1);
 
 		setHealthReport(dummyReport);
-		setHealthScanning(false, null);
+		finishHealthScan(scanId);
 		expect(getHealthState().brokenLinkRagCandidates['Still Broken']).toHaveLength(1);
 		expect(getHealthState().brokenLinkRagCandidates['Fixed Link']).toBeUndefined();
 
@@ -316,9 +312,8 @@ describe('healthStore', () => {
 		};
 
 		setHealthReport(baseReport);
-		setDuplicateMergeSession({
-			pairId: 'dup-1',
-			keepSide: 'A',
+		openDuplicateMergeSession('dup-1', 'A');
+		patchDuplicateMergeSession({
 			showFullDiff: false,
 			proposal: {
 				pairId: 'dup-1',
@@ -560,11 +555,10 @@ describe('healthStore', () => {
 		setHealthReport(null);
 		expect(getHealthState().gardenerReportSession.proposal).toBeNull();
 
-		// keepFolder 옵션으로 세션 리셋
 		setGardenerReportFolder('Custom/Reports');
 		patchGardenerReportSession({ isOpen: true });
-		resetGardenerReportSession({ keepFolder: true });
+		resetHealthStore();
 		expect(getHealthState().gardenerReportSession.isOpen).toBe(false);
-		expect(getHealthState().gardenerReportSession.reportFolder).toBe('Custom/Reports');
+		expect(getHealthState().gardenerReportSession.reportFolder).toBe('Reports/Gardener');
 	});
 });

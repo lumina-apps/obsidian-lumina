@@ -54,9 +54,6 @@ export const indexingProgress = derived(indexingState, ($s) =>
 	$s.totalFiles > 0 ? Math.min(100, Math.max(0, Math.round(($s.processedFiles / $s.totalFiles) * 100))) : 0,
 );
 
-/** 워커가 완전히 준비된 상태인지 여부 */
-export const isRagReady = derived(indexingState, ($s) => $s.status === 'ready');
-
 /**
  * 예상 잔여 시간 (초 단위).
  * 처리된 파일이 없거나 시작 시각이 없으면 null 반환.

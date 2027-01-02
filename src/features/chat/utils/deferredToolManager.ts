@@ -478,7 +478,7 @@ export function resolveDeferredCallRequest(
 	}
 
 	const rawArgs = args.arguments;
-	let targetArgs: Record<string, unknown> = {};
+	let targetArgs: Record<string, unknown>;
 	if (rawArgs === undefined || rawArgs === null) {
 		targetArgs = {};
 	} else if (isPlainObject(rawArgs)) {

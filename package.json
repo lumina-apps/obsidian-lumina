@@ -70,7 +70,6 @@
 		"@eslint/js": "^10.0.1",
 		"@sveltejs/vite-plugin-svelte": "^7.1.2",
 		"@testing-library/jest-dom": "^6.9.1",
-		"@testing-library/svelte": "^5.3.1",
 		"@tsconfig/svelte": "^5.0.8",
 		"@types/diff": "^7.0.2",
 		"@types/node": "^25.9.2",

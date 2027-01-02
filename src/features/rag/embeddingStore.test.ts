@@ -3,7 +3,7 @@ import { EmbeddingStore } from './embeddingStore';
 import { debugLogger } from '../../shared/debugLogger';
 
 vi.mock('../../shared/debugLogger', () => ({
-	debugLogger: { logWarn: vi.fn(), logInfo: vi.fn(), logError: vi.fn(), logSystem: vi.fn() }
+	debugLogger: { logWarn: vi.fn(), logError: vi.fn(), logSystem: vi.fn() }
 }));
 
 describe('EmbeddingStore', () => {

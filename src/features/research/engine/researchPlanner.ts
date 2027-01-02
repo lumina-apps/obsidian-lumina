@@ -23,8 +23,6 @@ import type { ResearchTemplateDefinition } from '../templates/researchTemplates'
 import { extractJsonObject } from './researchJsonUtils';
 import { MAP_BATCH_SIZE, SINGLE_PASS_MAX_ITEMS } from './researchSynthesizer';
 
-export { extractJsonObject } from './researchJsonUtils';
-
 const PLAN_MAX_OUTPUT_TOKENS = 4096;
 const PREFLIGHT_TOP_K = 8;
 

@@ -273,13 +273,12 @@ export const getBacklinksHandler = async (
 		return { isError: true, content: [{ type: 'text', text: 'path is required.' }] };
 	}
 	let path = sanitizeFilePath(rawPath, false, ctx.plugin.app);
-	let file = ctx.plugin.app.vault.getAbstractFileByPath(path);
+	const file = ctx.plugin.app.vault.getAbstractFileByPath(path);
 	if (!(file instanceof TFile) && !path.toLowerCase().endsWith('.md')) {
 		const mdPath = `${path}.md`;
 		const mdFile = ctx.plugin.app.vault.getAbstractFileByPath(mdPath);
 		if (mdFile instanceof TFile) {
 			path = mdPath;
-			file = mdFile;
 		}
 	}
 
@@ -451,7 +450,7 @@ export const listFoldersHandler = async (
 		return pathGuard.isAgentPathAllowed(f.path, ctx.plugin);
 	});
 
-	let matched: string[] = [];
+	let matched: string[];
 	if (!parent) {
 		if (recursive) {
 			matched = folders.map(f => f.path);

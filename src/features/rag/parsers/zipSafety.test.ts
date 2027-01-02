@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import JSZip from 'jszip';
 import { zipSync, strToU8 } from 'fflate';
-import { SafeZipReader, ZipLimitError } from './zipSafety';
+import { SafeZipReader, ZipLimitError } from '../../../core/parsers/zipSafety';
 
 describe('SafeZipReader', () => {
 	it('엔트리 수가 상한을 초과하면 ZipLimitError를 던진다', async () => {

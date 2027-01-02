@@ -585,14 +585,3 @@ export async function approveWatchStagedItemDetailed(
 		ctx.processingPaths.delete(item.path);
 	}
 }
-
-/**
- * Auto-Stage 검토 대기 항목 1건을 실제 볼트 파일에 적용(내용 수정 + 폴더 이동)하고 롤백 스냅샷을 기록합니다.
- */
-export async function approveWatchStagedItem(
-	ctx: WatchJobExecutorContext,
-	stagedId: string,
-): Promise<boolean> {
-	const result = await approveWatchStagedItemDetailed(ctx, stagedId);
-	return result.status === 'applied';
-}

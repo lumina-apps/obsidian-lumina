@@ -1,10 +1,22 @@
 import { describe, it, expect } from 'vitest';
 import {
 	expandQueryGroups,
-	expandQueryTerms,
 	buildTranslationIndex,
 	isSettingItemMatchBilingual,
 } from './settingSearchUtils';
+
+/** 프로덕션 expandQueryGroups 결과를 평탄화해 동의어/교차언어 확장을 검증하는 테스트 헬퍼 */
+function expandQueryTerms(rawQuery: string, locale?: string): string[] {
+	const trimmed = rawQuery.replace(/\s+/g, ' ').trim().toLowerCase();
+	if (!trimmed) return [];
+	const terms = new Set<string>([trimmed]);
+	for (const group of expandQueryGroups(trimmed, locale)) {
+		for (const term of group) {
+			terms.add(term.value);
+		}
+	}
+	return Array.from(terms);
+}
 
 describe('settingSearchUtils', () => {
 	describe('expandQueryTerms', () => {

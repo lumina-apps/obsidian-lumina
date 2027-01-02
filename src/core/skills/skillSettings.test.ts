@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import {
-	DEFAULT_AGENT_SKILLS_PREFERENCES,
 	DEFAULT_SKILL_ROOT_PATH,
 	getEffectiveSkillExcludedPaths,
 	isHiddenVaultPath,
@@ -42,7 +41,11 @@ describe('skillSettings', () => {
 
 	describe('resolveAgentSkillsPreferences', () => {
 		it('미정의 입력 시 기본값을 반환한다', () => {
-			expect(resolveAgentSkillsPreferences(undefined)).toEqual(DEFAULT_AGENT_SKILLS_PREFERENCES);
+			expect(resolveAgentSkillsPreferences(undefined)).toEqual({
+				enabled: false,
+				paths: [DEFAULT_SKILL_ROOT_PATH],
+				disabledSkills: [],
+			});
 		});
 
 		it('경로를 정규화하고 중복 제거하며 모두 무효하면 기본 경로로 폴백한다', () => {

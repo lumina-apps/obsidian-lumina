@@ -5,7 +5,6 @@ import {
 	resumedFromCheckpoint,
 	showIndexingIndicator,
 	indexingProgress,
-	isRagReady,
 	estimatedTimeRemaining,
 	setIndexingStatus,
 	incrementProcessed,
@@ -70,12 +69,6 @@ describe('ragStore', () => {
 	it('should handle zero total files in progress calculation', () => {
 		resetIndexing();
 		expect(get(indexingProgress)).toBe(0);
-	});
-
-	it('should check isRagReady', () => {
-		expect(get(isRagReady)).toBe(false);
-		setIndexingStatus('ready');
-		expect(get(isRagReady)).toBe(true);
 	});
 
 	it('should calculate estimated time remaining based on EMA', () => {

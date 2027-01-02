@@ -351,50 +351,6 @@ Output:`;
 	};
 }
 
-/**
- * 1차 검색 결과가 없거나 신뢰도가 매우 낮을 때(경량 CRAG) 1회 재검색을 위한
- * 넓은 핵심 키워드 쿼리 1개를 생성합니다. 실패 시 null을 반환합니다.
- */
-export async function generateBroadFallbackQuery(
-	params: Omit<OptimizeQueryParams, 'recentHistory'>,
-): Promise<string | null> {
-	const {
-		userText,
-		providerConfig,
-		modelId,
-		signal,
-		timeoutMs = DEFAULT_TIMEOUT_MS,
-		cwd,
-	} = params;
-
-	const trimmedQuery = userText.trim();
-	if (!trimmedQuery) return null;
-
-	const prompt = `Extract core keywords and broader synonyms as 1 concise search query wrapped in <q>...</q>.
-
-Example:
-Question: How long do we keep archived logs?
-Output: <q>log retention period archive policy</q>
-
-Question: ${trimmedQuery}
-Output:`;
-
-	const outcome = await executeGuardedQueryTask({
-		trimmedQuery,
-		prompt,
-		maxQueries: 1,
-		label: 'RAG CRAG Fallback',
-		providerConfig,
-		modelId,
-		signal,
-		timeoutMs,
-		cwd,
-		logTag: 'CRAG fallback',
-	});
-
-	return outcome.status === 'ok' ? (outcome.queries[0] ?? null) : null;
-}
-
 export interface CragFallbackPlan {
 	broadQuery: string | null;
 	hydeDocument: string | null;

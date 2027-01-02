@@ -13,7 +13,7 @@ vi.mock('./fileProcessor');
 vi.mock('../../core/store/ragStore');
 vi.mock('./checkpointManager');
 vi.mock('../../shared/debugLogger', () => ({
-	debugLogger: { logError: vi.fn(), logWarn: vi.fn(), logInfo: vi.fn() }
+	debugLogger: { logError: vi.fn(), logWarn: vi.fn() }
 }));
 
 describe('indexProcessing', () => {

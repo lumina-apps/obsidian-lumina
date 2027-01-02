@@ -126,39 +126,6 @@ export class EvidenceStore {
 	private vaultEvictionScores = new Map<string, number>();
 	private nextSeq = 1;
 
-	/** 기존 직렬화 배열로부터 저장소를 복원합니다. */
-	public static fromArray(items: readonly ResearchEvidenceItem[]): EvidenceStore {
-		const store = new EvidenceStore();
-		let maxSeq = 0;
-		for (const item of items) {
-			const clone: ResearchEvidenceItem = {
-				...item,
-				subQuestionIds: [...item.subQuestionIds],
-			};
-			store.items.push(clone);
-			const match = clone.id.match(/^E(\d+)$/);
-			if (match) {
-				const num = Number(match[1]);
-				if (Number.isFinite(num) && num > maxSeq) maxSeq = num;
-			}
-			if (clone.sourceType === 'vault' && clone.path) {
-				store.vaultByPath.set(normalizePath(clone.path).toLowerCase(), clone);
-				if (typeof clone.score === 'number') {
-					store.vaultEvictionScores.set(clone.id, clone.score);
-				}
-			} else if (clone.sourceType === 'web' && clone.url) {
-				const normUrl = normalizeResearchUrl(clone.url);
-				store.webByUrl.set(normUrl, clone);
-				const domain = clone.domain || extractDomainFromUrl(normUrl);
-				if (domain) {
-					store.domainCounts.set(domain, (store.domainCounts.get(domain) ?? 0) + 1);
-				}
-			}
-		}
-		store.nextSeq = maxSeq + 1;
-		return store;
-	}
-
 	/** 볼트 근거의 교체 비교 점수를 반환합니다. */
 	private getVaultEvictionScore(item: ResearchEvidenceItem): number | undefined {
 		return this.vaultEvictionScores.get(item.id) ?? item.score;
@@ -346,14 +313,6 @@ export class EvidenceStore {
 		if (!existing || existing.extractStatus === 'full') return false;
 		existing.extractStatus = status;
 		return true;
-	}
-
-	/** 특정 근거의 선택 여부를 토글합니다. */
-	public toggleSelection(id: string): boolean {
-		const item = this.items.find((entry) => entry.id === id);
-		if (!item) return false;
-		item.selected = !item.selected;
-		return item.selected;
 	}
 
 	/** 선택된 근거 목록을 반환합니다. */

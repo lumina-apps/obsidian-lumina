@@ -65,7 +65,7 @@ describe('EvidenceStore', () => {
 		).toBeNull();
 	});
 
-	it('marks blocked fallback only when not already full text and supports selection toggle & serialization', () => {
+	it('marks blocked fallback only when not already full text and preserves sequential IDs', () => {
 		const store = new EvidenceStore();
 		store.addWebEvidence(
 			{ title: 'Blocked', url: 'https://paywall.example/a', content: 'snip', extractStatus: 'snippet', subQuestionId: 'q1' },
@@ -74,11 +74,8 @@ describe('EvidenceStore', () => {
 		expect(store.markWebExtractStatus('https://paywall.example/a', 'blocked-fallback')).toBe(true);
 		const arr = store.toArray();
 		expect(arr[0].extractStatus).toBe('blocked-fallback');
-
-		const restored = EvidenceStore.fromArray(arr);
-		expect(restored.toggleSelection(arr[0].id)).toBe(false);
-		expect(restored.getSelected()).toHaveLength(0);
-		const next = restored.addVaultEvidence(
+		expect(store.getSelected()).toHaveLength(1);
+		const next = store.addVaultEvidence(
 			{ title: 'New', path: 'New.md', content: 'body', subQuestionId: 'q1' },
 			10,
 		);

@@ -50,7 +50,7 @@ export class CliDiffModal extends Modal {
 			}
 		}
 
-		let changes: Change[] = [];
+		let changes: Change[];
 		if (this.fileEdit.diff) {
 			changes = [{ value: this.fileEdit.diff, added: false, removed: false, count: 1 }];
 		} else {

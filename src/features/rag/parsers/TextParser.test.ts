@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { TextParser } from './TextParser';
+import { TextParser } from '../../../core/parsers/TextParser';
 
 describe('TextParser', () => {
 	describe('parse', () => {

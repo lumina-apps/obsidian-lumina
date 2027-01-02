@@ -108,11 +108,3 @@ export class RepetitionLoopError extends Error {
 		this.totalChars = match.totalChars;
 	}
 }
-
-/** 주어진 예외가 `RepetitionLoopError`인지 판별합니다. */
-export function isRepetitionLoopError(err: unknown): err is RepetitionLoopError {
-	return (
-		err instanceof RepetitionLoopError ||
-		(err instanceof Error && err.name === 'RepetitionLoopError')
-	);
-}

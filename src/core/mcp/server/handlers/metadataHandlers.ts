@@ -177,7 +177,7 @@ export const queryMetadataHandler = async (
 			if (isMissingA) return sort.dir === 'asc' ? 1 : -1;
 			if (isMissingB) return sort.dir === 'asc' ? -1 : 1;
 
-			let comparison = 0;
+			let comparison: number;
 			if (typeof valA === 'string' && typeof valB === 'string') {
 				comparison = valA.localeCompare(valB);
 			} else {

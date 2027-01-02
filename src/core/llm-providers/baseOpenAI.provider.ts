@@ -156,7 +156,6 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 			);
 		};
 
-		let retriedStructured = false;
 		let outcome: { response: ChatResponse; isRefusal: boolean };
 		try {
 			outcome = await runNonStreamingAttempt(payload);
@@ -176,11 +175,9 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 
 		if (
 			payload.response_format !== undefined &&
-			!retriedStructured &&
 			!outcome.isRefusal &&
 			isEmptyStructuredOutputResponse(outcome.response)
 		) {
-			retriedStructured = true;
 			debugLogger.logWarn(
 				'llm',
 				`${this.type} structured output returned empty content (${options.model}); retrying without response_format`,

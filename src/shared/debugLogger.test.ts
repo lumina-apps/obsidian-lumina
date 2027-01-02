@@ -24,18 +24,6 @@ describe('debugLogger', () => {
 		}
 	});
 
-	it('should support logInfo when enabled', () => {
-		debugLogger.setEnabled(true);
-		debugLogger.logInfo('domain', 'info message');
-		const entries = debugLogger.getEntries();
-		expect(entries).toHaveLength(1);
-		expect(entries[0].type).toBe('system');
-		if (entries[0].type === 'system') {
-			expect(entries[0].event).toBe('info');
-			expect(entries[0].message).toBe('[domain] info message');
-		}
-	});
-
 	it('should always logError even when disabled and log to console.error', () => {
 		const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 		debugLogger.setEnabled(false);

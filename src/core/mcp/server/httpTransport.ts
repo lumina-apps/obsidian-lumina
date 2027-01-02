@@ -118,11 +118,6 @@ export class HttpTransport {
 		this.authToken = authToken;
 	}
 
-	/** 현재 모든 활성 SSE 세션 ID */
-	get sessionIds(): string[] {
-		return Array.from(this.transports.keys());
-	}
-
 	/**
 	 * HTTP 서버를 시작하고 루프백 인터페이스(127.0.0.1 및 가능한 경우 ::1)의 지정된 포트에 바인딩합니다.
 	 * @param mcpServerOrFactory McpServer 인스턴스 또는 새 세션마다 인스턴스를 생성하는 팩토리

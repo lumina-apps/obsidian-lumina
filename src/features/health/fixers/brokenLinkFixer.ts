@@ -168,44 +168,6 @@ function extractSearchQueryFromLink(rawTarget: string): string {
 }
 
 /**
- * 단일 깨진 링크에 대해 로컬 후보 + on-demand RAG(Orama 풀텍스트·시맨틱 벡터) 후보를 조합해 상위 매칭을 반환합니다.
- * 무료 진단 중에는 호출되지 않으며, 사용자가 항목을 열거나 Pro 일괄 매칭을 요청할 때만 실행됩니다.
- */
-export async function findRagCandidatesForBrokenLink(
-	app: App,
-	plugin: LuminaPlugin,
-	issue: BrokenLinkIssue,
-	opts: { excludedPaths?: readonly string[]; maxCandidates?: number } = {},
-): Promise<BrokenLinkCandidate[]> {
-	assertVaultHealthPro();
-	const maxCandidates = opts.maxCandidates ?? 3;
-	const excluded = opts.excludedPaths ? [...opts.excludedPaths] : [];
-	const indexer = plugin.indexer;
-	const oramaDb = indexer?.oramaDb ?? null;
-	const query = extractSearchQueryFromLink(issue.targetLink);
-	const parentPathMap = oramaDb ? buildParentPathMap(indexer) : new Map<string, string>();
-
-	let queryVector: number[] | undefined;
-	if (oramaDb && query.length > 0 && typeof indexer?.embed === 'function') {
-		try {
-			const embeddings = await indexer.embed([query]);
-			queryVector = embeddings?.[0];
-		} catch (err) {
-			debugLogger.logWarn('health', `Broken link vector search fallback: ${String(err)}`);
-		}
-	}
-
-	return resolveCandidatesWithVector(app, issue, {
-		excluded,
-		maxCandidates,
-		oramaDb,
-		parentPathMap,
-		query,
-		queryVector,
-	});
-}
-
-/**
  * 여러 깨진 링크에 대해 질의어를 청크 단위로 배치 임베딩하여 on-demand RAG 대체 후보를 일괄 조회합니다.
  * - `signal` 중단 시 `AbortError`를 던져 남은 API 호출을 즉시 중단합니다.
  * - 진행률 콜백(`onProgress(completed, total)`)을 통해 UI 진행 표시를 지원합니다.

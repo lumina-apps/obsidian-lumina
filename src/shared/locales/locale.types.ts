@@ -107,22 +107,9 @@ export interface TranslationSettingsConnectionsRerankerModel {
   noneSelected: string;
 }
 
-export interface TranslationSettingsConnectionsConnectionStatus {
-  noConnection: string;
-  availableModelsCount: string;
-  localModelsDisabled: string;
-  connectedCountLabel: string;
-  success: string;
-  syncFail: string;
-  mcpDisconnected: string;
-  mcpConnected: string;
-  connected: string;
-}
-
 export interface TranslationSettingsConnections {
   title: string;
   singleLineTitle: string;
-  provider: string;
   language: TranslationSettingsConnectionsLanguage;
   apiKey: TranslationSettingsConnectionsApiKey;
   ragEngine: TranslationSettingsConnectionsRagEngine;
@@ -132,7 +119,6 @@ export interface TranslationSettingsConnections {
   quickActionModel: TranslationSettingsConnectionsQuickActionModel;
   taskModel: TranslationSettingsConnectionsTaskModel;
   rerankerModel: TranslationSettingsConnectionsRerankerModel;
-  connectionStatus: TranslationSettingsConnectionsConnectionStatus;
 }
 
 // MCP
@@ -374,7 +360,6 @@ export interface TranslationSettingsChatContext {
   urlInputPlaceholder: string;
   urlInputPrompt: string;
   urlInputInvalid: string;
-  includeNote: string;
   excludeNote: string;
   activeNoteNone: string;
   activeNoteExcluded: string;
@@ -755,9 +740,7 @@ export interface TranslationSettingsMiscFactoryReset {
 }
 
 export interface TranslationSettingsMiscDonate {
-  name: string;
   desc: string;
-  githubSponsors: string;
   guide: string;
 }
 
@@ -1089,10 +1072,6 @@ export interface TranslationDiscovery {
   indexError: string;
   noActiveFile: string;
   clearFilter: string;
-  orphanBarCount: string;
-  orphanBarZero: string;
-  orphanBarAction: string;
-  orphanBarOpen: string;
   healthBarScore: string;
   healthBarQuick: string;
   healthBarClean: string;
@@ -1199,7 +1178,6 @@ export interface TranslationUiMessages {
   noSearchResults: string;
   unsupportedFileType: string;
   attachFileFailed: string;
-  attachWorkerNotReady: string;
   attachFileEmpty: string;
   attachmentsSkipped: string;
   cliImageNotSupported: string;
@@ -1544,7 +1522,6 @@ export interface TranslationModal {
 export interface TranslationSplitChat {
   title: string;
   commandTitle: string;
-  openTooltip: string;
   newComparison: string;
   historyToggle: string;
   modeSideBySide: string;
@@ -1604,7 +1581,6 @@ export interface TranslationSplitChat {
   historyDeleteFail: string;
   historyRenameSuccess: string;
   historyRenameFail: string;
-  exportReportTitle: string;
   exportReportMode: string;
   exportReportContext: string;
   exportReportModels: string;
@@ -1680,7 +1656,6 @@ export interface TranslationBatchStudioOptions {
   calloutTitleLabel: string;
   calloutTitlePlaceholder: string;
   customPromptPlaceholder: string;
-  outputModeLabel: string;
   outputFmKey: string;
   outputPrepend: string;
   outputAppend: string;
@@ -1704,7 +1679,6 @@ export interface TranslationBatchStudioOptions {
   moveConflictLabel: string;
   moveConflictRename: string;
   moveConflictSkip: string;
-  moveCreateFolderLabel: string;
   moveNoTargetNotice: string;
   moveNoRulesNotice: string;
   moveNoCandidatesNotice: string;
@@ -1712,12 +1686,9 @@ export interface TranslationBatchStudioOptions {
 }
 
 export interface TranslationBatchStudioSample {
-  sectionTitle: string;
-  selectNote: string;
   runSampleBtn: string;
   runningSample: string;
   noTargetNotes: string;
-  sampleResultTitle: string;
   sampleNoChanges: string;
   sampleError: string;
   previewOnlyHint: string;
@@ -1751,7 +1722,6 @@ export interface TranslationBatchStudioExecution {
 }
 
 export interface TranslationBatchStudioQueue {
-  title: string;
   tabAll: string;
   tabStaged: string;
   tabApplied: string;
@@ -1760,7 +1730,6 @@ export interface TranslationBatchStudioQueue {
   tabFailed: string;
   selectAll: string;
   deselectAll: string;
-  emptyQueue: string;
   statusQueued: string;
   statusStaged: string;
   statusApplied: string;
@@ -1771,7 +1740,6 @@ export interface TranslationBatchStudioQueue {
 }
 
 export interface TranslationBatchStudioInspector {
-  title: string;
   emptySelection: string;
   openNoteBtn: string;
   beforeLabel: string;
@@ -1803,9 +1771,6 @@ export interface TranslationBatchStudioInspector {
   undoRejectBtn: string;
   acceptSingleBtn: string;
   acceptAllSelectedBtn: string;
-  appliedBadge: string;
-  rejectedBadge: string;
-  skippedBadge: string;
   errorTitle: string;
   applySuccessSingle: string;
   applySuccessBatch: string;
@@ -1879,7 +1844,6 @@ export interface TranslationBatchStudioOrphans {
   dirToOrphanHint: string;
   loadingRecommendations: string;
   noRecommendations: string;
-  reasonRag: string;
   reasonKeyword: string;
   reasonRagTooltip: string;
   reasonKeywordTooltip: string;
@@ -2121,13 +2085,6 @@ export interface TranslationVoiceNote {
       desc: string;
       autoOption: string;
     };
-    localWhisperModel: {
-      name: string;
-      desc: string;
-      tiny: string;
-      base: string;
-      small: string;
-    };
     localWhisperWebgpu: {
       name: string;
       desc: string;
@@ -2202,7 +2159,6 @@ export interface TranslationVoiceNote {
     noSttAvailable: string;
     noLlmAvailable: string;
     localWhisperMobileUnsupported: string;
-    fileTooLargeDecodeError: string;
     transcribeFailed: string;
     liveCaptionFailed: string;
     recoveredSuccess: string;
@@ -2229,7 +2185,6 @@ export interface TranslationVoiceNote {
     waitingAudioNotice: string;
     desktopOnlyNotice: string;
   };
-  proMaxDurationReachedNotice: string;
   proFileTooLongNotice: string;
   proTemplateNotice: string;
   proSettingNotice: string;
@@ -2282,7 +2237,6 @@ export interface TranslationVoiceNote {
     pendingListTitle: string;
     convertOneBtn: string;
     waitingAudioShort: string;
-    templatePreviewTitle: string;
     previewMeetingSummary: string;
     previewMeetingAgenda: string;
     previewMeetingPoint: string;
@@ -2294,8 +2248,6 @@ export interface TranslationVoiceNote {
     previewJournalNote: string;
     previewJournalReflection: string;
     previewVerbatimBody: string;
-    previewCustomBody: string;
-    previewCustomUnset: string;
     previewCleanSummary: string;
     previewCleanHeading: string;
     previewCleanBody: string;
@@ -2373,7 +2325,6 @@ export interface TranslationProUpgrade {
   trustByok: string;
   trustOffline: string;
   trustAgentMcp: string;
-  otherFeaturesHeading: string;
   includedFeaturesHeading: string;
   featurePreviewHint: string;
   contextBatchBulkAccept: string;
@@ -2426,7 +2377,6 @@ export interface TranslationVaultHealth {
   totalNotesLabel: string;
   ragDisabledHint: string;
   openSideBySideBtn: string;
-  proHealBtn: string;
   proMergeBtn: string;
   proBrokenLinkBtn: string;
   proBrokenLinkTooltip: string;
@@ -2434,7 +2384,6 @@ export interface TranslationVaultHealth {
   proFrontmatterFillBtn: string;
   proFrontmatterFillCustomKeyBtn: string;
   proWeeklyReportBtn: string;
-  phase2ComingNotice: string;
   tagCanonicalLabel: string;
   tagCanonicalHint: string;
   previewDiffBtn: string;
@@ -2526,7 +2475,6 @@ export interface TranslationVaultHealth {
   inboxWatchRuleBtn: string;
   inboxSelectHint: string;
   historyInboxMoveAction: string;
-  settingsToggleBtn: string;
   staleDaysSettingLabel: string;
   staleDaysUnit: string;
   inboxFoldersSettingLabel: string;
@@ -2575,7 +2523,6 @@ export interface TranslationVaultHealth {
   brokenLinkSelectedSummary: string;
   waitingMetadataCache: string;
   inboxSelectAllLabel: string;
-  frontmatterCustomKeyHint: string;
   duplicatesTopLimitHint: string;
 }
 
@@ -2592,7 +2539,6 @@ export interface TranslationSourceCapture {
   inputZoneLabel: string;
   urlPlaceholder: string;
   pickVaultPdfBtn: string;
-  pickVaultPdfPlaceholder: string;
   pickExternalPdfBtn: string;
   pickTemplateBtn: string;
   pickTemplatePlaceholder: string;
@@ -2612,9 +2558,7 @@ export interface TranslationSourceCapture {
   regenerateDraftBtn: string;
   confirmOverwriteDraftPrompt: string;
   confirmOverwriteDraftBtn: string;
-  modelLabel: string;
   modelNoLlm: string;
-  modelNotConfigured: string;
   saveBtn: string;
   appendDailyNoteBtn: string;
   savedLabel: string;
@@ -2860,9 +2804,7 @@ export interface TranslationSourceCapture {
   };
   errors: {
     invalidUrl: string;
-    playlistLater: string;
     playlistEmpty: string;
-    pdfOnly: string;
     unsupportedFileExt: string;
     pdfParseFailed: string;
     emptySources: string;
@@ -2956,7 +2898,6 @@ export interface TranslationDeepResearch {
   };
   vaultFilter: {
     all: string;
-    project: string;
     activeProject: string;
     folder: string;
     changeFolder: string;
@@ -3264,7 +3205,6 @@ export interface TranslationDailyNote {
     subtitle: string;
     tabBriefing: string;
     tabRollup: string;
-    recommendedBadge: string;
     modelLabel: string;
     openSettingsBtn: string;
     noModelBanner: string;

@@ -35,15 +35,6 @@ export function getStringOptArg(args: ToolArguments, key: string): string | unde
 	return typeof val === 'string' ? val : undefined;
 }
 
-/** 로컬 타임존 기준 오늘 날짜(yyyy-MM-dd)를 반환합니다. */
-export function getTodayString(): string {
-	const now = new Date();
-	const year = now.getFullYear();
-	const month = String(now.getMonth() + 1).padStart(2, '0');
-	const day = String(now.getDate()).padStart(2, '0');
-	return `${year}-${month}-${day}`;
-}
-
 /**
  * Obsidian Daily Notes / Periodic Notes 플러그인 설정을 기반으로 데일리 노트 경로를 반환합니다.
  * targetDate가 전달되면 YYYY-MM-DD 형식과 달력 유효성을 검증한 뒤 해당 일자의 노트를 찾고, 생략 시 오늘의 노트를 반환합니다.

@@ -77,11 +77,15 @@ describe('ChatHistoryController & ChatController History Lifecycle', () => {
 		resetChat();
 	});
 
-	it('should resolve historyPath to default chatHistory when setting is empty', () => {
+	it('should resolve historyPath to default chatHistory when setting is empty', async () => {
 		mockPlugin.settings.chat.historyPath = '   ';
 		const historyCtrl = new ChatHistoryController(mockPlugin);
-		const path = historyCtrl.resolveHistoryPath();
-		expect(path).toBe('chatHistory');
+		await historyCtrl.fetchSessions();
+		expect(historyModule.loadSessionsList).toHaveBeenCalledWith(
+			mockPlugin.app,
+			'chatHistory',
+			expect.any(Object),
+		);
 	});
 
 	it('should assign currentSessionId before title generation to prevent race conditions', async () => {

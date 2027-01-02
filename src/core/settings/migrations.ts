@@ -465,12 +465,10 @@ export function migrateLocalInferenceSettings(plugin: LuminaPlugin): boolean {
 	if (misc && misc.hasMigratedWebgpuAuto !== true) {
 		if (connections.localEmbeddingDevice === 'wasm') {
 			connections.localEmbeddingDevice = 'auto';
-			changed = true;
 		}
 		const voiceNote = plugin.settings.voiceNote as unknown as Record<string, unknown> | undefined;
 		if (voiceNote && voiceNote.localWhisperDevice === 'wasm') {
 			voiceNote.localWhisperDevice = 'auto';
-			changed = true;
 		}
 		misc.hasMigratedWebgpuAuto = true;
 		changed = true;

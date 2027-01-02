@@ -315,7 +315,7 @@ export class CodexProvider extends BaseCliAgent {
 
 		// 7. 에러 (error / turn.failed)
 		if (eventType === 'error' || eventType === 'turn.failed') {
-			let errorMsg = '';
+			let errorMsg: string;
 			if (typeof obj.error === 'string') {
 				errorMsg = obj.error;
 			} else if (obj.error && typeof obj.error === 'object') {

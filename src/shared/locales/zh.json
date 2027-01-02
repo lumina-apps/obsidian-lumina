@@ -8,7 +8,6 @@
     "connections": {
       "title": "连接与\n模型设置",
       "singleLineTitle": "连接与模型设置",
-      "provider": "提供商",
       "language": {
         "name": "插件语言",
         "desc": "选择插件的界面语言。",
@@ -86,17 +85,6 @@
         "name": "重排序模型 (可选)",
         "desc": "选择用于重排 RAG 搜索结果以提高上下文相关性的模型（将自动应用于聊天 RAG 和深度研究库搜索）。",
         "noneSelected": "未选择 (禁用)"
-      },
-      "connectionStatus": {
-        "noConnection": "未连接",
-        "availableModelsCount": "{{models}} 个模型可用",
-        "localModelsDisabled": "本地模型已禁用",
-        "connectedCountLabel": "{{provider}}: {{count}} 个模型",
-        "success": "连接成功",
-        "syncFail": "同步失败",
-        "mcpDisconnected": "MCP 已断开",
-        "mcpConnected": "MCP 已连接",
-        "connected": "已连接: {{name}}"
       },
       "localEmbeddingWebgpu": {
         "name": "本地嵌入 WebGPU 加速",
@@ -359,7 +347,6 @@
         "urlInputPlaceholder": "输入网址（例：https://...）",
         "urlInputPrompt": "按 Enter 添加网址",
         "urlInputInvalid": "请输入有效的 http(s) URL。",
-        "includeNote": "包含笔记",
         "excludeNote": "排除笔记",
         "activeNoteNone": "无当前笔记",
         "activeNoteExcluded": "已排除笔记",
@@ -720,9 +707,7 @@
         "success": "✅ 插件设置已重置。"
       },
       "donate": {
-        "name": "捐款与支持",
         "desc": "如果您喜欢 Lumina，欢迎在 GitHub 上点个 Star 支持！",
-        "githubSponsors": "💖 GitHub Sponsors",
         "guide": "📖 使用指南"
       },
       "uiSection": "界面与菜单",
@@ -981,10 +966,6 @@
     "indexError": "RAG 索引过程中发生错误。",
     "noActiveFile": "打开 Markdown 笔记以发现相关笔记。",
     "clearFilter": "清除过滤",
-    "orphanBarCount": "孤立笔记 {{count}} 篇",
-    "orphanBarZero": "孤立笔记 0 篇",
-    "orphanBarAction": "去整理",
-    "orphanBarOpen": "打开",
     "healthBarScore": "库健康 {{score}} 分 · {{count}} 项待整理",
     "healthBarQuick": "库健康 · {{count}} 项问题",
     "healthBarClean": "库健康 · 状态良好",
@@ -1055,7 +1036,6 @@
     "noSearchResults": "没有搜索结果。",
     "unsupportedFileType": "不支持的文件类型：{{ext}}",
     "attachFileFailed": "附加文件失败：{{file}}",
-    "attachWorkerNotReady": "文档解析器工作线程尚未就绪，请稍后重试。",
     "attachFileEmpty": "文件内容为空，未添加附件：{{file}}",
     "attachmentsSkipped": "部分附件无法读取已被跳过：{{files}}",
     "cliImageNotSupported": "CLI 智能体不支持图像分析，仅包含文本上下文。",
@@ -1551,7 +1531,6 @@
   "splitChat": {
     "title": "模型对比",
     "commandTitle": "打开模型对比聊天",
-    "openTooltip": "并排对比多个模型",
     "newComparison": "新建对比",
     "historyToggle": "对比历史",
     "modeSideBySide": "并排对比",
@@ -1611,7 +1590,6 @@
     "historyDeleteFail": "删除对比记录失败。",
     "historyRenameSuccess": "对比记录已重命名。",
     "historyRenameFail": "重命名对比记录失败。",
-    "exportReportTitle": "模型对比报告",
     "exportReportMode": "模式",
     "exportReportContext": "上下文",
     "exportReportModels": "模型",
@@ -1686,7 +1664,6 @@
       "calloutTitleLabel": "标注块标题",
       "calloutTitlePlaceholder": "摘要",
       "customPromptPlaceholder": "输入对每篇笔记的处理指令... 例如：提取 3 条核心待办事项。",
-      "outputModeLabel": "写入方式",
       "outputFmKey": "保存到 Frontmatter 键",
       "outputPrepend": "插入到正文顶部",
       "outputAppend": "追加到正文末尾",
@@ -1710,7 +1687,6 @@
       "moveConflictLabel": "同名文件冲突时",
       "moveConflictRename": "保留两者（追加编号）",
       "moveConflictSkip": "跳过移动",
-      "moveCreateFolderLabel": "目标文件夹不存在时自动创建",
       "moveNoTargetNotice": "请指定目标文件夹。",
       "moveNoRulesNotice": "请至少添加一条标签规则或设置未匹配默认文件夹。",
       "moveNoCandidatesNotice": "请至少添加一个用于 AI 分类的候选文件夹。",
@@ -1720,12 +1696,9 @@
       "strictVaultTagsHint": "仅从库中已有的标签中选择，避免生成虚构标签。"
     },
     "sample": {
-      "sectionTitle": "单篇样本测试",
-      "selectNote": "选择测试笔记",
       "runSampleBtn": "预览 1 篇",
       "runningSample": "测试中...",
       "noTargetNotes": "没有符合条件的笔记。",
-      "sampleResultTitle": "样本结果",
       "sampleNoChanges": "此笔记无需修改。",
       "sampleError": "样本测试失败: {{error}}",
       "previewOnlyHint": "仅在内存中预览 1 篇效果，不会修改原文件"
@@ -1757,7 +1730,6 @@
       "confirmClearResults": "仍有 {{count}} 个未完成项。确定关闭此结果列表吗？"
     },
     "queue": {
-      "title": "任务队列",
       "tabAll": "全部",
       "tabStaged": "待审核",
       "tabApplied": "已应用",
@@ -1765,7 +1737,6 @@
       "tabFailed": "失败",
       "selectAll": "全选",
       "deselectAll": "取消全选",
-      "emptyQueue": "请在上方配置目标与选项后点击“开始批量处理”。",
       "statusQueued": "排队中",
       "statusStaged": "待审核",
       "statusApplied": "已应用",
@@ -1776,7 +1747,6 @@
       "tabRejected": "已拒绝"
     },
     "inspector": {
-      "title": "变更对比审查",
       "emptySelection": "从左侧队列中选择一篇笔记以查看并编辑建议的修改。",
       "openNoteBtn": "打开原笔记",
       "beforeLabel": "修改前",
@@ -1790,9 +1760,6 @@
       "undoRejectBtn": "撤销拒绝",
       "acceptSingleBtn": "应用并下一篇",
       "acceptAllSelectedBtn": "批量应用已选 ({{count}})",
-      "appliedBadge": "已应用到笔记",
-      "rejectedBadge": "已拒绝",
-      "skippedBadge": "已跳过 (无变更)",
       "errorTitle": "处理错误",
       "applySuccessSingle": "已将变更应用到 {{name}}。",
       "applySuccessBatch": "已将变更批量应用到 {{count}} 篇笔记。",
@@ -1979,7 +1946,6 @@
       "dirToOrphanHint": "将修改目标笔记：插入 [[{{orphan}}]]（为本笔记创建反向链接）。",
       "loadingRecommendations": "正在查找相关笔记...",
       "noRecommendations": "未找到相关推荐笔记。",
-      "reasonRag": "语义",
       "reasonKeyword": "关键词",
       "reasonRagTooltip": "RAG 语义相似度 {{score}}%",
       "reasonKeywordTooltip": "标题、标签和文件夹关键词相似度 {{score}}%",
@@ -2080,13 +2046,6 @@
         "desc": "用于校对与结构化笔记的已连接 LLM（默认自动跟随当前会话/任务模型）。",
         "autoOption": "自动（当前会话 / 任务模型）"
       },
-      "localWhisperModel": {
-        "name": "本地 Whisper 模型",
-        "desc": "离线运行或未配置云端 STT 密钥时使用的本地模型（仅限桌面端）。",
-        "tiny": "whisper-tiny（最快，多语言）",
-        "base": "whisper-base（均衡）",
-        "small": "whisper-small（更高准确率）"
-      },
       "localWhisperNotice": "离线回退使用本地 whisper-small 模型（无需 API 密钥，CPU 环境下较慢）。本地 Whisper 不支持自动语言检测，如使用与界面不同的语言请在语音工作室中选择语音语言。如需更快更准的多语言识别，建议连接 OpenAI、Groq 或 Gemini。",
       "autoWikiLink": {
         "name": "自动双链 ([[...]])",
@@ -2182,7 +2141,6 @@
       "noSttAvailable": "没有可用的 STT 引擎。请连接 OpenAI、Groq、Gemini 或使用桌面端本地 Whisper。",
       "noLlmAvailable": "未配置可用于整理笔记的已验证 LLM，已直接插入原始转录文本。",
       "localWhisperMobileUnsupported": "本地 Whisper 仅支持桌面端。移动端请连接 OpenAI、Groq 或 Gemini。",
-      "fileTooLargeDecodeError": "音频文件解码分段失败。",
       "transcribeFailed": "语音笔记处理失败: {{error}}",
       "recoveredSuccess": "已恢复并转换未完成的录音。",
       "createdNote": "已创建语音笔记: {{path}}",
@@ -2209,7 +2167,6 @@
       "waitingAudioNotice": "音频文件仍在同步中，请稍后重试。",
       "desktopOnlyNotice": "待处理语音笔记转换仅支持在桌面端执行。"
     },
-    "proMaxDurationReachedNotice": "已达到免费版 5 分钟录音上限，正在保存当前听写内容。",
     "proFileTooLongNotice": "转换超过 5 分钟的音频文件需要 Lumina Pro。",
     "proTemplateNotice": "会议纪要 / 课堂笔记和自定义 (.md) 模板为 Lumina Pro 功能。免费版支持逐字听写、精简整理和日记。",
     "proSettingNotice": "自动双向链接和自定义词库为 Lumina Pro 功能。",
@@ -2265,7 +2222,6 @@
       "pendingListTitle": "待处理的移动端录音",
       "convertOneBtn": "转换",
       "waitingAudioShort": "等待音频同步...",
-      "templatePreviewTitle": "输出结构预览",
       "previewMeetingSummary": "用 2–4 条精炼要点总结会议结论。",
       "previewMeetingAgenda": "讨论议题",
       "previewMeetingPoint": "关键背景、依据、数据与专有名词。",
@@ -2277,8 +2233,6 @@
       "previewJournalNote": "随手记录与观察",
       "previewJournalReflection": "个人思考与复盘",
       "previewVerbatimBody": "不作摘要，仅去除口头禅、修正标点与专有名词的完整转录文本。",
-      "previewCustomBody": "严格按照您的自定义 Markdown 模板格式进行整理。",
-      "previewCustomUnset": "请在「工作流 → 语音转笔记」设置中配置自定义 Markdown 模板路径。",
       "previewCleanSummary": "用 1–3 条要点概括核心内容。",
       "previewCleanHeading": "结构化笔记",
       "previewCleanBody": "修正错别字，并以清晰标题和简洁要点呈现。",
@@ -2375,7 +2329,6 @@
     "trustByok": "继续使用自有 API Key 与本地模型",
     "trustOffline": "支持离线使用（30 天缓存）",
     "trustAgentMcp": "在 AI 聊天中直接运行 Pro 功能 · 支持外部 AI（MCP）连接",
-    "otherFeaturesHeading": "Lumina Pro 同时解锁",
     "includedFeaturesHeading": "Lumina Pro 包含的功能 ({{count}})",
     "featurePreviewHint": "点击查看详情",
     "contextBatchBulkAccept": "在 Batch Studio Pro 中一键批量应用待确认的 {{count}} 篇笔记。",
@@ -2418,13 +2371,11 @@
     "totalNotesLabel": "{{count}} 篇 Markdown 笔记",
     "ragDisabledHint": "启用 RAG 索引后即可自动检测语义重复笔记。",
     "openSideBySideBtn": "并排打开",
-    "proHealBtn": "使用 Pro 修复",
     "proMergeBtn": "AI 智能合并",
     "proBrokenLinkBtn": "用 RAG 搜索 {{count}} 项无候选链接",
     "proTagNormalizeBtn": "批量规范化所选标签组",
     "proFrontmatterFillBtn": "在批处理工作室补全",
     "proWeeklyReportBtn": "生成 AI 整理报告",
-    "phase2ComingNotice": "该 Pro 自动修复工作流将在下一阶段启用。",
     "tagCanonicalLabel": "标准标签",
     "previewDiffBtn": "预览 Diff",
     "tagApplyDone": "已规范化 {{count}} 篇笔记中的标签。",
@@ -2503,7 +2454,6 @@
     "mergeRollbackPartialError": "合并失败（{{reason}}），仅恢复 {{restored}}/{{total}} 个文件，请手动检查。",
     "mergeTooLargeError": "两篇笔记正文总长度超过安全上限（{{max}} 字符），无法合并。",
     "mergeTruncatedError": "AI 合并输出因模型 Token 上限被截断，为防止数据丢失已取消合并。",
-    "settingsToggleBtn": "扫描设置",
     "staleDaysSettingLabel": "闲置阈值",
     "staleDaysUnit": "天",
     "inboxFoldersSettingLabel": "Inbox 文件夹",
@@ -2533,7 +2483,6 @@
     "brokenLinkSelectedSummary": "已选择 {{links}} 个链接 · 影响 {{files}} 个文件",
     "waitingMetadataCache": "正在等待 Obsidian 链接索引加载完成...",
     "inboxSelectAllLabel": "全选收件箱笔记 ({{selected}}/{{total}})",
-    "frontmatterCustomKeyHint": "自定义键（{{keys}}）可通过自定义提示词配方（frontmatter-key 模式）逐项填充。",
     "duplicatesTopLimitHint": "已检测到 {{total}} 组，当前仅显示相似度最高的前 {{shown}} 组。",
     "proBrokenLinkTooltip": "针对尚无候选的失效链接，通过 RAG 按笔记语义搜索替代候选。",
     "brokenLinkOpenFixCountBtn": "批量修复 ({{count}})",
@@ -2577,7 +2526,6 @@
     "inputZoneLabel": "来源 URL 或 PDF 拖放区域",
     "urlPlaceholder": "粘贴 YouTube 或网页 URL（每行一个）...",
     "pickVaultPdfBtn": "库中文档",
-    "pickVaultPdfPlaceholder": "选择库中的 PDF 文件...",
     "pickExternalPdfBtn": "上传文件",
     "queueHeading": "来源 ({{count}})",
     "statusPrefetching": "正在获取元数据...",
@@ -2712,8 +2660,6 @@
     },
     "errors": {
       "invalidUrl": "请输入有效的 http(s) URL。",
-      "playlistLater": "即将推出的更新将支持 YouTube 播放列表。请粘贴单个视频 URL。",
-      "pdfOnly": "此步骤仅支持 PDF 文件。",
       "pdfParseFailed": "无法读取此 PDF 的元数据。",
       "emptySources": "请先至少添加一个来源。",
       "emptyExtractedText": "未能从「{{title}}」提取到有效内容。",
@@ -2835,9 +2781,7 @@
     "waitPrefetchHint": "正在获取来源元数据...",
     "moveUpLabel": "上移",
     "moveDownLabel": "下移",
-    "modelLabel": "使用模型",
     "modelNoLlm": "不使用 LLM（免费）",
-    "modelNotConfigured": "未配置",
     "saveRemainingBtn": "保存其余 ({{count}})",
     "allSavedLabel": "已全部保存",
     "updateSavedBtn": "更新笔记",
@@ -2946,7 +2890,6 @@
     },
     "vaultFilter": {
       "all": "整个仓库",
-      "project": "当前项目",
       "folder": "指定文件夹…",
       "activeProject": "当前项目 ({{name}})",
       "changeFolder": "更改文件夹…"
@@ -3292,7 +3235,6 @@
       "subtitle": "用 AI 整理今日简报与周期回顾。",
       "tabBriefing": "简报 / 总结",
       "tabRollup": "周期回顾",
-      "recommendedBadge": "推荐",
       "modelLabel": "模型",
       "openSettingsBtn": "打开设置",
       "noModelBanner": "尚未配置已验证的 API 或本地 LLM 模型。请先在设置中配置服务商。"
