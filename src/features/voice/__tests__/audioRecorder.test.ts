@@ -363,6 +363,115 @@ describe('VoiceAudioRecorder', () => {
 		expect(onInterrupted).toHaveBeenCalledTimes(1);
 		expect(removeTrackListenerMock).toHaveBeenCalledWith('ended', expect.any(Function));
 	});
+
+	it('트랙 ended 이후 resume()은 false를 반환하고 경과 시간을 올리지 않으며, 지연 도착 청크를 즉시 백업한다', async () => {
+		vi.useFakeTimers();
+		try {
+			vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(25);
+			vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+
+			const endedHolder: { cb: (() => void) | null } = { cb: null };
+			const mockTrack = {
+				readyState: 'live' as MediaStreamTrackState,
+				stop: vi.fn(),
+				addEventListener: vi.fn((event: string, cb: () => void) => {
+					if (event === 'ended') endedHolder.cb = cb;
+				}),
+				removeEventListener: vi.fn(),
+			};
+			Object.defineProperty(navigator, 'mediaDevices', {
+				configurable: true,
+				value: {
+					getUserMedia: vi.fn().mockResolvedValue({
+						getTracks: () => [mockTrack],
+					}),
+				},
+			});
+
+			const recorderHolder: {
+				current: {
+					ondataavailable: ((ev: { data: Blob }) => void) | null;
+					state: 'inactive' | 'recording' | 'paused';
+				} | null;
+			} = { current: null };
+			const BaseRecorder = globalThis.MediaRecorder;
+			class CapturingRecorder extends BaseRecorder {
+				constructor(stream: MediaStream, opts?: MediaRecorderOptions) {
+					super(stream, opts);
+					recorderHolder.current = this as unknown as {
+						ondataavailable: ((ev: { data: Blob }) => void) | null;
+						state: 'inactive' | 'recording' | 'paused';
+					};
+				}
+			}
+			vi.stubGlobal('MediaRecorder', CapturingRecorder);
+
+			const onElapsed = vi.fn();
+			const onBackupTick = vi.fn();
+			const onInterrupted = vi.fn();
+			const recorder = new VoiceAudioRecorder({ onElapsed, onBackupTick, onInterrupted });
+
+			await recorder.start();
+			const initialBackups = onBackupTick.mock.calls.length;
+
+			// 트랙 종료 시뮬레이션
+			mockTrack.readyState = 'ended';
+			if (recorderHolder.current) {
+				recorderHolder.current.state = 'inactive';
+			}
+			endedHolder.cb?.();
+			expect(onInterrupted).toHaveBeenCalledTimes(1);
+			const backupsAfterEnd = onBackupTick.mock.calls.length;
+			expect(backupsAfterEnd).toBeGreaterThan(initialBackups);
+
+			// 트랙 종료 직후 비동기 도착한 마지막 청크 즉시 백업 확인
+			recorderHolder.current?.ondataavailable?.({
+				data: new Blob([new Uint8Array([9, 9, 9])], { type: 'audio/webm' }),
+			});
+			expect(onBackupTick).toHaveBeenCalledTimes(backupsAfterEnd + 1);
+
+			// 재개 시도 -> false 반환 + 타이머 미증가
+			const resumed = recorder.resume();
+			expect(resumed).toBe(false);
+			await vi.advanceTimersByTimeAsync(3000);
+			expect(onElapsed).not.toHaveBeenCalled();
+
+			await recorder.stop();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('정상 resume() 시 AudioContext가 suspended 상태면 resume()을 호출해 파형/VAD를 복구한다', async () => {
+		vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(29);
+		vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+
+		const resumeMock = vi.fn().mockResolvedValue(undefined);
+		const BaseAudioCtx = window.AudioContext;
+		class ResumableAudioContext extends BaseAudioCtx {
+			state: AudioContextState = 'running';
+			resume = resumeMock;
+		}
+		let ctxInstance: ResumableAudioContext | null = null;
+		class TrackingAudioContext extends ResumableAudioContext {
+			constructor() {
+				super();
+				ctxInstance = this;
+			}
+		}
+		vi.stubGlobal('AudioContext', TrackingAudioContext);
+
+		const recorder = new VoiceAudioRecorder({ onSpeechChunk: vi.fn() });
+		await recorder.start();
+		recorder.pause();
+		if (ctxInstance) {
+			(ctxInstance as { state: AudioContextState }).state = 'suspended';
+		}
+
+		expect(recorder.resume()).toBe(true);
+		expect(resumeMock).toHaveBeenCalledTimes(1);
+		recorder.cancel();
+	});
 });
 
 describe('audioRecoveryStore - iOS IndexedDB ArrayBuffer 직렬화', () => {

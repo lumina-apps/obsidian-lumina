@@ -18,10 +18,66 @@ export const DEFAULT_SILENCE_RMS_THRESHOLD = 0.008;
 /** OfflineAudioContext 대신 단일 패스 리샘플링으로 전환하는 장시간 오디오 임계치(초) */
 const DIRECT_RESAMPLE_DESKTOP_SEC = 300;
 const DIRECT_RESAMPLE_MOBILE_SEC = 120;
-/** 모바일 환경에서 <audio> 메타데이터 실패 시 전체 디코딩 폴백을 차단하는 최대 파일 크기 (25MB) */
+/** 모바일에서 <audio> 메타데이터 실패 시 전체 디코딩 폴백을 차단하는 최대 파일 크기 (25MB) */
 export const MOBILE_DURATION_DECODE_MAX_BYTES = 25 * 1024 * 1024;
 /** <audio> 메타데이터 기반 재생 길이 측정 타임아웃(ms) */
 export const AUDIO_METADATA_TIMEOUT_MS = 2000;
+
+/** 모바일 환경에서 OOM 방지를 위해 대용량 오디오 분할을 차단할 때 발생하는 전용 오류 */
+export class MobileAudioSplitLimitError extends Error {
+	readonly code = 'MOBILE_AUDIO_SPLIT_LIMIT' as const;
+
+	constructor(message = 'Audio file is too large to decode and split safely on mobile.') {
+		super(message);
+		this.name = 'MobileAudioSplitLimitError';
+	}
+}
+
+/**
+ * MIME 타입 또는 파일 확장자 기준으로 손실/압축 오디오 포맷 여부를 판별합니다.
+ * 압축 오디오는 디코딩 시 PCM 버퍼가 10~50배 이상 팽창할 수 있습니다.
+ */
+export function isCompressedAudioBlob(
+	blob: { type?: string },
+	filename: string = '',
+): boolean {
+	const mime = (blob.type || '').toLowerCase();
+	if (
+		mime.includes('mpeg') ||
+		mime.includes('mp3') ||
+		mime.includes('mp4') ||
+		mime.includes('m4a') ||
+		mime.includes('aac') ||
+		mime.includes('ogg') ||
+		mime.includes('webm') ||
+		mime.includes('opus')
+	) {
+		return true;
+	}
+	const lowerName = filename.toLowerCase();
+	return /\.(mp3|m4a|aac|ogg|webm|opus|mp4)$/.test(lowerName);
+}
+
+/**
+ * 모바일 환경에서 API 분할 디코딩(decodeAudioData)을 수행할 경우 OOM 위험이 있는지 판별합니다.
+ * - 데스크톱이거나 엔진 직접 전송 상한(`maxDirectBytes`) 이하이면 항상 `false`
+ * - 모바일에서 분할이 필요한 경우: 압축 오디오는 항상 차단(`true`), 비압축 오디오는 25MB 초과 시 차단
+ */
+export function exceedsMobileAudioSplitLimit(
+	sizeBytes: number,
+	mimeType: string,
+	filename: string,
+	maxDirectBytes: number = DEFAULT_MAX_API_AUDIO_BYTES,
+): boolean {
+	const isMobile = typeof Platform !== 'undefined' && Boolean(Platform?.isMobile);
+	if (!isMobile || sizeBytes <= maxDirectBytes) {
+		return false;
+	}
+	if (isCompressedAudioBlob({ type: mimeType }, filename)) {
+		return true;
+	}
+	return sizeBytes > MOBILE_DURATION_DECODE_MAX_BYTES;
+}
 
 /** 분할된 오디오 청크 정보 */
 export interface AudioSplitChunk {
@@ -468,6 +524,10 @@ export async function splitAudioBlobForApi(
 		];
 	}
 
+	if (exceedsMobileAudioSplitLimit(blob.size, blob.type, filename, maxBytes)) {
+		throw new MobileAudioSplitLimitError();
+	}
+
 	const AudioCtx =
 		typeof AudioContext !== 'undefined'
 			? AudioContext
@@ -481,8 +541,10 @@ export async function splitAudioBlobForApi(
 
 	const ctx = new AudioCtx();
 	try {
-		const arrayBuf = await blob.arrayBuffer();
+		let arrayBuf: ArrayBuffer | null = await blob.arrayBuffer();
 		const audioBuffer = await ctx.decodeAudioData(arrayBuf);
+		// 디코딩 직후 원본 바이트 버퍼 참조를 해제해 피크 메모리 점유 완화
+		arrayBuf = null;
 		if (audioBuffer.length === 0 || audioBuffer.numberOfChannels <= 0) {
 			return [];
 		}

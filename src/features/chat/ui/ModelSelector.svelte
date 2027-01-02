@@ -3,10 +3,17 @@
 	import { tStore } from "../../../shared/locales/index";
 	import type { LLMProviderConfig, FavoriteModel } from "../../../shared/types/settings.types";
 	import { stripProviderSuffix, type FlattenedModel } from "../../../shared/utils/modelUtils";
-	import { clickOutside, iconAction } from "../../../shared/utils/domUtils";
+	import {
+		clickOutside,
+		iconAction,
+		readObsidianKeyboardHeight,
+	} from "../../../shared/utils/domUtils";
 	import { useKeyboardListNav } from "./composables/useKeyboardListNav.svelte";
 	import { getAllModels, filterModels, findSelectedModel } from "./composables/useModelList";
-	import { computeDesktopModelDropdownStyle } from "./utils/modelSelectorPosition";
+	import {
+		computeDesktopModelDropdownStyle,
+		computeMobileModelDropdownStyle,
+	} from "./utils/modelSelectorPosition";
 	import ModelListItems from "./components/ModelListItems.svelte";
 
 	// ═══════════════════════════════════════════════════════════════════════════
@@ -37,8 +44,28 @@
 	let searchQuery = $state("");
 	let dropdownStyle = $state<string | undefined>(undefined);
 	let containerEl: HTMLDivElement | null = $state(null);
+	let dropdownEl: HTMLDivElement | null = $state(null);
 	let inputEl: HTMLInputElement | null = $state(null);
 	let listEl: HTMLDivElement | null = $state(null);
+
+	/**
+	 * 모바일에서 container-type / transform 조상의 containing block 영향을 받지 않도록
+	 * 드롭다운을 document.body 직속으로 이동시키는 포털 액션
+	 */
+	function portalToBodyOnMobile(node: HTMLElement) {
+		if (!Platform.isMobile) {
+			return {};
+		}
+		const targetDoc = node.ownerDocument ?? (typeof document !== "undefined" ? document : null);
+		if (targetDoc?.body) {
+			targetDoc.body.appendChild(node);
+		}
+		return {
+			destroy() {
+				node.remove();
+			},
+		};
+	}
 
 	const allModels = $derived(getAllModels(providers, favoriteModels));
 	const hasFavorites = $derived(allModels.some((m) => m.isFavorite));
@@ -88,21 +115,24 @@
 		const hostRect = hostEl ? hostEl.getBoundingClientRect() : null;
 
 		if (Platform.isMobile) {
-			const offsetTop = hostRect ? rect.bottom - hostRect.top : rect.bottom;
-			const top = offsetTop > 0 ? Math.round(offsetTop + 4) : 56;
-			const viewportW = typeof window !== "undefined" ? window.innerWidth : 390;
-			const boundW = hostRect && hostRect.width > 0 ? hostRect.width : viewportW;
-			if (viewportW > 600 && boundW > 384) {
-				// 태블릿 등 넓은 컨테이너에서는 트리거 좌/우 기준 360px 앵커 팝오버로 표시 (컨테이너 상대 좌표 보정)
-				const dropdownW = Math.min(360, boundW - 24);
-				const relLeft = hostRect ? rect.left - hostRect.left : rect.left;
-				const relRight = hostRect ? rect.right - hostRect.left : rect.right;
-				const rawLeft = dropdownAlign === "left" ? relLeft : relRight - dropdownW;
-				const clampedLeft = Math.max(12, Math.min(rawLeft, boundW - dropdownW - 12));
-				dropdownStyle = `top: ${top}px; left: ${Math.round(clampedLeft)}px; right: auto; width: ${dropdownW}px; max-width: calc(100% - 24px);`;
-			} else {
-				dropdownStyle = `top: ${top}px;`;
-			}
+			const vv = typeof window !== "undefined" ? window.visualViewport : null;
+			const viewportWidth =
+				vv?.width && vv.width > 0
+					? vv.width
+					: typeof window !== "undefined"
+						? window.innerWidth
+						: 390;
+			const viewportHeight = typeof window !== "undefined" ? window.innerHeight : 844;
+			dropdownStyle = computeMobileModelDropdownStyle({
+				triggerRect: rect,
+				hostRect,
+				dropdownAlign,
+				viewportWidth,
+				viewportHeight,
+				visualViewportTop: vv?.offsetTop,
+				visualViewportBottom: vv ? vv.offsetTop + vv.height : undefined,
+				keyboardHeight: readObsidianKeyboardHeight(),
+			});
 		} else {
 			dropdownStyle = computeDesktopModelDropdownStyle({
 				triggerRect: rect,
@@ -128,12 +158,31 @@
 		}
 	}
 
-	// 드롭다운이 열린 상태에서 사이드바/창 크기 변경 시 위치를 재계산
+	// 드롭다운이 열린 상태에서 사이드바/창 크기·스크롤·모바일 키보드 변경 시 위치를 재계산
 	$effect(() => {
 		if (!isOpen || !containerEl) return;
 		const hostEl = containerEl.closest('.lumina-chat, .lumina-split-root') as HTMLElement | null;
 		const handleResize = () => updateDropdownStyle();
+		const handleScroll = (ev: Event) => {
+			const target = ev.target;
+			if (dropdownEl && target instanceof Node && dropdownEl.contains(target)) return;
+			updateDropdownStyle();
+		};
+		const isMobile = Boolean(Platform.isMobile);
+		const vv = isMobile && typeof window !== "undefined" ? window.visualViewport : null;
+		const settleTimers: number[] = [];
+
 		window.addEventListener("resize", handleResize);
+		if (isMobile) {
+			window.addEventListener("scroll", handleScroll, true);
+			vv?.addEventListener("resize", handleResize);
+			vv?.addEventListener("scroll", handleResize);
+			// 모바일 가상 키보드 애니메이션 직후 위치를 재보정하기 위한 단발성 타이머
+			settleTimers.push(
+				window.setTimeout(handleResize, 120),
+				window.setTimeout(handleResize, 320),
+			);
+		}
 
 		let resizeObserver: ResizeObserver | null = null;
 		if (hostEl && typeof ResizeObserver !== "undefined") {
@@ -143,6 +192,14 @@
 
 		return () => {
 			window.removeEventListener("resize", handleResize);
+			if (isMobile) {
+				window.removeEventListener("scroll", handleScroll, true);
+				vv?.removeEventListener("resize", handleResize);
+				vv?.removeEventListener("scroll", handleResize);
+				for (const timerId of settleTimers) {
+					window.clearTimeout(timerId);
+				}
+			}
 			resizeObserver?.disconnect();
 		};
 	});
@@ -204,6 +261,8 @@
 			class="lumina-popup-selector lumina-model-selector__dropdown"
 			class:lumina-model-selector__dropdown--left={dropdownAlign === "left"}
 			style={dropdownStyle}
+			bind:this={dropdownEl}
+			use:portalToBodyOnMobile
 			use:clickOutside={closeDropdown}
 		>
 			<div class="lumina-model-selector__search-wrap">
@@ -311,6 +370,13 @@
 		right: 12px;
 		width: auto;
 		max-width: none;
+		z-index: 9999;
+		margin-bottom: 0;
+	}
+
+	:global(body.is-mobile) .lumina-model-selector__dropdown .lumina-popup-selector__list {
+		flex: 1;
+		min-height: 0;
 	}
 
 	.lumina-model-selector__search-wrap {

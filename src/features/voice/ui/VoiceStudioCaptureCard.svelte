@@ -183,6 +183,12 @@
 				</span>
 			</div>
 
+			{#if voiceState.status === "paused" && voiceState.recordingInterrupted}
+				<div class="lumina-vs-limit-note is-warning" role="alert">
+					{$tStore("voiceNote.recorder.interruptedBanner")}
+				</div>
+			{/if}
+
 			{#if isFreeLimitWarning}
 				<div class="lumina-vs-limit-note is-warning">
 					{$tStore("voiceNote.recorder.freeLimitWarningBadge", { sec: freeRemainingSec })}
@@ -203,7 +209,7 @@
 						<span class="lumina-vs-btn__icon" use:icon={"pause"} aria-hidden="true"></span>
 						<span>{$tStore("common.pause")}</span>
 					</button>
-				{:else}
+				{:else if !voiceState.recordingInterrupted}
 					<button
 						type="button"
 						class="lumina-vs-btn"

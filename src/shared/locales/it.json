@@ -2139,7 +2139,8 @@
       "discardRecoverBtn": "Scarta",
       "freeLimitWarningBadge": "{{sec}}s rimanenti nel limite gratuito — l’audio completo resta salvato",
       "freeLimitExtendedBadge": "Limite di 5 min superato — registrazione completa sicura (primi 5 min trascritti)",
-      "liveSttErrorBanner": "Errore sottotitoli in tempo reale (la registrazione continua al sicuro): {{error}}"
+      "liveSttErrorBanner": "Errore sottotitoli in tempo reale (la registrazione continua al sicuro): {{error}}",
+      "interruptedBanner": "Microfono disconnesso — salva per conservare la registrazione."
     },
     "progress": {
       "stepStopping": "Arresto registrazione e preparazione audio...",
@@ -2186,7 +2187,10 @@
       "audioSaved": "Audio salvato: {{path}}",
       "customTemplateFallback": "Modello personalizzato non configurato o non trovato ({{path}}). Uso di Nota pulita.",
       "liveCaptionFailed": "Errore di trascrizione in tempo reale (la registrazione continua al sicuro): {{error}}",
-      "sessionAlreadyActive": "Una registrazione vocale o trascrizione è già in corso."
+      "sessionAlreadyActive": "Una registrazione vocale o trascrizione è già in corso.",
+      "recordingInterrupted": "Registrazione in pausa perché il microfono è stato disconnesso (blocco schermo, chiamata o cambio app). Salva o annulla per continuare.",
+      "mobileAudioTooLargeForSplit": "Questo file audio è troppo grande per essere diviso in sicurezza su mobile. Salvalo nel vault e trascrivilo su desktop.",
+      "mobileLargeAudioDeferred": "File audio troppo grande per la divisione su mobile — messo in coda per la trascrizione su desktop."
     },
     "deferred": {
       "calloutPending": "Nota vocale in attesa di trascrizione (sincronizza ed elabora sul desktop)",

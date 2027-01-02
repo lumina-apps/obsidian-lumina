@@ -26,6 +26,8 @@ export interface ISttEngine {
 	readonly id: string;
 	/** 사용자 표시용 엔진 레이블 */
 	readonly label: string;
+	/** 청크 분할 없이 원본 파일을 직접 전송할 수 있는 최대 바이트 수 */
+	readonly maxDirectAudioBytes?: number;
 	/** 오디오 Blob을 텍스트 및 타임스탬프 세그먼트로 전사 */
 	transcribe(
 		blob: Blob,

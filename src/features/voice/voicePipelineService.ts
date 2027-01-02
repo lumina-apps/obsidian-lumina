@@ -23,9 +23,12 @@ import type {
 } from '../../shared/types/voice.types';
 import { requestProUpgrade } from '../../shared/utils/proUpgradeModal';
 import {
+	DEFAULT_MAX_API_AUDIO_BYTES,
+	isCompressedAudioBlob,
 	measureAudioBlobDurationSec,
 	MOBILE_DURATION_DECODE_MAX_BYTES,
 	splitAudioBlobForApi,
+	type AudioSplitChunk,
 } from './audio/audioChunker';
 import {
 	countPotentialVaultWikiLinks,
@@ -76,20 +79,6 @@ const FREE_FALLBACK_COMPRESSED_MAX_BYTES = 10 * 1024 * 1024;
 const FREE_FALLBACK_UNCOMPRESSED_MAX_BYTES = MOBILE_DURATION_DECODE_MAX_BYTES;
 /** 무료 5분 자동 종료 시 1초 타이머 지터 및 MediaRecorder 종료 지연을 흡수하는 허용 오차 (초) */
 export const FREE_VOICE_DURATION_TOLERANCE_SEC = 2;
-
-function isCompressedAudioBlob(blob: Blob): boolean {
-	const mime = (blob.type || '').toLowerCase();
-	return (
-		mime.includes('mpeg') ||
-		mime.includes('mp3') ||
-		mime.includes('mp4') ||
-		mime.includes('m4a') ||
-		mime.includes('aac') ||
-		mime.includes('ogg') ||
-		mime.includes('webm') ||
-		mime.includes('opus')
-	);
-}
 
 /**
  * 무료(Freemium) 사용자의 오디오 파일 길이가 허용 상한(`FREE_MAX_VOICE_DURATION_SEC` + 종료 지연 허용 오차) 이내인지 검사합니다.
@@ -198,7 +187,8 @@ export async function transcribeAndFormatAudio(params: {
 		}
 
 		const engine = params.getOrCreateSttEngine(prefs);
-		const chunks = await splitAudioBlobForApi(params.blob, params.filename);
+		const maxApiBytes = engine.maxDirectAudioBytes ?? DEFAULT_MAX_API_AUDIO_BYTES;
+		const chunks = await splitAudioBlobForApi(params.blob, params.filename, maxApiBytes);
 		if (chunks.length === 0) {
 			return null;
 		}
@@ -209,34 +199,42 @@ export async function transcribeAndFormatAudio(params: {
 			.filter(Boolean)
 			.join(', ');
 
+		const pendingChunks: Array<AudioSplitChunk | null> = [...chunks];
+		const totalChunks = pendingChunks.length;
 		const allResults: SttTranscriptionResult[] = [];
-		for (let i = 0; i < chunks.length; i++) {
+		for (let i = 0; i < totalChunks; i++) {
 			if (signal?.aborted || params.isDestroyed()) return null;
-			if (chunks.length > 1 && !params.silent) {
+			if (totalChunks > 1 && !params.silent) {
 				patchVoiceState({
 					progressDetail: t('voiceNote.progress.chunkProgress', {
 						current: i + 1,
-						total: chunks.length,
+						total: totalChunks,
 					}),
 				});
 			}
-			const chunk = chunks[i];
-			const result = await engine.transcribe(chunk.blob, chunk.filename, {
-				language: resolveSttLanguageForEngine(engine.id, prefs),
-				promptHint,
-				offsetSec: chunk.offsetSec,
-				signal,
-				onProgress: (pct) => {
-					if (!params.silent) {
-						patchVoiceState({
-							progressDetail: t('voiceNote.progress.loadingLocalModel', {
-								pct: Math.round(pct * 100),
-							}),
-						});
-					}
-				},
-			});
-			allResults.push(result);
+			const chunk = pendingChunks[i];
+			if (!chunk) continue;
+			try {
+				const result = await engine.transcribe(chunk.blob, chunk.filename, {
+					language: resolveSttLanguageForEngine(engine.id, prefs),
+					promptHint,
+					offsetSec: chunk.offsetSec,
+					signal,
+					onProgress: (pct) => {
+						if (!params.silent) {
+							patchVoiceState({
+								progressDetail: t('voiceNote.progress.loadingLocalModel', {
+									pct: Math.round(pct * 100),
+								}),
+							});
+						}
+					},
+				});
+				allResults.push(result);
+			} finally {
+				// 전송 완료된 분할 WAV 청크 참조를 즉시 해제해 메모리 누적 방지
+				pendingChunks[i] = null;
+			}
 		}
 
 		segments = allResults.flatMap((r) => r.segments);

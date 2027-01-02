@@ -374,7 +374,13 @@ describe('Mobile Chat View Layout CSS Isolation & Completeness', () => {
 			path.join(rootDir, 'src/features/chat/ui/ModelSelector.svelte'),
 			'utf8',
 		);
-		expect(modelSelectorContent).toContain('viewportW > 600');
+		const modelSelectorPositionContent = fs.readFileSync(
+			path.join(rootDir, 'src/features/chat/ui/utils/modelSelectorPosition.ts'),
+			'utf8',
+		);
+		expect(modelSelectorPositionContent).toContain('safeViewportW > 600');
+		expect(modelSelectorContent).toContain('computeMobileModelDropdownStyle');
+		expect(modelSelectorContent).toContain('portalToBodyOnMobile');
 		expect(modelSelectorContent).toContain('@container (max-width: 520px)');
 
 		const batchContent = fs.readFileSync(

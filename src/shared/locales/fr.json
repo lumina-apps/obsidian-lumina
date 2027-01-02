@@ -2139,7 +2139,8 @@
       "discardRecoverBtn": "Ignorer",
       "freeLimitWarningBadge": "{{sec}}s restantes dans la limite gratuite — l’audio complet reste enregistré",
       "freeLimitExtendedBadge": "Limite de 5 min dépassée — enregistrement complet sécurisé (5 premières min transcrites)",
-      "liveSttErrorBanner": "Échec des sous-titres en direct (l'enregistrement continue en toute sécurité) : {{error}}"
+      "liveSttErrorBanner": "Échec des sous-titres en direct (l'enregistrement continue en toute sécurité) : {{error}}",
+      "interruptedBanner": "Microphone déconnecté — enregistrez pour conserver votre audio."
     },
     "progress": {
       "stepStopping": "Arrêt de l'enregistrement et préparation de l'audio...",
@@ -2186,7 +2187,10 @@
       "audioSaved": "Audio enregistré : {{path}}",
       "customTemplateFallback": "Modèle personnalisé introuvable ou non configuré ({{path}}). Retour au modèle Note claire.",
       "liveCaptionFailed": "Erreur de transcription en direct (l'enregistrement continue en toute sécurité) : {{error}}",
-      "sessionAlreadyActive": "Un enregistrement vocal ou une transcription est déjà en cours."
+      "sessionAlreadyActive": "Un enregistrement vocal ou une transcription est déjà en cours.",
+      "recordingInterrupted": "Enregistrement mis en pause car le microphone a été déconnecté (verrouillage d'écran, appel ou changement d'application). Enregistrez ou annulez pour continuer.",
+      "mobileAudioTooLargeForSplit": "Ce fichier audio est trop volumineux pour être découpé en toute sécurité sur mobile. Enregistrez-le dans votre coffre et transcrivez-le sur ordinateur.",
+      "mobileLargeAudioDeferred": "Fichier audio trop volumineux pour le découpage mobile — mis en file d'attente pour transcription sur ordinateur."
     },
     "deferred": {
       "calloutPending": "Note vocale en attente de transcription (traiter sur ordinateur après synchro)",

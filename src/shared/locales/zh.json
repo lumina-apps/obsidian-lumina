@@ -2139,7 +2139,8 @@
       "discardRecoverBtn": "丢弃",
       "freeLimitWarningBadge": "距离免费 5 分钟转录上限还剩 {{sec}} 秒（超时后完整音频仍会安全保存）",
       "freeLimitExtendedBadge": "已超过 5 分钟免费上限 — 正在安全录制完整音频（结束时转录前 5 分钟）",
-      "liveSttErrorBanner": "实时字幕错误（录音仍在安全保存中）：{{error}}"
+      "liveSttErrorBanner": "实时字幕错误（录音仍在安全保存中）：{{error}}",
+      "interruptedBanner": "麦克风已断开 — 请保存以保留录音。"
     },
     "progress": {
       "stepStopping": "正在停止录音并准备音频...",
@@ -2186,7 +2187,10 @@
       "audioSaved": "已保存音频文件: {{path}}",
       "customTemplateFallback": "未配置或找不到自定义模板 ({{path}})，已回退至简洁整理模板。",
       "liveCaptionFailed": "实时语音识别错误（录音仍将安全继续）：{{error}}",
-      "sessionAlreadyActive": "语音录制或转写正在进行中。"
+      "sessionAlreadyActive": "语音录制或转写正在进行中。",
+      "recordingInterrupted": "由于麦克风已断开（锁屏、来电或切换应用），录音已暂停。请保存或取消。",
+      "mobileAudioTooLargeForSplit": "此音频文件过大，无法在移动端安全拆分。请保存到库中并在桌面端转写。",
+      "mobileLargeAudioDeferred": "音频文件过大，无法在移动端拆分 — 已加入桌面端转写队列。"
     },
     "deferred": {
       "calloutPending": "语音笔记等待转换（同步后在桌面端处理）",

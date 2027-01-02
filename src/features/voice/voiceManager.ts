@@ -33,6 +33,11 @@ import {
 	notifyProFeatureLocked,
 	openProUpgradeModal,
 } from '../../shared/utils/proUpgradeModal';
+import {
+	DEFAULT_MAX_API_AUDIO_BYTES,
+	exceedsMobileAudioSplitLimit,
+	MobileAudioSplitLimitError,
+} from './audio/audioChunker';
 import { hasBackupSession } from './audio/audioRecoveryStore';
 import type { VoiceAudioRecorder } from './audio/audioRecorder';
 import {
@@ -42,6 +47,7 @@ import {
 	type PendingVoiceProcessorContext,
 } from './deferred/pendingVoiceProcessor';
 import { PendingVoiceScanner } from './deferred/pendingVoiceScanner';
+import { resolveSttEngine } from './stt/sttResolver';
 import {
 	formatDateStampForFile,
 	mimeFromAudioExtension,
@@ -313,17 +319,43 @@ export class VoiceNoteManager {
 		file: TFile,
 		options?: { sessionMode?: VoiceSessionMode },
 	): Promise<void> {
+		const mimeType = mimeFromAudioExtension(file.extension);
 		await this.transcribeAudioSource({
 			sessionMode: options?.sessionMode,
-			saveDeferred: ({ templateId, sessionMode }) =>
+			shouldForceDeferred: (prefs) => {
+				if (!Platform.isMobile || file.stat.size <= DEFAULT_MAX_API_AUDIO_BYTES) {
+					return false;
+				}
+				let maxApiBytes = DEFAULT_MAX_API_AUDIO_BYTES;
+				try {
+					const engine = resolveSttEngine(
+						this.plugin.app,
+						this.plugin.settings.connections.providers,
+						prefs,
+					);
+					maxApiBytes = engine.maxDirectAudioBytes ?? DEFAULT_MAX_API_AUDIO_BYTES;
+				} catch {
+					// 엔진 해석 실패 시 기본 상한으로 보수적 판별
+				}
+				return exceedsMobileAudioSplitLimit(
+					file.stat.size,
+					mimeType,
+					file.name,
+					maxApiBytes,
+				);
+			},
+			saveDeferred: ({ templateId, sessionMode, forcedByMobileLimit }) =>
 				saveDeferredVoiceNote(this.createPendingContext(), {
 					existingAudioVaultPath: file.path,
 					templateId,
 					sessionMode,
+					noticeMessage: forcedByMobileLimit
+						? t('voiceNote.notices.mobileLargeAudioDeferred')
+						: undefined,
 				}),
 			loadImmediateAudio: async () => {
 				const binary = await this.plugin.app.vault.readBinary(file);
-				const blob = new Blob([binary], { type: mimeFromAudioExtension(file.extension) });
+				const blob = new Blob([binary], { type: mimeType });
 				return { blob, filename: file.name, existingAudioVaultPath: file.path };
 			},
 		});
@@ -488,10 +520,12 @@ export class VoiceNoteManager {
 
 	private async transcribeAudioSource(params: {
 		sessionMode?: VoiceSessionMode;
+		shouldForceDeferred?: (prefs: ReturnType<typeof getVoicePreferences>) => boolean;
 		saveDeferred: (args: {
 			templateId: VoiceTemplateId;
 			audioFolder: string;
 			sessionMode: VoiceSessionMode;
+			forcedByMobileLimit?: boolean;
 		}) => Promise<void>;
 		loadImmediateAudio: () => Promise<{
 			blob: Blob;
@@ -509,11 +543,13 @@ export class VoiceNoteManager {
 		try {
 			const prefs = getVoicePreferences(this.plugin.settings);
 			const sessionMode: VoiceSessionMode = params.sessionMode ?? 'quick-insert';
-			const isDeferred = shouldUseDeferredCapture(
+			const baseDeferred = shouldUseDeferredCapture(
 				this.plugin.app,
 				this.plugin.settings.connections.providers,
 				prefs,
 			);
+			const forcedByMobileLimit = !baseDeferred && Boolean(params.shouldForceDeferred?.(prefs));
+			const isDeferred = baseDeferred || forcedByMobileLimit;
 			const outputTarget: VoiceOutputTarget =
 				sessionMode === 'studio-draft' ? 'auto' : prefs.outputTarget;
 
@@ -546,6 +582,7 @@ export class VoiceNoteManager {
 					templateId: resolveTemplateId(),
 					audioFolder: prefs.audioFolder,
 					sessionMode,
+					forcedByMobileLimit,
 				});
 				this.recordingController.resetSessionMode();
 				const currentStatus = getVoiceState().status;
@@ -627,6 +664,7 @@ export class VoiceNoteManager {
 			progressDetail: '',
 			isDeferredCapture: false,
 			freeLimitExceeded: false,
+			recordingInterrupted: false,
 			...(options?.clearLiveCaptions ? { liveSegments: [], liveSttError: null } : {}),
 			...(options?.clearDraft ? { draft: null } : {}),
 			...(options?.clearReview ? { reviewResult: null } : {}),
@@ -877,6 +915,19 @@ export class VoiceNoteManager {
 				return;
 			}
 			this.resetSessionToIdle();
+			return;
+		}
+		if (err instanceof MobileAudioSplitLimitError) {
+			const userMsg = t('voiceNote.notices.mobileAudioTooLargeForSplit');
+			debugLogger.logWarn('voice', err.message);
+			new Notice(userMsg, 7000);
+			patchVoiceState({
+				status: 'error',
+				templateId: restoredTemplateId,
+				errorMessage: userMsg,
+				progressStep: 0,
+				progressDetail: '',
+			});
 			return;
 		}
 		const normalized = normalizeError(err, String(err));

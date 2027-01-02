@@ -2139,7 +2139,8 @@
       "discardRecoverBtn": "捨棄",
       "freeLimitWarningBadge": "距離免費 5 分鐘轉錄上限還剩 {{sec}} 秒（超時後完整音訊仍會安全儲存）",
       "freeLimitExtendedBadge": "已超過 5 分鐘免費上限 — 正在安全錄製完整音訊（結束時轉錄前 5 分鐘）",
-      "liveSttErrorBanner": "即時字幕錯誤（錄音仍在安全儲存中）：{{error}}"
+      "liveSttErrorBanner": "即時字幕錯誤（錄音仍在安全儲存中）：{{error}}",
+      "interruptedBanner": "麥克風已中斷 — 請儲存以保留錄音。"
     },
     "progress": {
       "stepStopping": "正在停止錄音並準備音訊...",
@@ -2186,7 +2187,10 @@
       "audioSaved": "已儲存音訊檔案: {{path}}",
       "customTemplateFallback": "未設定或找不到自訂範本 ({{path}})，已改用簡潔整理範本。",
       "liveCaptionFailed": "即時語音辨識錯誤（錄音仍將安全繼續）：{{error}}",
-      "sessionAlreadyActive": "語音錄製或轉寫正在進行中。"
+      "sessionAlreadyActive": "語音錄製或轉寫正在進行中。",
+      "recordingInterrupted": "由於麥克風已中斷（鎖定螢幕、來電或切換應用程式），錄音已暫停。請儲存或取消。",
+      "mobileAudioTooLargeForSplit": "此音訊檔案過大，無法在行動裝置上安全分割。請儲存至 Vault 並在桌面端轉寫。",
+      "mobileLargeAudioDeferred": "音訊檔案過大，無法在行動裝置上分割 — 已加入桌面端轉寫佇列。"
     },
     "deferred": {
       "calloutPending": "語音筆記等待轉換（同步後於桌面端處理）",

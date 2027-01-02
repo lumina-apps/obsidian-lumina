@@ -169,4 +169,15 @@ describe('geminiSttEngine', () => {
 			{ startSec: 15, endSec: 15, text: '마무리' },
 		]);
 	});
+
+	it('maxDirectAudioBytes가 Gemini 인라인 base64 한도를 고려한 14MB로 설정된다', () => {
+		const engine = new GeminiSttEngine({
+			id: 'gem-1',
+			type: 'google',
+			credential: 'AIza-test-key',
+			availableModels: ['gemini-2.5-flash'],
+			isVerified: true,
+		});
+		expect(engine.maxDirectAudioBytes).toBe(14 * 1024 * 1024);
+	});
 });

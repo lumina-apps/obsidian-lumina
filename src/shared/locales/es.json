@@ -2139,7 +2139,8 @@
       "discardRecoverBtn": "Descartar",
       "freeLimitWarningBadge": "Quedan {{sec}}s del límite gratuito — el audio completo se guardará seguro",
       "freeLimitExtendedBadge": "Límite de 5 min superado — grabando audio completo (se transcriben los primeros 5 min)",
-      "liveSttErrorBanner": "Error en subtítulos en vivo (la grabación sigue guardándose de forma segura): {{error}}"
+      "liveSttErrorBanner": "Error en subtítulos en vivo (la grabación sigue guardándose de forma segura): {{error}}",
+      "interruptedBanner": "Micrófono desconectado — guarda para conservar tu grabación."
     },
     "progress": {
       "stepStopping": "Deteniendo grabación y preparando audio...",
@@ -2186,7 +2187,10 @@
       "audioSaved": "Audio guardado: {{path}}",
       "customTemplateFallback": "Plantilla personalizada no configurada o no encontrada ({{path}}). Se usará Nota limpia.",
       "liveCaptionFailed": "Error de transcripción en vivo (la grabación continúa de forma segura): {{error}}",
-      "sessionAlreadyActive": "Ya hay una grabación de voz o transcripción en curso."
+      "sessionAlreadyActive": "Ya hay una grabación de voz o transcripción en curso.",
+      "recordingInterrupted": "La grabación se pausó porque se desconectó el micrófono (bloqueo de pantalla, llamada o cambio de app). Guarda o cancela para continuar.",
+      "mobileAudioTooLargeForSplit": "Este archivo de audio es demasiado grande para dividirlo de forma segura en móvil. Guárdalo en tu bóveda y transcríbelo en escritorio.",
+      "mobileLargeAudioDeferred": "El archivo de audio es demasiado grande para dividirlo en móvil — se puso en cola para transcripción en escritorio."
     },
     "deferred": {
       "calloutPending": "Nota de voz en espera de transcripción (sincroniza y procesa en escritorio)",

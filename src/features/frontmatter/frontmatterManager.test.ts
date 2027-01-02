@@ -273,6 +273,7 @@ describe('FrontmatterManager - 미커버 분기 보강', () => {
 		activeProjectId.set('default');
 		vi.useRealTimers();
 		vi.restoreAllMocks();
+		vi.mocked(createProvider).mockClear();
 	});
 
 	function createFullHarness(options?: {
@@ -500,10 +501,90 @@ describe('FrontmatterManager - 미커버 분기 보강', () => {
 		state = 'hidden';
 		document.dispatchEvent(new Event('visibilitychange'));
 		expect(flushSpy).toHaveBeenCalledTimes(1);
+		expect(flushSpy).toHaveBeenCalledWith({ includeActive: true });
 
 		h.manager.destroy();
 		document.dispatchEvent(new Event('visibilitychange'));
 		expect(flushSpy).toHaveBeenCalledTimes(1);
+	});
+
+	it('모바일 visibilitychange hidden 시 캐시된 활성 파일은 즉시 기록하고, 캐시 미생성 활성 파일은 대기열에 보존한다', async () => {
+		(Platform as { isMobile: boolean }).isMobile = true;
+		let state: DocumentVisibilityState = 'visible';
+		Object.defineProperty(document, 'visibilityState', {
+			configurable: true,
+			get: () => state,
+		});
+
+		const active = makeFile('Notes/active.md');
+		const h = createFullHarness({
+			activeFile: active,
+			files: { [active.path]: active },
+			frontmatters: { [active.path]: { title: '활성 노트' } },
+		});
+		h.manager.registerEvents();
+
+		const internal = h.manager as unknown as {
+			pendingUpdates: Set<string>;
+			llmGeneratedCache: Map<string, { tags: string[]; description: string }>;
+		};
+
+		// 1) 아직 LLM 캐시가 없을 때 hidden 전환 -> pendingUpdates 보존
+		internal.pendingUpdates.add(active.path);
+		state = 'hidden';
+		document.dispatchEvent(new Event('visibilitychange'));
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		expect(h.app.fileManager.processFrontMatter).not.toHaveBeenCalled();
+		expect(internal.pendingUpdates.has(active.path)).toBe(true);
+
+		// 2) 캐시가 채워진 뒤 hidden 전환 -> activeFilePath와 같아도 즉시 processFrontMatter 실행
+		internal.llmGeneratedCache.set(active.path, { tags: ['모바일'], description: '백그라운드 저장' });
+		document.dispatchEvent(new Event('visibilitychange'));
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		expect(h.app.fileManager.processFrontMatter).toHaveBeenCalledTimes(1);
+		expect(internal.pendingUpdates.has(active.path)).toBe(false);
+
+		h.manager.destroy();
+	});
+
+	it('모바일 hidden 상태에서 generateFrontmatterData 완료 시 activeFilePath가 같아도 즉시 반영하고 대기열을 비운다', async () => {
+		(Platform as { isMobile: boolean }).isMobile = true;
+		Object.defineProperty(document, 'visibilityState', {
+			configurable: true,
+			get: () => 'hidden',
+		});
+
+		const active = makeFile('Notes/active-bg.md');
+		const writtenFm: Record<string, unknown> = { title: '배경' };
+		const h = createFullHarness({
+			activeFile: active,
+			files: { [active.path]: active },
+			frontmatters: { [active.path]: writtenFm },
+		});
+		h.manager.registerEvents();
+
+		const internal = h.manager as unknown as {
+			pendingUpdates: Set<string>;
+			generateFrontmatterData: (f: TFile) => Promise<void>;
+		};
+		internal.pendingUpdates.add(active.path);
+
+		vi.mocked(createProvider).mockReturnValueOnce({
+			chat: vi.fn().mockResolvedValue({
+				content: '{"tags":["모바일"],"description":"백그라운드 완료 요약"}',
+			}),
+		} as unknown as ReturnType<typeof createProvider>);
+
+		await internal.generateFrontmatterData(active);
+
+		expect(h.app.fileManager.processFrontMatter).toHaveBeenCalledTimes(1);
+		expect(writtenFm.tags).toEqual(['모바일']);
+		expect(writtenFm.description).toBe('백그라운드 완료 요약');
+		expect(internal.pendingUpdates.has(active.path)).toBe(false);
+
+		h.manager.destroy();
 	});
 
 	it('processPendingUpdates는 현재 활성 파일은 유지하고 이전 대기 파일 처리 및 유효하지 않은 경로를 제거한다', async () => {

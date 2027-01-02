@@ -22,6 +22,7 @@ import * as workspaceNavUtils from '../../../shared/utils/workspaceNavUtils';
 import * as dailyNoteService from '../../../core/vault/dailyNoteService';
 import { VoiceNoteManager, replaceMarkdownBlockPreservingEol } from '../voiceManager';
 import { buildVoiceDraftPreviewMarkdown } from '../voiceNoteWriter';
+import { t } from '../../../shared/locales/helpers';
 
 function grantVoiceEntitlement(): void {
 	setEntitlementState({
@@ -3493,6 +3494,147 @@ describe('VoiceNoteManager', () => {
 				filePath: 'Notes/Meeting.md',
 				saveMode: 'existing-note',
 			});
+		} finally {
+			manager.destroy();
+		}
+	});
+
+	it('녹음 중 및 수동 일시정지 중 onInterrupted 발생 시 recordingInterrupted를 설정하고 재개를 차단한다', async () => {
+		const endedHolder: { cb: (() => void) | null } = { cb: null };
+		const mockTrack = {
+			readyState: 'live' as MediaStreamTrackState,
+			stop: trackStopMock,
+			addEventListener: vi.fn((event: string, cb: () => void) => {
+				if (event === 'ended') endedHolder.cb = cb;
+			}),
+			removeEventListener: vi.fn(),
+		};
+		Object.defineProperty(navigator, 'mediaDevices', {
+			configurable: true,
+			value: {
+				getUserMedia: vi.fn().mockResolvedValue({
+					getTracks: () => [mockTrack],
+				}),
+			},
+		});
+
+		vi.spyOn(sttResolver, 'resolveSttEngine').mockReturnValue({
+			id: 'mock-stt',
+			label: 'Mock STT',
+			transcribe: vi.fn().mockResolvedValue({
+				text: '중단 전 발화 내용',
+				segments: [{ startSec: 0, endSec: 2, text: '중단 전 발화 내용' }],
+				engineLabel: 'Mock STT',
+			}),
+		});
+		vi.spyOn(llmProviders, 'createProvider').mockReturnValue({
+			providerId: 'prov-1',
+			listModels: vi.fn(),
+			chat: vi.fn().mockResolvedValue({ content: '정리 본문' }),
+			stream: vi.fn(),
+			embed: vi.fn(),
+		});
+
+		const manager = new VoiceNoteManager(mockPlugin);
+		try {
+			await manager.init();
+
+			// 1) 녹음 중 트랙 종료
+			await manager.startRecording();
+			mockTrack.readyState = 'ended';
+			endedHolder.cb?.();
+			expect(get(voiceStore).status).toBe('paused');
+			expect(get(voiceStore).recordingInterrupted).toBe(true);
+
+			// 재개 시도 -> 차단되어 paused + recordingInterrupted 유지
+			manager.resumeRecording();
+			expect(get(voiceStore).status).toBe('paused');
+			expect(get(voiceStore).recordingInterrupted).toBe(true);
+
+			// stopAndProcess 완료 시 recordingInterrupted 초기화
+			await manager.stopAndProcess();
+			expect(get(voiceStore).recordingInterrupted).toBe(false);
+
+			// 2) 수동 일시정지 후 트랙 종료
+			mockTrack.readyState = 'live';
+			await manager.startRecording();
+			manager.pauseRecording();
+			expect(get(voiceStore).status).toBe('paused');
+			expect(get(voiceStore).recordingInterrupted).toBe(false);
+
+			mockTrack.readyState = 'ended';
+			endedHolder.cb?.();
+			expect(get(voiceStore).status).toBe('paused');
+			expect(get(voiceStore).recordingInterrupted).toBe(true);
+		} finally {
+			manager.destroy();
+		}
+	});
+
+	it('모바일에서 대용량 볼트 오디오 transcribeVaultFile() 시 readBinary를 건너뛰고 데스크톱 지연 저장으로 폴백한다', async () => {
+		const mutablePlatform = Platform as { isMobile: boolean };
+		const origIsMobile = mutablePlatform.isMobile;
+		mutablePlatform.isMobile = true;
+
+		vi.spyOn(sttResolver, 'resolveSttEngine').mockReturnValue({
+			id: 'stt-google-1',
+			label: 'Gemini',
+			maxDirectAudioBytes: 14 * 1024 * 1024,
+			transcribe: vi.fn(),
+		});
+
+		const readBinarySpy = vi.fn();
+		const vaultAny = mockPlugin.app.vault as unknown as {
+			readBinary: ReturnType<typeof vi.fn>;
+			create: ReturnType<typeof vi.fn>;
+			getAbstractFileByPath: ReturnType<typeof vi.fn>;
+		};
+		vaultAny.readBinary = readBinarySpy;
+		vaultAny.create = vi.fn(async (path: string) => {
+			const f = new TFile();
+			f.path = path;
+			return f;
+		});
+		vaultAny.getAbstractFileByPath = vi.fn(() => null);
+
+		const bigAudio = new TFile();
+		bigAudio.path = 'Voice/large_meeting.m4a';
+		bigAudio.extension = 'm4a';
+		bigAudio.name = 'large_meeting.m4a';
+		bigAudio.stat = { ctime: 0, mtime: 0, size: 18 * 1024 * 1024 };
+
+		const manager = new VoiceNoteManager(mockPlugin);
+		try {
+			await manager.init();
+			await manager.transcribeVaultFile(bigAudio);
+			expect(readBinarySpy).not.toHaveBeenCalled();
+			expect(fakeDocContent).toContain('lumina-voice:pending');
+			expect(fakeDocContent).toContain('Voice/large_meeting.m4a');
+		} finally {
+			mutablePlatform.isMobile = origIsMobile;
+			manager.destroy();
+		}
+	});
+
+	it('MobileAudioSplitLimitError 발생 시 handlePipelineError가 다국어 안내 메시지를 errorMessage에 설정한다', async () => {
+		vi.spyOn(sttResolver, 'resolveSttEngine').mockReturnValue({
+			id: 'stt-google-1',
+			label: 'Gemini',
+			maxDirectAudioBytes: 14 * 1024 * 1024,
+			transcribe: vi.fn(),
+		});
+		vi.spyOn(audioChunker, 'splitAudioBlobForApi').mockRejectedValueOnce(
+			new audioChunker.MobileAudioSplitLimitError(),
+		);
+		vi.spyOn(audioChunker, 'measureAudioBlobDurationSec').mockResolvedValueOnce(60);
+
+		const manager = new VoiceNoteManager(mockPlugin);
+		try {
+			await manager.init();
+			const file = new File([new Uint8Array([1, 2, 3])], 'big.m4a', { type: 'audio/mp4' });
+			await manager.transcribeUploadedFile(file);
+			expect(get(voiceStore).status).toBe('error');
+			expect(get(voiceStore).errorMessage).toBe(t('voiceNote.notices.mobileAudioTooLargeForSplit'));
 		} finally {
 			manager.destroy();
 		}

@@ -200,4 +200,15 @@ describe('openaiSttEngine', () => {
 			{ startSec: 14.5, endSec: 14.5, text: '마지막 문장' },
 		]);
 	});
+
+	it('maxDirectAudioBytes가 OpenAI/Groq 25MB 제한을 고려한 24MB로 설정된다', () => {
+		const engine = new OpenAiSttEngine({
+			id: 'o1',
+			type: 'openai',
+			credential: 'sk-oai',
+			availableModels: ['whisper-1'],
+			isVerified: true,
+		});
+		expect(engine.maxDirectAudioBytes).toBe(24 * 1024 * 1024);
+	});
 });

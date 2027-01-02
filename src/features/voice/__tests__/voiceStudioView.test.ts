@@ -2388,4 +2388,72 @@ describe('VoiceStudioView', () => {
 			view.contentEl.remove();
 		}
 	});
+
+	it('paused + recordingInterrupted 상태에서는 재개 버튼을 숨기고 중단 안내 배너와 완료/취소 버튼만 표시한다', async () => {
+		const mockManager = {
+			syncStudioVisibility: vi.fn(),
+			syncInitialStudioPreferences: vi.fn(),
+			startRecording: vi.fn(),
+			pauseRecording: vi.fn(),
+			resumeRecording: vi.fn(),
+			stopAndProcess: vi.fn(),
+			cancelRecording: vi.fn(),
+			setCaptionsEnabled: vi.fn(),
+			setStudioMemo: vi.fn(),
+			setTemplateId: vi.fn(),
+			openAudioFilePicker: vi.fn(),
+			transcribeVaultFile: vi.fn(),
+			transcribeUploadedFile: vi.fn(),
+			saveStudioDraft: vi.fn(),
+			discardStudioDraft: vi.fn(),
+			recoverUnfinishedSession: vi.fn(),
+			saveUnfinishedSessionOnly: vi.fn(),
+			discardUnfinishedSession: vi.fn(),
+			dismissError: vi.fn(),
+			isCustomTemplateFilePath: vi.fn().mockReturnValue(false),
+		};
+
+		const leaf = { view: null } as unknown as WorkspaceLeaf;
+		const plugin = {
+			settings: structuredClone(DEFAULT_SETTINGS),
+			app: {
+				vault: {
+					getFiles: () => [],
+					getMarkdownFiles: () => [],
+					getAbstractFileByPath: () => null,
+				},
+				workspace: {
+					getActiveFile: () => null,
+					getLeavesOfType: () => [leaf],
+					setActiveLeaf: vi.fn(),
+					getLeaf: vi.fn(),
+				},
+			},
+			voiceNoteManager: mockManager,
+			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
+		} as unknown as LuminaPlugin;
+
+		patchVoiceState({
+			status: 'paused',
+			sessionMode: 'studio-draft',
+			recordingInterrupted: true,
+		});
+
+		const view = createView(leaf, plugin);
+		document.body.appendChild(view.contentEl);
+		try {
+			await view.onOpen();
+			flushSync();
+
+			expect(view.contentEl.textContent).toContain(t('voiceNote.recorder.interruptedBanner'));
+			expect(view.contentEl.textContent).not.toContain(t('common.resume'));
+			expect(view.contentEl.textContent).toContain(t('common.done'));
+			expect(
+				view.contentEl.querySelector(`button[aria-label="${t('common.cancel')}"]`),
+			).not.toBeNull();
+		} finally {
+			await view.onClose();
+			view.contentEl.remove();
+		}
+	});
 });

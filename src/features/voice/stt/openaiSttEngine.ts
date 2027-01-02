@@ -66,12 +66,16 @@ export function resolveDefaultOpenAiSttModel(config: LLMProviderConfig, explicit
 	}
 }
 
+/** OpenAI/Groq multipart 25MB 제한 대비 헤더 마진(1MB)을 둔 직접 전송 상한 */
+const OPENAI_MAX_DIRECT_AUDIO_BYTES = 24 * 1024 * 1024;
+
 /**
  * OpenAI 호환 Audio Transcriptions API 기반 STT 엔진
  */
 export class OpenAiSttEngine implements ISttEngine {
 	readonly id: string;
 	readonly label: string;
+	readonly maxDirectAudioBytes = OPENAI_MAX_DIRECT_AUDIO_BYTES;
 	private config: LLMProviderConfig;
 	private model: string;
 

@@ -159,10 +159,10 @@ export class FrontmatterManager {
 		this.eventRefs.push(refDelete);
 
 		if (typeof Platform !== 'undefined' && Platform?.isMobile && typeof document !== 'undefined') {
-			// 모바일에서는 앱 전환 시 file-open 없이 백그라운드로 내려가므로 hidden 시점에 대기열 플러시
+			// 모바일에서는 앱 전환 시 file-open 없이 백그라운드로 내려가므로 hidden 시점에 현재 활성 파일 포함 대기열 플러시
 			this.visibilityHandler = () => {
 				if (document.visibilityState === 'hidden') {
-					void this.processPendingUpdates();
+					void this.processPendingUpdates({ includeActive: true });
 				}
 			};
 			document.addEventListener('visibilitychange', this.visibilityHandler);
@@ -343,8 +343,14 @@ ${contentWithoutFm.substring(0, 3000)}`;
 					this.llmGeneratedCache.set(file.path, sanitized);
 					debugLogger.logSystem('frontmatter', `Generated LLM data cached for ${file.path}`);
 					
-					// 생성 완료 시점에 현재 파일이 비활성화 상태라면 대기열 처리를 놓쳤을 수 있으므로 즉시 반영
-					if (this.activeFilePath !== file.path) {
+					// 생성 완료 시점에 비활성 상태이거나 모바일 백그라운드(hidden) 상태라면 대기열 처리를 놓쳤을 수 있으므로 즉시 반영
+					const isMobileHidden =
+						typeof Platform !== 'undefined' &&
+						Boolean(Platform?.isMobile) &&
+						typeof document !== 'undefined' &&
+						document.visibilityState === 'hidden';
+					if (this.activeFilePath !== file.path || isMobileHidden) {
+						this.pendingUpdates.delete(file.path);
 						await this.autoGenerate(file, true);
 					}
 				}
@@ -412,20 +418,27 @@ ${contentWithoutFm.substring(0, 3000)}`;
 		}
 	}
 
-	/** 탭 전환 시 대기 중인 프론트매터 업데이트 일괄 처리 */
-	private async processPendingUpdates(): Promise<void> {
-		for (const path of this.pendingUpdates) {
-			if (path === this.activeFilePath) continue;
+	/** 탭 전환 또는 모바일 백그라운드 전환 시 대기 중인 프론트매터 업데이트 일괄 처리 */
+	private async processPendingUpdates(options?: { includeActive?: boolean }): Promise<void> {
+		const includeActive = Boolean(options?.includeActive);
+		for (const path of Array.from(this.pendingUpdates)) {
+			if (!includeActive && path === this.activeFilePath) continue;
 
 			const file = this.app.vault.getAbstractFileByPath(path);
-			if (file && isMarkdownFile(file)) {
+			if (!file || !isMarkdownFile(file)) {
 				this.pendingUpdates.delete(path);
-				await this.autoGenerate(file, true).catch((err: unknown) => {
-					debugLogger.logError('frontmatter', err instanceof Error ? err : String(err));
-				});
-			} else {
-				this.pendingUpdates.delete(path);
+				continue;
 			}
+
+			// 디바운스/LLM 생성 완료 전에 백그라운드로 내려간 활성 파일은 대기열에서 제거하지 않고 보존
+			if (includeActive && path === this.activeFilePath && !this.llmGeneratedCache.has(path)) {
+				continue;
+			}
+
+			this.pendingUpdates.delete(path);
+			await this.autoGenerate(file, true).catch((err: unknown) => {
+				debugLogger.logError('frontmatter', err instanceof Error ? err : String(err));
+			});
 		}
 	}
 }

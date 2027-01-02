@@ -2157,6 +2157,7 @@ export interface TranslationVoiceNote {
     discardRecoverBtn: string;
     freeLimitWarningBadge: string;
     freeLimitExtendedBadge: string;
+    interruptedBanner: string;
   };
   progress: {
     stepStopping: string;
@@ -2204,6 +2205,9 @@ export interface TranslationVoiceNote {
     audioSaved: string;
     customTemplateFallback: string;
     sessionAlreadyActive: string;
+    recordingInterrupted: string;
+    mobileAudioTooLargeForSplit: string;
+    mobileLargeAudioDeferred: string;
   };
   deferred: {
     calloutPending: string;

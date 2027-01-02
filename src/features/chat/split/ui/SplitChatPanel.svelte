@@ -95,6 +95,10 @@
 
 	// 스마트폰은 항상 컴팩트 탭 모드, 태블릿·데스크탑은 실제 컨테이너 폭(680px) 기준으로 나란히 비교 지원
 	const isCompact = $derived(Boolean(Platform.isPhone) || containerWidth < 680);
+	const hasUnrevealedTurns = $derived(
+		$splitChatStore.mode === "blind" &&
+			$splitChatStore.turns.some((t) => !t.isRevealed),
+	);
 
 	const eligibleProviders = $derived(getSplitEligibleProviders($verifiedProviders));
 	const hasEligibleProvider = $derived(eligibleProviders.length > 0);
@@ -577,6 +581,8 @@
 							isPro={$isProSplit}
 							{isCompact}
 							activeMobileSlotId={$splitChatStore.activeMobileSlotId}
+							showInlineSlotTabs={hasUnrevealedTurns}
+							onSelectMobileSlot={setActiveMobileSlotId}
 							app={plugin.app}
 							{tStore}
 							onEditTurn={handleEditTurn}

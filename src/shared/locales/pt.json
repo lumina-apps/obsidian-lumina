@@ -2139,7 +2139,8 @@
       "discardRecoverBtn": "Descartar",
       "freeLimitWarningBadge": "{{sec}}s restantes no limite gratuito — o áudio completo continuará sendo salvo",
       "freeLimitExtendedBadge": "Limite de 5 min excedido — gravando áudio completo (primeiros 5 min transcritos)",
-      "liveSttErrorBanner": "Falha nas legendas ao vivo (sua gravação continua salva com segurança): {{error}}"
+      "liveSttErrorBanner": "Falha nas legendas ao vivo (sua gravação continua salva com segurança): {{error}}",
+      "interruptedBanner": "Microfone desconectado — salve para manter sua gravação."
     },
     "progress": {
       "stepStopping": "Parando gravação e preparando áudio...",
@@ -2186,7 +2187,10 @@
       "audioSaved": "Áudio salvo: {{path}}",
       "customTemplateFallback": "Modelo personalizado não configurado ou não encontrado ({{path}}). Usando Nota limpa.",
       "liveCaptionFailed": "Erro na transcrição ao vivo (a gravação continua com segurança): {{error}}",
-      "sessionAlreadyActive": "Uma gravação de voz ou transcrição já está em andamento."
+      "sessionAlreadyActive": "Uma gravação de voz ou transcrição já está em andamento.",
+      "recordingInterrupted": "Gravação pausada porque o microfone foi desconectado (bloqueio de tela, chamada ou troca de app). Salve ou cancele para continuar.",
+      "mobileAudioTooLargeForSplit": "Este arquivo de áudio é grande demais para dividir com segurança no celular. Salve-o no cofre e transcreva no desktop.",
+      "mobileLargeAudioDeferred": "Arquivo de áudio grande demais para divisão no celular — colocado na fila para transcrição no desktop."
     },
     "deferred": {
       "calloutPending": "Nota de voz na fila para transcrição (sincronizar e processar no desktop)",

@@ -80,6 +80,8 @@ export interface VoiceRuntimeState {
 	pendingBannerDismissed: boolean;
 	/** 무료 5분 녹음 제한을 초과해 원본 안전 연장 녹음 중인지 여부 */
 	freeLimitExceeded: boolean;
+	/** 화면 잠금·통화·트랙 종료 등 외부 요인으로 녹음이 중단되었는지 여부 */
+	recordingInterrupted: boolean;
 	/** 무료 5분 녹음 제한 도달로 앞부분만 변환되었는지 여부 */
 	stoppedByFreeLimit: boolean;
 	/** 검토 바의 무료 위키링크 힌트 배너 닫힘 여부 */
@@ -117,6 +119,7 @@ function createInitialVoiceState(): VoiceRuntimeState {
 		pendingItems: [],
 		pendingBannerDismissed: false,
 		freeLimitExceeded: false,
+		recordingInterrupted: false,
 		stoppedByFreeLimit: false,
 		wikiLinkHintDismissed: false,
 	};

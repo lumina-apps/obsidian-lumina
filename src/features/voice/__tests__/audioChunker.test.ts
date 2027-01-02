@@ -7,6 +7,7 @@ import {
 	encodePcmToWav,
 	isSilentBuffer,
 	measureAudioBlobDurationSec,
+	MobileAudioSplitLimitError,
 	resampleAudioBufferDirectToMono16k,
 	resampleLinearMono,
 	splitAudioBlobForApi,
@@ -415,5 +416,77 @@ describe('audioChunker', () => {
 		expect(trimmed?.blob.type).toBe('audio/wav');
 		expect(trimmed?.blob.size).toBe(44 + 16000 * 4 * 2);
 		expect(closeMock).toHaveBeenCalledTimes(2);
+	});
+
+	it('splitAudioBlobForApi는 모바일에서 압축 오디오(>maxBytes)와 비압축 오디오(>25MB) 디코딩을 차단한다', async () => {
+		const mutablePlatform = Platform as { isMobile: boolean };
+		const origIsMobile = mutablePlatform.isMobile;
+		mutablePlatform.isMobile = true;
+
+		const decodeMock = vi.fn();
+		const closeMock = vi.fn().mockResolvedValue(undefined);
+		globalThis.AudioContext = class {
+			decodeAudioData = decodeMock;
+			close = closeMock;
+		} as unknown as typeof AudioContext;
+
+		try {
+			// 1) 모바일 압축 오디오(M4A) 15MB > 14MB(Gemini 상한) -> decodeAudioData 없이 즉시 차단
+			const bigM4a = {
+				size: 15 * 1024 * 1024,
+				type: 'audio/mp4',
+				arrayBuffer: vi.fn(),
+			} as unknown as Blob;
+			await expect(
+				splitAudioBlobForApi(bigM4a, 'meeting.m4a', 14 * 1024 * 1024),
+			).rejects.toBeInstanceOf(MobileAudioSplitLimitError);
+			expect(decodeMock).not.toHaveBeenCalled();
+
+			// 2) 모바일 압축 오디오(M4A) 20MB <= 24MB(OpenAI 상한) -> 재인코딩 없이 패스스루
+			const mediumM4a = {
+				size: 20 * 1024 * 1024,
+				type: 'audio/mp4',
+				arrayBuffer: vi.fn(),
+			} as unknown as Blob;
+			const passChunks = await splitAudioBlobForApi(
+				mediumM4a,
+				'meeting.m4a',
+				24 * 1024 * 1024,
+			);
+			expect(passChunks).toHaveLength(1);
+			expect(passChunks[0].blob).toBe(mediumM4a);
+			expect(decodeMock).not.toHaveBeenCalled();
+
+			// 3) 모바일 비압축 WAV 26MB > 25MB -> 차단
+			const hugeWav = {
+				size: 26 * 1024 * 1024,
+				type: 'audio/wav',
+				arrayBuffer: vi.fn(),
+			} as unknown as Blob;
+			await expect(
+				splitAudioBlobForApi(hugeWav, 'huge.wav', 14 * 1024 * 1024),
+			).rejects.toBeInstanceOf(MobileAudioSplitLimitError);
+			expect(decodeMock).not.toHaveBeenCalled();
+
+			// 4) 모바일 비압축 WAV 18MB (14MB~25MB 구간) -> 안전 분할 허용
+			const sampleWavBuf = {
+				numberOfChannels: 1,
+				length: 16000 * 2,
+				sampleRate: 16000,
+				duration: 2,
+				getChannelData: () => new Float32Array(16000 * 2).fill(0.2),
+			} as unknown as AudioBuffer;
+			decodeMock.mockResolvedValueOnce(sampleWavBuf);
+			const safeWav = {
+				size: 18 * 1024 * 1024,
+				type: 'audio/wav',
+				arrayBuffer: vi.fn().mockResolvedValue(new ArrayBuffer(8)),
+			} as unknown as Blob;
+			const wavChunks = await splitAudioBlobForApi(safeWav, 'safe.wav', 14 * 1024 * 1024, 2);
+			expect(wavChunks).toHaveLength(1);
+			expect(decodeMock).toHaveBeenCalledTimes(1);
+		} finally {
+			mutablePlatform.isMobile = origIsMobile;
+		}
 	});
 });

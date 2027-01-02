@@ -2139,7 +2139,8 @@
       "discardRecoverBtn": "삭제",
       "freeLimitWarningBadge": "무료 변환 5분 제한까지 {{sec}}초 남음 (이후에도 원본 녹음은 안전 저장)",
       "freeLimitExtendedBadge": "무료 5분 초과 — 전체 원본 안전 녹음 중 (종료 시 앞 5분 변환)",
-      "liveSttErrorBanner": "실시간 자막 오류 (녹음은 계속 안전하게 저장 중): {{error}}"
+      "liveSttErrorBanner": "실시간 자막 오류 (녹음은 계속 안전하게 저장 중): {{error}}",
+      "interruptedBanner": "마이크 연결이 중단되었습니다 — 저장하여 녹음을 보관하세요."
     },
     "progress": {
       "stepStopping": "녹음 종료 및 오디오 준비 중...",
@@ -2186,7 +2187,10 @@
       "audioSaved": "오디오 파일을 저장했습니다: {{path}}",
       "customTemplateFallback": "커스텀 템플릿이 설정되지 않았거나 찾을 수 없어({{path}}) 깔끔 정리 템플릿으로 대체합니다.",
       "liveCaptionFailed": "실시간 음성 인식 오류 (녹음은 안전하게 계속됩니다): {{error}}",
-      "sessionAlreadyActive": "이미 음성 녹음 또는 변환이 진행 중입니다."
+      "sessionAlreadyActive": "이미 음성 녹음 또는 변환이 진행 중입니다.",
+      "recordingInterrupted": "화면 잠금·통화·앱 전환 등으로 마이크 연결이 중단되었습니다. 현재까지 녹음을 저장하거나 취소해 주세요.",
+      "mobileAudioTooLargeForSplit": "모바일 메모리 보호를 위해 이 대용량 오디오는 분할할 수 없습니다. 볼트에 저장한 뒤 데스크톱에서 변환해 주세요.",
+      "mobileLargeAudioDeferred": "모바일에서 안전하게 분할하기에는 파일이 커서 데스크톱 변환 대기 목록으로 저장했습니다."
     },
     "deferred": {
       "calloutPending": "음성 노트 변환 대기 중 (데스크톱 동기화 후 처리)",

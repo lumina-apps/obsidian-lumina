@@ -2139,7 +2139,8 @@
       "discardRecoverBtn": "破棄",
       "freeLimitWarningBadge": "無料文字起こし上限まで残り{{sec}}秒（超過後も元の音声は安全に保存されます）",
       "freeLimitExtendedBadge": "5分の無料上限を超過 — 元の音声を安全に録音中（終了時に最初の5分を文字起こし）",
-      "liveSttErrorBanner": "リアルタイム字幕エラー（録音は安全に継続中）: {{error}}"
+      "liveSttErrorBanner": "リアルタイム字幕エラー（録音は安全に継続中）: {{error}}",
+      "interruptedBanner": "マイク接続が切断されました — 保存して録音を保管してください。"
     },
     "progress": {
       "stepStopping": "録音を終了して音声を準備中...",
@@ -2186,7 +2187,10 @@
       "audioSaved": "音声を保存しました: {{path}}",
       "customTemplateFallback": "カスタムテンプレートが見つからないため ({{path}})、クリーンノートにフォールバックします。",
       "liveCaptionFailed": "リアルタイム音声認識エラー（録音は安全に継続されます）: {{error}}",
-      "sessionAlreadyActive": "音声の録音または文字起こしがすでに進行中です。"
+      "sessionAlreadyActive": "音声の録音または文字起こしがすでに進行中です。",
+      "recordingInterrupted": "画面ロック・通話・アプリ切り替え等によりマイク接続が切断されたため一時停止しました。保存またはキャンセルしてください。",
+      "mobileAudioTooLargeForSplit": "この音声ファイルはモバイルで安全に分割するには大きすぎます。Vaultに保存してデスクトップで文字起こししてください。",
+      "mobileLargeAudioDeferred": "モバイルで安全に分割できないサイズのため、デスクトップ変換待ちとして保存しました。"
     },
     "deferred": {
       "calloutPending": "音声ノート変換待ち（デスクトップで同期後に処理）",

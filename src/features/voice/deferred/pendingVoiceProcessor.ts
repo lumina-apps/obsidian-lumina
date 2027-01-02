@@ -93,6 +93,8 @@ export async function saveDeferredVoiceNote(
 		audioFolder?: string;
 		existingAudioVaultPath?: string | null;
 		sessionMode?: VoiceSessionMode;
+		/** 기본 저장 완료 안내 대신 표시할 사용자 정의 알림 메시지 */
+		noticeMessage?: string;
 	},
 ): Promise<void> {
 	let audioVaultPath: string;
@@ -116,7 +118,7 @@ export async function saveDeferredVoiceNote(
 		pendingNoticeText: t('voiceNote.deferred.calloutPending'),
 	});
 	await ctx.writeDeferredBlock(block, params.sessionMode);
-	new Notice(t('voiceNote.deferred.savedForDesktopNotice'));
+	new Notice(params.noticeMessage ?? t('voiceNote.deferred.savedForDesktopNotice'));
 }
 
 /**

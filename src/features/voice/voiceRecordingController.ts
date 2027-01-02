@@ -274,6 +274,7 @@ export class VoiceRecordingController {
 				...(sessionMode === 'studio-draft' ? { studioMemo: '' } : {}),
 				isDeferredCapture: deferred,
 				freeLimitExceeded: false,
+				recordingInterrupted: false,
 				stoppedByFreeLimit: false,
 				wikiLinkHintDismissed: false,
 			});
@@ -335,8 +336,14 @@ export class VoiceRecordingController {
 				},
 				onInterrupted: () => {
 					if (this.recorder !== recorder) return;
-					if (getVoiceState().status === 'recording') {
-						patchVoiceState({ status: 'paused', audioLevel: 0 });
+					const currentStatus = getVoiceState().status;
+					if (currentStatus === 'recording' || currentStatus === 'paused') {
+						patchVoiceState({
+							status: 'paused',
+							audioLevel: 0,
+							recordingInterrupted: true,
+						});
+						new Notice(t('voiceNote.notices.recordingInterrupted'), 6000);
 					}
 				},
 			});
@@ -376,8 +383,17 @@ export class VoiceRecordingController {
 	/** 일시정지된 녹음 재개 */
 	resumeRecording(): void {
 		if (!this.recorder || getVoiceState().status !== 'paused') return;
-		this.recorder.resume();
-		patchVoiceState({ status: 'recording' });
+		const resumed = this.recorder.resume();
+		if (!resumed) {
+			patchVoiceState({
+				status: 'paused',
+				audioLevel: 0,
+				recordingInterrupted: true,
+			});
+			new Notice(t('voiceNote.notices.recordingInterrupted'), 6000);
+			return;
+		}
+		patchVoiceState({ status: 'recording', recordingInterrupted: false });
 	}
 
 	/**
@@ -444,6 +460,7 @@ export class VoiceRecordingController {
 			status: isDeferred ? 'processing' : 'transcribing',
 			sessionMode,
 			audioLevel: 0,
+			recordingInterrupted: false,
 			liveSttError: null,
 			progressStep: 1,
 			progressDetail: isDeferred
@@ -468,7 +485,7 @@ export class VoiceRecordingController {
 			this.isDeferredCaptureSession = false;
 			this.freeLimitWarningShown = false;
 			this.freeLimitExceededNotified = false;
-			patchVoiceState({ freeLimitExceeded: false });
+			patchVoiceState({ freeLimitExceeded: false, recordingInterrupted: false });
 		}
 		await this.liveTranscriber.waitForIdle();
 

@@ -359,7 +359,7 @@
 						>
 							<span use:icon={"pause"}></span>
 						</button>
-					{:else}
+					{:else if !state.recordingInterrupted}
 						<button
 							type="button"
 							class="lumina-voice-btn lumina-voice-btn--icon"
@@ -394,6 +394,12 @@
 					</button>
 				</div>
 			</div>
+
+			{#if state.status === "paused" && state.recordingInterrupted}
+				<div class="lumina-voice-limit-banner is-warning" role="alert">
+					{$tStore("voiceNote.recorder.interruptedBanner")}
+				</div>
+			{/if}
 
 			{#if state.liveSttError && !showCaptions}
 				<div class="lumina-voice-limit-banner is-error" role="alert">

@@ -152,6 +152,7 @@ export class VoiceAudioRecorder {
 	private isPaused = false;
 	private isRecording = false;
 	private isStopping = false;
+	private isInterrupted = false;
 	private activeStartedAtMs = 0;
 	private accumulatedMs = 0;
 
@@ -194,6 +195,7 @@ export class VoiceAudioRecorder {
 		this.accumulatedMs = 0;
 		this.isPaused = false;
 		this.isStopping = false;
+		this.isInterrupted = false;
 		this.isRecording = true;
 
 		this.registerInterruptionHandlers(this.stream);
@@ -207,6 +209,10 @@ export class VoiceAudioRecorder {
 		this.mediaRecorder.ondataavailable = (ev: BlobEvent) => {
 			if (ev.data && ev.data.size > 0) {
 				this.recordedChunks.push(ev.data);
+				// 트랙 종료 직후 비동기로 도착하는 마지막 청크도 즉시 백업에 반영
+				if (this.isInterrupted && !this.isStopping) {
+					this.flushBackupNow();
+				}
 			}
 		};
 
@@ -235,6 +241,8 @@ export class VoiceAudioRecorder {
 				// 일부 iOS WKWebView/Safari 버전에서 MediaRecorder.pause() 미지원·예외 방어
 				debugLogger.logWarn('voice', `MediaRecorder.pause 실패: ${normalizeError(err).message}`);
 			}
+		} else if (this.mediaRecorder && this.mediaRecorder.state === 'inactive') {
+			this.isInterrupted = true;
 		}
 		this.flushSpeechBufferIfReady(true);
 		this.callbacks.onLevel?.(0);
@@ -242,9 +250,27 @@ export class VoiceAudioRecorder {
 
 	/**
 	 * 일시정지된 녹음을 재개합니다.
+	 * 트랙 또는 MediaRecorder가 이미 종료된 경우에는 상태를 변경하지 않고 `false`를 반환합니다.
 	 */
-	resume(): void {
-		if (!this.isRecording || !this.isPaused) return;
+	resume(): boolean {
+		if (!this.isRecording || !this.isPaused) return false;
+		const tracks = this.stream?.getTracks() ?? [];
+		const hasEndedTrack =
+			this.stream !== null &&
+			tracks.length > 0 &&
+			tracks.every((track) => track.readyState === 'ended');
+		if (
+			this.isInterrupted ||
+			hasEndedTrack ||
+			this.mediaRecorder?.state === 'inactive'
+		) {
+			this.isInterrupted = true;
+			debugLogger.logWarn(
+				'voice',
+				'녹음 재개 차단: 마이크 트랙 또는 MediaRecorder가 이미 종료되었습니다.',
+			);
+			return false;
+		}
 		this.isPaused = false;
 		this.activeStartedAtMs = Date.now();
 		this.chunkStartedAtMs = this.activeStartedAtMs;
@@ -256,6 +282,16 @@ export class VoiceAudioRecorder {
 				debugLogger.logWarn('voice', `MediaRecorder.resume 실패: ${normalizeError(err).message}`);
 			}
 		}
+		if (
+			this.audioContext &&
+			this.audioContext.state !== 'running' &&
+			typeof this.audioContext.resume === 'function'
+		) {
+			void this.audioContext.resume().catch(() => {
+				// iOS WebView 백그라운드 복귀 후 AudioContext 재개 실패 시에도 MediaRecorder 본녹음 유지
+			});
+		}
+		return true;
 	}
 
 	/**
@@ -311,6 +347,7 @@ export class VoiceAudioRecorder {
 		this.isStopping = true;
 		this.isRecording = false;
 		this.isPaused = false;
+		this.isInterrupted = false;
 		if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
 			try {
 				this.mediaRecorder.stop();
@@ -324,7 +361,8 @@ export class VoiceAudioRecorder {
 
 	private registerInterruptionHandlers(stream: MediaStream): void {
 		const handleTrackEnded = () => {
-			if (!this.isRecording || this.isStopping) return;
+			if (!this.isRecording || this.isStopping || this.isInterrupted) return;
+			this.isInterrupted = true;
 			if (!this.isPaused) {
 				this.accumulatedMs += Date.now() - this.activeStartedAtMs;
 				this.isPaused = true;
@@ -602,6 +640,7 @@ export class VoiceAudioRecorder {
 		this.isRecording = false;
 		this.isPaused = false;
 		this.isStopping = false;
+		this.isInterrupted = false;
 
 		for (const cleanup of this.trackCleanupFns) {
 			try {

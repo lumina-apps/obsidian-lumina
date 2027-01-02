@@ -9,6 +9,7 @@ import { raiseApiError, requestUrlWithAbort } from '../../../core/llm-providers/
 import { withHttpRetry } from '../../../core/llm-providers/retry-helper';
 import type { LLMProviderConfig } from '../../../shared/types/settings.types';
 import type { SttTranscriptionResult, TranscriptSegment } from '../../../shared/types/voice.types';
+import { DEFAULT_MAX_API_AUDIO_BYTES } from '../audio/audioChunker';
 import { resolveGeminiSttModel } from '../voicePreferences';
 import { normalizeTranscriptSegments } from './sttTimestampUtils';
 import type { ISttEngine, SttTranscribeOptions } from './sttTypes';
@@ -42,6 +43,7 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
 export class GeminiSttEngine implements ISttEngine {
 	readonly id: string;
 	readonly label: string;
+	readonly maxDirectAudioBytes = DEFAULT_MAX_API_AUDIO_BYTES;
 	private apiKey: string;
 	private model: string;
 

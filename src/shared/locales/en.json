@@ -2139,7 +2139,8 @@
       "discardRecoverBtn": "Discard",
       "freeLimitWarningBadge": "{{sec}}s left in Free transcription limit — full audio still saves safely",
       "freeLimitExtendedBadge": "5m Free limit passed — recording full audio safely (first 5m transcribed)",
-      "liveSttErrorBanner": "Live captions failed (your recording is still being saved safely): {{error}}"
+      "liveSttErrorBanner": "Live captions failed (your recording is still being saved safely): {{error}}",
+      "interruptedBanner": "Microphone disconnected — save to keep your recording."
     },
     "progress": {
       "stepStopping": "Stopping recording & preparing audio...",
@@ -2186,7 +2187,10 @@
       "audioSaved": "Audio saved: {{path}}",
       "customTemplateFallback": "Custom template not configured or not found ({{path}}). Falling back to Clean Note.",
       "liveCaptionFailed": "Live transcription error (recording continues safely): {{error}}",
-      "sessionAlreadyActive": "A voice recording or transcription is already in progress."
+      "sessionAlreadyActive": "A voice recording or transcription is already in progress.",
+      "recordingInterrupted": "Recording paused because the microphone was disconnected (screen lock, call, or app switch). Save or cancel to continue.",
+      "mobileAudioTooLargeForSplit": "This audio file is too large to split safely on mobile. Save it to your vault and transcribe on desktop.",
+      "mobileLargeAudioDeferred": "Audio file is too large for mobile splitting — queued for desktop transcription instead."
     },
     "deferred": {
       "calloutPending": "Voice note queued for transcription (sync & process on desktop)",
