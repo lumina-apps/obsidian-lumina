@@ -30,6 +30,75 @@ function makeFile(path: string, size = 200): TFile {
 	});
 }
 
+/**
+ * BatchOrphanTab 테스트용 모의 App 및 LuminaPlugin 인스턴스를 생성합니다.
+ */
+function createMockOrphanPlugin(options: {
+	files?: TFile[];
+	fileMap?: Record<string, TFile>;
+	content?: string;
+	contentMap?: Record<string, string>;
+	trashFile?: ReturnType<typeof vi.fn>;
+	settings?: typeof DEFAULT_SETTINGS;
+	saveSettings?: ReturnType<typeof vi.fn>;
+	vaultOverrides?: Record<string, unknown>;
+	metadataOverrides?: Record<string, unknown>;
+	workspaceOverrides?: Record<string, unknown>;
+	pluginOverrides?: Record<string, unknown>;
+} = {}) {
+	const trashFile = options.trashFile ?? vi.fn();
+	const saveSettings = options.saveSettings ?? vi.fn(async () => undefined);
+	const getFiles = () => {
+		if (options.fileMap) return Object.values(options.fileMap);
+		return options.files ?? [];
+	};
+	const findByPath = (p: string) => {
+		if (options.fileMap) return options.fileMap[p] ?? null;
+		return (options.files ?? []).find((f) => f.path === p) ?? null;
+	};
+	const readFn = vi.fn(async (f: TFile) => {
+		if (options.contentMap) return options.contentMap[f.path] ?? '';
+		return options.content ?? '본문';
+	});
+	const mockApp = {
+		vault: {
+			configDir: '.obsidian',
+			getMarkdownFiles: getFiles,
+			getAllLoadedFiles: getFiles,
+			getAbstractFileByPath: findByPath,
+			read: readFn,
+			cachedRead: readFn,
+			on: vi.fn(() => ({})),
+			offref: vi.fn(),
+			...options.vaultOverrides,
+		},
+		metadataCache: {
+			resolvedLinks: {},
+			getFileCache: () => null,
+			on: vi.fn(() => ({})),
+			offref: vi.fn(),
+			...options.metadataOverrides,
+		},
+		fileManager: {
+			trashFile,
+		},
+		workspace: {
+			openLinkText: vi.fn(),
+			...options.workspaceOverrides,
+		},
+	} as unknown as App;
+
+	const settings = options.settings ?? (JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS);
+	const mockPlugin = {
+		app: mockApp,
+		settings,
+		saveSettings,
+		...options.pluginOverrides,
+	} as unknown as LuminaPlugin;
+
+	return { plugin: mockPlugin, app: mockApp, trashFile, saveSettings };
+}
+
 describe('BatchOrphanTab HITL 확인 다이얼로그 (ORP-10)', () => {
 	let container: HTMLDivElement;
 
@@ -67,31 +136,6 @@ describe('BatchOrphanTab HITL 확인 다이얼로그 (ORP-10)', () => {
 			delete fileMap[file.path];
 		});
 
-		const mockApp = {
-			vault: {
-				configDir: '.obsidian',
-				getMarkdownFiles: () => Object.values(fileMap),
-				getAllLoadedFiles: () => Object.values(fileMap),
-				getAbstractFileByPath: (p: string) => fileMap[p] ?? null,
-				read: vi.fn(async (f: TFile) => contentMap[f.path] ?? ''),
-				cachedRead: vi.fn(async (f: TFile) => contentMap[f.path] ?? ''),
-				on: vi.fn(() => ({})),
-				offref: vi.fn(),
-			},
-			metadataCache: {
-				resolvedLinks: {},
-				getFileCache: () => null,
-				on: vi.fn(() => ({})),
-				offref: vi.fn(),
-			},
-			fileManager: {
-				trashFile,
-			},
-			workspace: {
-				openLinkText: vi.fn(),
-			},
-		} as unknown as App;
-
 		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
 		settings.orphanNotes = {
 			...DEFAULT_ORPHAN_PREFERENCES,
@@ -99,11 +143,12 @@ describe('BatchOrphanTab HITL 확인 다이얼로그 (ORP-10)', () => {
 			gracePeriodDays: 0,
 		};
 
-		const mockPlugin = {
-			app: mockApp,
+		const { plugin: mockPlugin } = createMockOrphanPlugin({
+			fileMap,
+			contentMap,
+			trashFile,
 			settings,
-			saveSettings: vi.fn(async () => undefined),
-		} as unknown as LuminaPlugin;
+		});
 
 		const component = mount(BatchOrphanTab, {
 			target: container,
@@ -178,28 +223,6 @@ describe('BatchOrphanTab HITL 확인 다이얼로그 (ORP-10)', () => {
 			[mocNote.path]: { frontmatter: { tags: ['moc'] } },
 		};
 
-		const mockApp = {
-			vault: {
-				configDir: '.obsidian',
-				getMarkdownFiles: () => allFiles,
-				getAllLoadedFiles: () => allFiles,
-				getAbstractFileByPath: (p: string) => allFiles.find((f) => f.path === p) ?? null,
-				read: vi.fn(async () => '본문'),
-				cachedRead: vi.fn(async () => '본문'),
-				on: vi.fn(() => ({})),
-				offref: vi.fn(),
-			},
-			metadataCache: {
-				resolvedLinks: {},
-				getFileCache: (f: TFile) => cacheMap[f.path] ?? null,
-				getTags: () => ({ '#moc': 1, '#evergreen': 2 }),
-				on: vi.fn(() => ({})),
-				offref: vi.fn(),
-			},
-			fileManager: { trashFile: vi.fn() },
-			workspace: { openLinkText: vi.fn() },
-		} as unknown as App;
-
 		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
 		settings.orphanNotes = {
 			...DEFAULT_ORPHAN_PREFERENCES,
@@ -208,11 +231,15 @@ describe('BatchOrphanTab HITL 확인 다이얼로그 (ORP-10)', () => {
 		};
 
 		const saveSettings = vi.fn(async () => undefined);
-		const mockPlugin = {
-			app: mockApp,
+		const { plugin: mockPlugin } = createMockOrphanPlugin({
+			files: allFiles,
 			settings,
 			saveSettings,
-		} as unknown as LuminaPlugin;
+			metadataOverrides: {
+				getFileCache: (f: TFile) => cacheMap[f.path] ?? null,
+				getTags: () => ({ '#moc': 1, '#evergreen': 2 }),
+			},
+		});
 
 		const component = mount(BatchOrphanTab, {
 			target: container,
@@ -362,35 +389,13 @@ describe('BatchOrphanTab HITL 확인 다이얼로그 (ORP-10)', () => {
 
 	it('데스크탑 넓은 화면(Platform.isMobile=false, >640px)에서는 모바일 필터 토글·뒤로가기·목록/상세 전환 클래스가 노출되지 않는다', async () => {
 		const orphanA = makeFile('Orphan/desktop.md', 150);
-		const mockApp = {
-			vault: {
-				configDir: '.obsidian',
-				getMarkdownFiles: () => [orphanA],
-				getAllLoadedFiles: () => [orphanA],
-				getAbstractFileByPath: (p: string) => (p === orphanA.path ? orphanA : null),
-				read: vi.fn(async () => '본문'),
-				cachedRead: vi.fn(async () => '본문'),
-				on: vi.fn(() => ({})),
-				offref: vi.fn(),
-			},
-			metadataCache: {
-				resolvedLinks: {},
-				getFileCache: () => null,
-				on: vi.fn(() => ({})),
-				offref: vi.fn(),
-			},
-			fileManager: { trashFile: vi.fn() },
-			workspace: { openLinkText: vi.fn() },
-		} as unknown as App;
-
 		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
 		settings.orphanNotes = { ...DEFAULT_ORPHAN_PREFERENCES, gracePeriodDays: 0 };
 
-		const mockPlugin = {
-			app: mockApp,
+		const { plugin: mockPlugin } = createMockOrphanPlugin({
+			files: [orphanA],
 			settings,
-			saveSettings: vi.fn(async () => undefined),
-		} as unknown as LuminaPlugin;
+		});
 
 		const component = mount(BatchOrphanTab, {
 			target: container,
@@ -431,35 +436,14 @@ describe('BatchOrphanTab HITL 확인 다이얼로그 (ORP-10)', () => {
 		let component: Record<string, unknown> | null = null;
 		try {
 			const orphanA = makeFile('Orphan/narrow-desktop.md', 150);
-			const mockApp = {
-				vault: {
-					configDir: '.obsidian',
-					getMarkdownFiles: () => [orphanA],
-					getAllLoadedFiles: () => [orphanA],
-					getAbstractFileByPath: (p: string) => (p === orphanA.path ? orphanA : null),
-					read: vi.fn(async () => '좁은 데스크탑 본문'),
-					cachedRead: vi.fn(async () => '좁은 데스크탑 본문'),
-					on: vi.fn(() => ({})),
-					offref: vi.fn(),
-				},
-				metadataCache: {
-					resolvedLinks: {},
-					getFileCache: () => null,
-					on: vi.fn(() => ({})),
-					offref: vi.fn(),
-				},
-				fileManager: { trashFile: vi.fn() },
-				workspace: { openLinkText: vi.fn() },
-			} as unknown as App;
-
 			const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
 			settings.orphanNotes = { ...DEFAULT_ORPHAN_PREFERENCES, gracePeriodDays: 0 };
 
-			const mockPlugin = {
-				app: mockApp,
+			const { plugin: mockPlugin } = createMockOrphanPlugin({
+				files: [orphanA],
+				content: '좁은 데스크탑 본문',
 				settings,
-				saveSettings: vi.fn(async () => undefined),
-			} as unknown as LuminaPlugin;
+			});
 
 			component = mount(BatchOrphanTab, {
 				target: container,
@@ -523,35 +507,14 @@ describe('BatchOrphanTab HITL 확인 다이얼로그 (ORP-10)', () => {
 		let component: Record<string, unknown> | null = null;
 		try {
 			const orphanA = makeFile('Orphan/phone.md', 150);
-			const mockApp = {
-				vault: {
-					configDir: '.obsidian',
-					getMarkdownFiles: () => [orphanA],
-					getAllLoadedFiles: () => [orphanA],
-					getAbstractFileByPath: (p: string) => (p === orphanA.path ? orphanA : null),
-					read: vi.fn(async () => '모바일 본문'),
-					cachedRead: vi.fn(async () => '모바일 본문'),
-					on: vi.fn(() => ({})),
-					offref: vi.fn(),
-				},
-				metadataCache: {
-					resolvedLinks: {},
-					getFileCache: () => null,
-					on: vi.fn(() => ({})),
-					offref: vi.fn(),
-				},
-				fileManager: { trashFile: vi.fn() },
-				workspace: { openLinkText: vi.fn() },
-			} as unknown as App;
-
 			const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
 			settings.orphanNotes = { ...DEFAULT_ORPHAN_PREFERENCES, gracePeriodDays: 0 };
 
-			const mockPlugin = {
-				app: mockApp,
+			const { plugin: mockPlugin } = createMockOrphanPlugin({
+				files: [orphanA],
+				content: '모바일 본문',
 				settings,
-				saveSettings: vi.fn(async () => undefined),
-			} as unknown as LuminaPlugin;
+			});
 
 			component = mount(BatchOrphanTab, {
 				target: container,
@@ -606,34 +569,15 @@ describe('BatchOrphanTab HITL 확인 다이얼로그 (ORP-10)', () => {
 	it('일괄 작업실로 보내기 클릭 시 고아 필터를 설정하고 Batch Studio 뷰를 활성화한다', async () => {
 		const activateSpy = vi.spyOn(viewHelper, 'activateMainView').mockResolvedValue(undefined);
 		const orphanA = makeFile('Orphan/send.md', 150);
-		const mockApp = {
-			vault: {
-				configDir: '.obsidian',
-				getMarkdownFiles: () => [orphanA],
-				getAllLoadedFiles: () => [orphanA],
-				getAbstractFileByPath: () => orphanA,
-				read: vi.fn(async () => '내용'),
-				cachedRead: vi.fn(async () => '내용'),
-				on: vi.fn(() => ({})),
-				offref: vi.fn(),
-			},
-			metadataCache: {
-				resolvedLinks: {},
-				getFileCache: () => null,
-				on: vi.fn(() => ({})),
-				offref: vi.fn(),
-			},
-			workspace: { openLinkText: vi.fn() },
-		} as unknown as App;
-
 		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
 		settings.orphanNotes = { ...DEFAULT_ORPHAN_PREFERENCES, gracePeriodDays: 0 };
 
-		const mockPlugin = {
-			app: mockApp,
+		const { plugin: mockPlugin, app: mockApp } = createMockOrphanPlugin({
+			files: [orphanA],
+			content: '내용',
 			settings,
-			saveSettings: vi.fn(async () => undefined),
-		} as unknown as LuminaPlugin;
+			vaultOverrides: { getAbstractFileByPath: () => orphanA },
+		});
 
 		const component = mount(BatchOrphanTab, {
 			target: container,
@@ -662,35 +606,15 @@ describe('BatchOrphanTab HITL 확인 다이얼로그 (ORP-10)', () => {
 			delete fileMap[file.path];
 		});
 
-		const mockApp = {
-			vault: {
-				configDir: '.obsidian',
-				getMarkdownFiles: () => Object.values(fileMap),
-				getAllLoadedFiles: () => Object.values(fileMap),
-				getAbstractFileByPath: (p: string) => fileMap[p] ?? null,
-				read: vi.fn(async (f: TFile) => contentMap[f.path] ?? ''),
-				cachedRead: vi.fn(async (f: TFile) => contentMap[f.path] ?? ''),
-				on: vi.fn(() => ({})),
-				offref: vi.fn(),
-			},
-			metadataCache: {
-				resolvedLinks: {},
-				getFileCache: () => null,
-				on: vi.fn(() => ({})),
-				offref: vi.fn(),
-			},
-			fileManager: { trashFile },
-			workspace: { openLinkText: vi.fn() },
-		} as unknown as App;
-
 		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
 		settings.orphanNotes = { ...DEFAULT_ORPHAN_PREFERENCES, gracePeriodDays: 0 };
 
-		const mockPlugin = {
-			app: mockApp,
+		const { plugin: mockPlugin } = createMockOrphanPlugin({
+			fileMap,
+			contentMap,
+			trashFile,
 			settings,
-			saveSettings: vi.fn(async () => undefined),
-		} as unknown as LuminaPlugin;
+		});
 
 		const onRescan = vi.fn();
 		const component = mount(BatchOrphanTab, {
@@ -779,35 +703,13 @@ describe('BatchOrphanTab HITL 확인 다이얼로그 (ORP-10)', () => {
 		const orphanA = makeFile('Orphan/a.md', 150);
 		const keepB = makeFile('ProjB/b.md', 180);
 		const allFiles = [orphanA, keepB];
-		const mockApp = {
-			vault: {
-				configDir: '.obsidian',
-				getMarkdownFiles: () => allFiles,
-				getAllLoadedFiles: () => allFiles,
-				getAbstractFileByPath: (p: string) => allFiles.find((f) => f.path === p) ?? null,
-				read: vi.fn(async () => '본문'),
-				cachedRead: vi.fn(async () => '본문'),
-				on: vi.fn(() => ({})),
-				offref: vi.fn(),
-			},
-			metadataCache: {
-				resolvedLinks: {},
-				getFileCache: () => null,
-				on: vi.fn(() => ({})),
-				offref: vi.fn(),
-			},
-			fileManager: { trashFile: vi.fn() },
-			workspace: { openLinkText: vi.fn() },
-		} as unknown as App;
-
 		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
 		settings.orphanNotes = { ...DEFAULT_ORPHAN_PREFERENCES, gracePeriodDays: 0 };
 
-		const mockPlugin = {
-			app: mockApp,
+		const { plugin: mockPlugin } = createMockOrphanPlugin({
+			files: allFiles,
 			settings,
-			saveSettings: vi.fn(async () => undefined),
-		} as unknown as LuminaPlugin;
+		});
 
 		const component = mount(BatchOrphanTab, {
 			target: container,
@@ -862,26 +764,6 @@ describe('BatchOrphanTab HITL 확인 다이얼로그 (ORP-10)', () => {
 			[orphanB.path]: orphanB,
 		};
 
-		const mockApp = {
-			vault: {
-				configDir: '.obsidian',
-				getMarkdownFiles: () => Object.values(fileMap),
-				getAllLoadedFiles: () => Object.values(fileMap),
-				getAbstractFileByPath: (p: string) => fileMap[p] ?? null,
-				read: vi.fn(async () => '본문'),
-				cachedRead: vi.fn(async () => '본문'),
-				on: vi.fn(() => ({})),
-				offref: vi.fn(),
-			},
-			metadataCache: {
-				resolvedLinks: {},
-				getFileCache: () => null,
-				on: vi.fn(() => ({})),
-				offref: vi.fn(),
-			},
-			workspace: { openLinkText: vi.fn() },
-		} as unknown as App;
-
 		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
 		settings.orphanNotes = {
 			...DEFAULT_ORPHAN_PREFERENCES,
@@ -889,11 +771,10 @@ describe('BatchOrphanTab HITL 확인 다이얼로그 (ORP-10)', () => {
 			ignoredPaths: [orphanB.path],
 		};
 
-		const mockPlugin = {
-			app: mockApp,
+		const { plugin: mockPlugin } = createMockOrphanPlugin({
+			fileMap,
 			settings,
-			saveSettings: vi.fn(async () => undefined),
-		} as unknown as LuminaPlugin;
+		});
 
 		const component = mount(BatchOrphanTab, {
 			target: container,
@@ -935,36 +816,19 @@ describe('BatchOrphanTab HITL 확인 다이얼로그 (ORP-10)', () => {
 			[related.path]: related,
 		};
 
-		const mockApp = {
-			vault: {
-				configDir: '.obsidian',
-				getMarkdownFiles: () => Object.values(fileMap),
-				getAllLoadedFiles: () => Object.values(fileMap),
-				getAbstractFileByPath: (p: string) => fileMap[p] ?? null,
-				read: vi.fn(async () => 'alpha content'),
-				cachedRead: vi.fn(async () => 'alpha content'),
-				on: vi.fn(() => ({})),
-				offref: vi.fn(),
-			},
-			metadataCache: {
-				resolvedLinks: {
-					[related.path]: { [hub.path]: 1 },
-				},
-				getFileCache: () => null,
-				on: vi.fn(() => ({})),
-				offref: vi.fn(),
-			},
-			workspace: { openLinkText: vi.fn() },
-		} as unknown as App;
-
 		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
 		settings.orphanNotes = { ...DEFAULT_ORPHAN_PREFERENCES, gracePeriodDays: 0 };
 
-		const mockPlugin = {
-			app: mockApp,
+		const { plugin: mockPlugin } = createMockOrphanPlugin({
+			fileMap,
+			content: 'alpha content',
 			settings,
-			saveSettings: vi.fn(async () => undefined),
-		} as unknown as LuminaPlugin;
+			metadataOverrides: {
+				resolvedLinks: {
+					[related.path]: { [hub.path]: 1 },
+				},
+			},
+		});
 
 		const component = mount(BatchOrphanTab, {
 			target: container,
@@ -1013,43 +877,28 @@ describe('BatchOrphanTab HITL 확인 다이얼로그 (ORP-10)', () => {
 			[related.path]: related,
 		};
 
-		const mockApp = {
-			vault: {
-				configDir: '.obsidian',
-				getMarkdownFiles: () => Object.values(fileMap),
-				getAllLoadedFiles: () => Object.values(fileMap),
-				getAbstractFileByPath: (p: string) => fileMap[p] ?? null,
-				read: vi.fn(async () => 'rag content'),
-				cachedRead: vi.fn(async () => 'rag content'),
-				on: vi.fn(() => ({})),
-				offref: vi.fn(),
-			},
-			metadataCache: {
-				resolvedLinks: {
-					[related.path]: { [hub.path]: 1 },
-				},
-				getFileCache: () => null,
-				on: vi.fn(() => ({})),
-				offref: vi.fn(),
-			},
-			workspace: { openLinkText: vi.fn() },
-		} as unknown as App;
-
 		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
 		settings.orphanNotes = { ...DEFAULT_ORPHAN_PREFERENCES, gracePeriodDays: 0 };
 
-		const mockPlugin = {
-			app: mockApp,
+		const { plugin: mockPlugin } = createMockOrphanPlugin({
+			fileMap,
+			content: 'rag content',
 			settings,
-			saveSettings: vi.fn(async () => undefined),
-			indexer: {
-				indexedChildChunks: [
-					{ path: orphan.path, embedding: [1, 0] },
-					{ path: hub.path, embedding: [0.9, 0.43589] },
-				],
-				indexedParentChunks: [],
+			metadataOverrides: {
+				resolvedLinks: {
+					[related.path]: { [hub.path]: 1 },
+				},
 			},
-		} as unknown as LuminaPlugin;
+			pluginOverrides: {
+				indexer: {
+					indexedChildChunks: [
+						{ path: orphan.path, embedding: [1, 0] },
+						{ path: hub.path, embedding: [0.9, 0.43589] },
+					],
+					indexedParentChunks: [],
+				},
+			},
+		});
 
 		const component = mount(BatchOrphanTab, {
 			target: container,
@@ -1080,34 +929,14 @@ describe('BatchOrphanTab HITL 확인 다이얼로그 (ORP-10)', () => {
 			[longOrphan.path]: longOrphan,
 		};
 
-		const mockApp = {
-			vault: {
-				configDir: '.obsidian',
-				getMarkdownFiles: () => Object.values(fileMap),
-				getAllLoadedFiles: () => Object.values(fileMap),
-				getAbstractFileByPath: (p: string) => fileMap[p] ?? null,
-				read: vi.fn(async () => '본문 내용'),
-				cachedRead: vi.fn(async () => '본문 내용'),
-				on: vi.fn(() => ({})),
-				offref: vi.fn(),
-			},
-			metadataCache: {
-				resolvedLinks: {},
-				getFileCache: () => null,
-				on: vi.fn(() => ({})),
-				offref: vi.fn(),
-			},
-			workspace: { openLinkText: vi.fn() },
-		} as unknown as App;
-
 		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
 		settings.orphanNotes = { ...DEFAULT_ORPHAN_PREFERENCES, gracePeriodDays: 0 };
 
-		const mockPlugin = {
-			app: mockApp,
+		const { plugin: mockPlugin } = createMockOrphanPlugin({
+			fileMap,
+			content: '본문 내용',
 			settings,
-			saveSettings: vi.fn(async () => undefined),
-		} as unknown as LuminaPlugin;
+		});
 
 		const component = mount(BatchOrphanTab, {
 			target: container,

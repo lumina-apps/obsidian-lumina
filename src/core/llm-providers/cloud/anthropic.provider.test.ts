@@ -777,5 +777,37 @@ describe('AnthropicProvider', () => {
 			expect(mockRequestUrl).toHaveBeenCalledTimes(2);
 		});
 	});
+
+	describe('custom baseUrl override', () => {
+		it('커스텀 baseUrl로 /v1/messages 요청을 라우팅하고 말미 슬래시를 제거한다', async () => {
+			mockRequestUrl.mockReset();
+			mockRequestUrl.mockResolvedValueOnce({
+				text: '{}',
+				json: { content: [{ type: 'text', text: 'Local mock' }], stop_reason: 'end_turn' },
+			} as RequestUrlResponse);
+
+			const customProvider = new AnthropicProvider('anth-local', 'sk-ant-test', 'http://127.0.0.1:4000/');
+			const res = await customProvider.chat(
+				[{ role: 'user', content: 'hello' }],
+				{ model: 'claude-sonnet-4-6' },
+			);
+			expect(res.content).toBe('Local mock');
+			expect(mockRequestUrl).toHaveBeenCalledWith(
+				expect.objectContaining({
+					url: 'http://127.0.0.1:4000/v1/messages',
+					method: 'POST',
+				}),
+			);
+		});
+
+		it('http/https가 아닌 baseUrl 스킴을 거부한다', () => {
+			expect(() => new AnthropicProvider('anth-bad', 'sk-ant-test', 'javascript:alert(1)')).toThrow(
+				'Anthropic base URL must use http:// or https://.',
+			);
+			expect(() => new AnthropicProvider('anth-bad', 'sk-ant-test', 'file:///etc/passwd')).toThrow(
+				'Anthropic base URL must use http:// or https://.',
+			);
+		});
+	});
 });
 

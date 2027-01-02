@@ -24,6 +24,7 @@ export default defineConfig({
 		environment: 'jsdom',
 		setupFiles: ['./vitest.setup.ts'],
 		include: ['src/**/*.test.ts', 'src/**/*.spec.ts'],
+		restoreMocks: true,
 		coverage: {
 			provider: 'v8',
 			include: ['src/**/*.{ts,svelte}'],

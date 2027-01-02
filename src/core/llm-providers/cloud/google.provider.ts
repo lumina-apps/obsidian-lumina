@@ -33,6 +33,9 @@ import {
 	isStructuredOutputRetryableError,
 	structuredOutputFallbackCache,
 } from '../structured-output';
+import { isValidHttpUrl } from '../../../shared/utils/webSearchConfig';
+
+const DEFAULT_GOOGLE_BASE_URL = 'https://generativelanguage.googleapis.com';
 
 type GeminiCandidate = NonNullable<GeminiResponse['candidates']>[number];
 
@@ -57,16 +60,26 @@ const GEMINI_SAFETY_BLOCK_REASONS = new Set<string>([
 export class GoogleProvider implements ILLMProvider {
 	readonly providerId: string;
 	private apiKey: string;
+	private readonly baseUrl: string;
 
-	constructor(providerId: string, apiKey: string) {
+	constructor(providerId: string, apiKey: string, baseUrl?: string) {
 		this.providerId = providerId;
 		this.apiKey = apiKey.trim();
+		const trimmedBaseUrl = baseUrl?.trim();
+		if (trimmedBaseUrl) {
+			if (!isValidHttpUrl(trimmedBaseUrl)) {
+				throw new Error('Google base URL must use http:// or https://.');
+			}
+			this.baseUrl = trimmedBaseUrl.replace(/\/+$/, '');
+		} else {
+			this.baseUrl = DEFAULT_GOOGLE_BASE_URL;
+		}
 	}
 
 	async listModels(): Promise<string[]> {
 		try {
 			const res = await requestUrl({
-				url: 'https://generativelanguage.googleapis.com/v1beta/models',
+				url: `${this.baseUrl}/v1beta/models`,
 				method: 'GET',
 				headers: {
 					'x-goog-api-key': this.apiKey,
@@ -240,7 +253,7 @@ export class GoogleProvider implements ILLMProvider {
 		if (texts.length === 0) return [];
 		try {
 			const modelName = options.model.startsWith('models/') ? options.model : `models/${options.model}`;
-			const url = `https://generativelanguage.googleapis.com/v1beta/${modelName}:batchEmbedContents`;
+			const url = `${this.baseUrl}/v1beta/${modelName}:batchEmbedContents`;
 			const BATCH_SIZE = 100;
 			const allEmbeddings: number[][] = [];
 
@@ -328,7 +341,7 @@ export class GoogleProvider implements ILLMProvider {
 		explicitCache?: ResolvedExplicitCache,
 	): { url: string; headers: Record<string, string>; payload: Record<string, unknown>; hasResponseFormat: boolean } {
 		const cleanModel = options.model.replace(/^models\//, '');
-		const url = `https://generativelanguage.googleapis.com/v1beta/models/${cleanModel}:${method}`;
+		const url = `${this.baseUrl}/v1beta/models/${cleanModel}:${method}`;
 
 		const headers: Record<string, string> = {
 			'Content-Type': 'application/json',

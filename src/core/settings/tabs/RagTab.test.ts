@@ -95,12 +95,12 @@ describe('RagTab project history path display', () => {
 
 		expect(mockConfirmHandlers).toHaveLength(1);
 		mockConfirmHandlers[0]();
-		await new Promise(resolve => setTimeout(resolve, 20));
-
-		expect(tab.plugin.watchManager.clearWatchEvents).toHaveBeenCalledTimes(1);
-		expect(tab.plugin.indexer).toBeNull();
-		expect(mockCacheDelete).toHaveBeenCalledWith('work');
-		expect(mockSwitchProjectIndex).toHaveBeenCalledWith(tab.plugin, 'default');
+		await vi.waitFor(() => {
+			expect(tab.plugin.watchManager.clearWatchEvents).toHaveBeenCalledTimes(1);
+			expect(tab.plugin.indexer).toBeNull();
+			expect(mockCacheDelete).toHaveBeenCalledWith('work');
+			expect(mockSwitchProjectIndex).toHaveBeenCalledWith(tab.plugin, 'default');
+		});
 	});
 
 	it('비활성 프로젝트 삭제 시 현재 indexer와 switchProjectIndex는 건드리지 않는다', async () => {
@@ -116,11 +116,12 @@ describe('RagTab project history path display', () => {
 
 		expect(mockConfirmHandlers).toHaveLength(1);
 		mockConfirmHandlers[0]();
-		await new Promise(resolve => setTimeout(resolve, 20));
+		await vi.waitFor(() => {
+			expect(mockCacheDelete).toHaveBeenCalledWith('work');
+		});
 
 		expect(tab.plugin.indexer).toBe(initialIndexer);
 		expect(tab.plugin.watchManager.clearWatchEvents).not.toHaveBeenCalled();
-		expect(mockCacheDelete).toHaveBeenCalledWith('work');
 		expect(mockSwitchProjectIndex).not.toHaveBeenCalled();
 	});
 
@@ -184,19 +185,22 @@ describe('RagTab project history path display', () => {
 
 		// 부분 실패 재시도 -> updateIndex()
 		buttons[0].click();
-		await new Promise(resolve => setTimeout(resolve, 10));
-		expect(updateIndex).toHaveBeenCalledTimes(1);
+		await vi.waitFor(() => {
+			expect(updateIndex).toHaveBeenCalledTimes(1);
+		});
 
 		// 청킹 설정 변경 -> resetIndex() + indexVault()
 		buttons[1].click();
-		await new Promise(resolve => setTimeout(resolve, 10));
-		expect(resetIndex).toHaveBeenCalledTimes(1);
-		expect(indexVault).toHaveBeenCalledTimes(1);
+		await vi.waitFor(() => {
+			expect(resetIndex).toHaveBeenCalledTimes(1);
+			expect(indexVault).toHaveBeenCalledTimes(1);
+		});
 
 		// manual 모드 경로 변경 -> updateIndex()
 		buttons[2].click();
-		await new Promise(resolve => setTimeout(resolve, 10));
-		expect(updateIndex).toHaveBeenCalledTimes(2);
+		await vi.waitFor(() => {
+			expect(updateIndex).toHaveBeenCalledTimes(2);
+		});
 
 		resetIndexing();
 	});
@@ -325,12 +329,12 @@ describe('RagTab RAG settings safeguards', () => {
 		expect(childOverlapSlider?.sliderEl.max).toBe('100');
 
 		childSizeSlider?.trigger(100);
-		await new Promise(resolve => setTimeout(resolve, 10));
-
-		expect(childOverlapSlider?.sliderEl.max).toBe('50');
-		expect(childOverlapSlider?.sliderEl.value).toBe('50');
-		expect(tab.plugin.settings.rag.childChunkOverlap).toBe(50);
-		expect(tab.saveAndSync).toHaveBeenCalled();
+		await vi.waitFor(() => {
+			expect(childOverlapSlider?.sliderEl.max).toBe('50');
+			expect(childOverlapSlider?.sliderEl.value).toBe('50');
+			expect(tab.plugin.settings.rag.childChunkOverlap).toBe(50);
+			expect(tab.saveAndSync).toHaveBeenCalled();
+		});
 	});
 
 	it('topK × parentChunkSize가 20,000자를 초과할 때만 경고 배너를 노출한다', async () => {
@@ -345,9 +349,9 @@ describe('RagTab RAG settings safeguards', () => {
 
 		const topKSlider = sliders.get(t('settings.rag.topK.name'));
 		topKSlider?.trigger(5);
-		await new Promise(resolve => setTimeout(resolve, 10));
-
-		expect(warningEl?.style.display).toBe('none');
+		await vi.waitFor(() => {
+			expect(warningEl?.style.display).toBe('none');
+		});
 	});
 
 	it('duplicateThreshold 자동 토글과 수동 슬라이더(0.50~0.99, step 0.01)가 0=자동 규약으로 동작한다', async () => {
@@ -368,19 +372,22 @@ describe('RagTab RAG settings safeguards', () => {
 
 		// 자동 모드 해제 -> 기본값(내장 Granite 0.9) 저장 및 수동 슬라이더 표시
 		autoToggle?.trigger(false);
-		await new Promise(resolve => setTimeout(resolve, 10));
-		expect(manualWrap?.style.display).toBe('');
-		expect(tab.plugin.settings.rag.duplicateThreshold).toBe(0.9);
+		await vi.waitFor(() => {
+			expect(manualWrap?.style.display).toBe('');
+			expect(tab.plugin.settings.rag.duplicateThreshold).toBe(0.9);
+		});
 
 		// 수동 값 미세 조정(0.88)
 		manualSlider?.trigger(0.88);
-		await new Promise(resolve => setTimeout(resolve, 10));
-		expect(tab.plugin.settings.rag.duplicateThreshold).toBe(0.88);
+		await vi.waitFor(() => {
+			expect(tab.plugin.settings.rag.duplicateThreshold).toBe(0.88);
+		});
 
 		// 다시 자동 모드 활성화 -> 0 저장 및 수동 슬라이더 숨김
 		autoToggle?.trigger(true);
-		await new Promise(resolve => setTimeout(resolve, 10));
-		expect(manualWrap?.style.display).toBe('none');
-		expect(tab.plugin.settings.rag.duplicateThreshold).toBe(0);
+		await vi.waitFor(() => {
+			expect(manualWrap?.style.display).toBe('none');
+			expect(tab.plugin.settings.rag.duplicateThreshold).toBe(0);
+		});
 	});
 });

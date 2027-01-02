@@ -83,7 +83,7 @@ async function performPhysicalClick(client, input, elExpr, label, options = {}) 
 			let occludedByNotice = false;
 			if (${Boolean(checkOcclusion)} && visible && inViewport) {
 				const topEl = document.elementFromPoint(x, y);
-				occluded = !topEl || (topEl !== el && !el.contains(topEl) && !topEl.contains(el));
+				occluded = !topEl || (topEl !== el && !el.contains(topEl));
 				if (occluded && topEl) {
 					occludedBy = {
 						tag: topEl.tagName.toLowerCase(),

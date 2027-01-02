@@ -2,6 +2,10 @@ import { requestUrl } from 'obsidian';
 import type { WebSearchProviderConfig } from '../../../shared/types/settings.types';
 import type { IWebSearchProvider, SearchResult, WebSearchCallOptions } from '../webSearchService';
 import { formatSearchError } from './providerErrors';
+import { isValidHttpUrl } from '../../../shared/utils/webSearchConfig';
+
+/** Tavily 기본 API 엔드포인트 */
+const DEFAULT_TAVILY_BASE_URL = 'https://api.tavily.com';
 
 /** Tavily 전문 응답 최대 허용 문자 수 */
 const TAVILY_MAX_RAW_CONTENT_CHARS = 40_000;
@@ -22,6 +26,14 @@ export function createTavilyProvider(config: WebSearchProviderConfig): IWebSearc
 	if (!apiKey) {
 		throw new Error('Tavily API key is missing.');
 	}
+	const rawBaseUrl = config.baseUrl?.trim();
+	let baseUrl = DEFAULT_TAVILY_BASE_URL;
+	if (rawBaseUrl) {
+		if (!isValidHttpUrl(rawBaseUrl)) {
+			throw new Error('Tavily base URL must use http:// or https://.');
+		}
+		baseUrl = rawBaseUrl.replace(/\/+$/, '');
+	}
 
 	return {
 		async search(
@@ -35,7 +47,7 @@ export function createTavilyProvider(config: WebSearchProviderConfig): IWebSearc
 					throw new Error('Search aborted');
 				}
 				const response = await requestUrl({
-					url: 'https://api.tavily.com/search',
+					url: `${baseUrl}/search`,
 					method: 'POST',
 					headers: {
 						'Content-Type': 'application/json',

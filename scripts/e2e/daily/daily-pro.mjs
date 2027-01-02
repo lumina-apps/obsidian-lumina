@@ -2,6 +2,7 @@
  * Pro 티어 Daily Note AI 전체 워크플로 E2E 검증 모듈입니다.
  */
 
+import { physicalClick, physicalClickByFinder } from '../click-helpers.mjs';
 import {
 	DAILY_E2E_FOLDER,
 	DAILY_E2E_MEMORY_DIR,
@@ -15,7 +16,7 @@ import {
 /**
  * Pro 티어 Daily Note AI 설정 스타터 템플릿, 이브닝 랩업, 회고+AI Memory 저장, MCP 툴 검증.
  */
-export async function runDailyProSuite(client, _input, reporter, mockServer) {
+export async function runDailyProSuite(client, input, reporter, mockServer) {
 	reporter.startSuite('Daily Note AI (Pro)');
 	await cleanupDailyArtifacts(client);
 	await ensureMainWindowContext(client);
@@ -111,7 +112,7 @@ export async function runDailyProSuite(client, _input, reporter, mockServer) {
 			// 2. 이브닝 랩업 생성 → 삽입 → Undo
 			const tWrapup = Date.now();
 			try {
-				const res = await client.evaluate(`(async () => {
+				const todayPath = await client.evaluate(`(async () => {
 					const folder = ${JSON.stringify(DAILY_E2E_FOLDER)};
 					const now = new Date();
 					const today = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
@@ -119,55 +120,71 @@ export async function runDailyProSuite(client, _input, reporter, mockServer) {
 					if (!app.vault.getAbstractFileByPath(todayPath)) {
 						await app.vault.create(todayPath, '# Today\\n- [x] Shipped E2E feature\\n');
 					}
-
 					app.commands.executeCommandById('lumina:open-daily-hub');
 					const dead = Date.now() + 4000;
 					while (Date.now() < dead) {
 						if (document.querySelector('.lumina-daily-hub')) break;
 						await new Promise((r) => setTimeout(r, 80));
 					}
-					const hub = document.querySelector('.lumina-daily-hub');
-					if (!hub) return { success: false, reason: 'DailyHubPanel did not mount' };
-
-					const eveningBtn = hub.querySelectorAll('button.lumina-daily-card__btn')[1];
-					eveningBtn?.click();
-					const rDead = Date.now() + 10000;
-					while (Date.now() < rDead) {
-						if (hub.querySelector('.lumina-daily-briefing-preview')) break;
-						await new Promise((r) => setTimeout(r, 100));
-					}
-
-					const content = await app.vault.read(app.vault.getAbstractFileByPath(todayPath));
-					const hasWrapup =
-						content.includes('> [!summary]- Evening Wrap-up') &&
-						content.includes('# Today') &&
-						content.includes('- [x] Shipped E2E feature');
-					const actionBtns = Array.from(hub.querySelectorAll('.lumina-daily-result-bar__actions button'));
-					actionBtns[1]?.click();
-					let undoneOk = false;
-					const uDead = Date.now() + 4000;
-					while (Date.now() < uDead) {
-						const afterUndo = await app.vault.read(app.vault.getAbstractFileByPath(todayPath));
-						if (
-							!afterUndo.includes('> [!summary]- Evening Wrap-up') &&
-							afterUndo.includes('# Today') &&
-							afterUndo.includes('- [x] Shipped E2E feature')
-						) {
-							undoneOk = true;
-							break;
-						}
-						await new Promise((r) => setTimeout(r, 100));
-					}
-
-					return { success: hasWrapup && undoneOk, hasWrapup, undoneOk };
+					return document.querySelector('.lumina-daily-hub') ? todayPath : null;
 				})()`);
-
-				reporter.record(
-					'Pro Daily Note Evening Wrap-up: Generate, Insert & Undo',
-					Boolean(res?.success),
-					JSON.stringify(res),
-					Date.now() - tWrapup,
-				);
+				if (!todayPath) {
+					reporter.record(
+						'Pro Daily Note Evening Wrap-up: Generate, Insert & Undo',
+						false,
+						JSON.stringify({ success: false, reason: 'DailyHubPanel did not mount' }),
+						Date.now() - tWrapup,
+					);
+				} else {
+					await physicalClickByFinder(
+						client,
+						input,
+						`document.querySelector('.lumina-daily-hub')?.querySelectorAll('button.lumina-daily-card__btn')?.[1] || null`,
+						'Daily Hub Evening Wrap-up button',
+					);
+					const hasWrapup = await client.evaluate(`(async () => {
+						const hub = document.querySelector('.lumina-daily-hub');
+						const rDead = Date.now() + 10000;
+						while (Date.now() < rDead) {
+							if (hub?.querySelector('.lumina-daily-briefing-preview')) break;
+							await new Promise((r) => setTimeout(r, 100));
+						}
+						const content = await app.vault.read(app.vault.getAbstractFileByPath(${JSON.stringify(todayPath)}));
+						return (
+							content.includes('> [!summary]- Evening Wrap-up') &&
+							content.includes('# Today') &&
+							content.includes('- [x] Shipped E2E feature')
+						);
+					})()`);
+					await physicalClickByFinder(
+						client,
+						input,
+						`document.querySelector('.lumina-daily-hub')?.querySelectorAll('.lumina-daily-result-bar__actions button')?.[1] || null`,
+						'Daily Hub Evening Wrap-up Undo button',
+					);
+					const undoneOk = await client.evaluate(`(async () => {
+						const uDead = Date.now() + 4000;
+						while (Date.now() < uDead) {
+							const afterUndo = await app.vault.read(app.vault.getAbstractFileByPath(${JSON.stringify(todayPath)}));
+							if (
+								!afterUndo.includes('> [!summary]- Evening Wrap-up') &&
+								afterUndo.includes('# Today') &&
+								afterUndo.includes('- [x] Shipped E2E feature')
+							) {
+								return true;
+							}
+							await new Promise((r) => setTimeout(r, 100));
+						}
+						return false;
+					})()`);
+					const res = { success: hasWrapup && undoneOk, hasWrapup, undoneOk };
+					reporter.record(
+						'Pro Daily Note Evening Wrap-up: Generate, Insert & Undo',
+						Boolean(res?.success),
+						JSON.stringify(res),
+						Date.now() - tWrapup,
+					);
+				}
 			} catch (err) {
 				reporter.record(
 					'Pro Daily Note Evening Wrap-up: Generate, Insert & Undo',
@@ -180,88 +197,121 @@ export async function runDailyProSuite(client, _input, reporter, mockServer) {
 			// 3. Monthly/Custom 잠금 해제 + 회고 생성/저장 + AI Memory 후보 선택 저장
 			const tRollupMem = Date.now();
 			try {
-				const res = await client.evaluate(`(async () => {
-					const hub = document.querySelector('.lumina-daily-hub');
-					if (!hub) return { success: false, reason: 'DailyHubPanel missing' };
-					const tabs = Array.from(hub.querySelectorAll('button.lumina-daily-hub__tab'));
-					tabs[1]?.click();
-					await new Promise((r) => setTimeout(r, 200));
-
-					const presets = Array.from(hub.querySelectorAll('button.lumina-daily-preset'));
-					presets[2]?.click(); // Custom
-					await new Promise((r) => setTimeout(r, 100));
-					const customDatesVisible = hub.querySelectorAll('.lumina-daily-dates input[type="date"]').length === 2;
-					presets[0]?.click(); // Weekly
-					await new Promise((r) => setTimeout(r, 200));
-
-					const genBtn = hub.querySelector('button.lumina-daily-generate-btn');
-					genBtn?.click();
-					// 초안 생성 및 AI 메모리 후보 추출(isRollupRunning === false)까지 완료되어 저장 버튼이 활성화될 때까지 대기
-					let saveBtn = null;
-					const gDead = Date.now() + 15000;
-					while (Date.now() < gDead) {
-						const candidate = hub.querySelector('.lumina-daily-preview button.mod-cta');
-						if (candidate && !candidate.disabled) {
-							saveBtn = candidate;
-							break;
-						}
-						await new Promise((r) => setTimeout(r, 120));
-					}
-
-					saveBtn?.click();
-					const rollupDir = ${JSON.stringify(DAILY_E2E_ROLLUP_DIR)};
-					const memDir = ${JSON.stringify(DAILY_E2E_MEMORY_DIR)};
-					let rollupFiles = [];
-					const sDead = Date.now() + 5000;
-					while (Date.now() < sDead) {
-						rollupFiles = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(rollupDir + '/'));
-						if (rollupFiles.length > 0) break;
+				const hasHub = await client.evaluate(`Boolean(document.querySelector('.lumina-daily-hub'))`);
+				if (!hasHub) {
+					reporter.record(
+						'Pro Daily Note Rollup: Custom Unlocked, Save & Memory Candidate Commit',
+						false,
+						JSON.stringify({ success: false, reason: 'DailyHubPanel missing' }),
+						Date.now() - tRollupMem,
+					);
+				} else {
+					await physicalClickByFinder(
+						client,
+						input,
+						`document.querySelector('.lumina-daily-hub')?.querySelectorAll('button.lumina-daily-hub__tab')?.[1] || null`,
+						'Daily Hub Rollup tab',
+					);
+					const customDatesVisible = await client.evaluate(`(async () => {
+						const hub = document.querySelector('.lumina-daily-hub');
+						await new Promise((r) => setTimeout(r, 200));
+						const presets = Array.from(hub.querySelectorAll('button.lumina-daily-preset'));
+						presets[2]?.click(); // Custom
 						await new Promise((r) => setTimeout(r, 100));
+						const visible = hub.querySelectorAll('.lumina-daily-dates input[type="date"]').length === 2;
+						presets[0]?.click(); // Weekly
+						await new Promise((r) => setTimeout(r, 200));
+						return visible;
+					})()`);
+
+					await physicalClick(client, input, '.lumina-daily-hub button.lumina-daily-generate-btn');
+					const saveReady = await client.evaluate(`(async () => {
+						const hub = document.querySelector('.lumina-daily-hub');
+						const gDead = Date.now() + 15000;
+						while (Date.now() < gDead) {
+							const candidate = hub?.querySelector('.lumina-daily-preview button.mod-cta');
+							if (candidate && !candidate.disabled) return true;
+							await new Promise((r) => setTimeout(r, 120));
+						}
+						return false;
+					})()`);
+					if (saveReady) {
+						await physicalClick(client, input, '.lumina-daily-hub .lumina-daily-preview button.mod-cta');
 					}
 
-					const memBox = hub.querySelector('.lumina-daily-memory');
-					const rollupBody = rollupFiles[0] ? await app.vault.read(rollupFiles[0]) : '';
-					const rollupContentOk = rollupBody.includes('E2E periodic rollup');
+					const rollupState = await client.evaluate(`(async () => {
+						const hub = document.querySelector('.lumina-daily-hub');
+						const rollupDir = ${JSON.stringify(DAILY_E2E_ROLLUP_DIR)};
+						let rollupFiles = [];
+						const sDead = Date.now() + 5000;
+						while (Date.now() < sDead) {
+							rollupFiles = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(rollupDir + '/'));
+							if (rollupFiles.length > 0) break;
+							await new Promise((r) => setTimeout(r, 100));
+						}
+						const rollupBody = rollupFiles[0] ? await app.vault.read(rollupFiles[0]) : '';
+						const rollupContentOk = rollupBody.includes('E2E periodic rollup');
+						const hasMemBox = Boolean(hub?.querySelector('.lumina-daily-memory'));
+						if (hasMemBox) {
+							const cb = hub.querySelector('.lumina-daily-memory input[type="checkbox"]');
+							cb?.click();
+							await new Promise((r) => setTimeout(r, 80));
+						}
+						return { rollupContentOk, hasMemBox };
+					})()`);
 
 					let memorySavedOk = false;
 					let memoryFilePersisted = false;
-					if (memBox) {
-						const cb = memBox.querySelector('input[type="checkbox"]');
-						cb?.click();
-						await new Promise((r) => setTimeout(r, 80));
-						const memSaveBtn = memBox.querySelector('button.mod-cta');
-						memSaveBtn?.click();
-						const clearDead = Date.now() + 4000;
-						while (Date.now() < clearDead) {
-							if (!hub.querySelector('.lumina-daily-memory')) {
-								memorySavedOk = true;
-								break;
+					if (rollupState.hasMemBox) {
+						await client.evaluate(`(async () => {
+							const dailyLeaf = app.workspace.getLeavesOfType('lumina-daily-hub')[0];
+							if (dailyLeaf) {
+								app.workspace.revealLeaf(dailyLeaf);
+								app.workspace.setActiveLeaf(dailyLeaf, { focus: true });
 							}
-							await new Promise((r) => setTimeout(r, 100));
-						}
-						const memFilePath = memDir + '/global.md';
-						if (await app.vault.adapter.exists(memFilePath)) {
-							const memContent = await app.vault.adapter.read(memFilePath);
-							memoryFilePersisted = memContent.includes('E2E durable daily planning habit');
-						}
+							await new Promise((r) => setTimeout(r, 120));
+						})()`);
+						await physicalClick(client, input, '.lumina-daily-hub .lumina-daily-memory button.mod-cta');
+						const memRes = await client.evaluate(`(async () => {
+							const hub = document.querySelector('.lumina-daily-hub');
+							const memDir = ${JSON.stringify(DAILY_E2E_MEMORY_DIR)};
+							let savedOk = false;
+							const clearDead = Date.now() + 4000;
+							while (Date.now() < clearDead) {
+								if (!hub?.querySelector('.lumina-daily-memory')) {
+									savedOk = true;
+									break;
+								}
+								await new Promise((r) => setTimeout(r, 100));
+							}
+							const memFilePath = memDir + '/global.md';
+							let persisted = false;
+							if (await app.vault.adapter.exists(memFilePath)) {
+								const memContent = await app.vault.adapter.read(memFilePath);
+								persisted = memContent.includes('E2E durable daily planning habit');
+							}
+							return { savedOk, persisted };
+						})()`);
+						memorySavedOk = Boolean(memRes.savedOk);
+						memoryFilePersisted = Boolean(memRes.persisted);
 					}
 
-					return {
-						success: customDatesVisible && rollupContentOk && Boolean(memBox) && memorySavedOk && memoryFilePersisted,
+					const res = {
+						success: customDatesVisible && rollupState.rollupContentOk && rollupState.hasMemBox && memorySavedOk && memoryFilePersisted,
 						customDatesVisible,
-						rollupContentOk,
-						hadMemoryBox: Boolean(memBox),
+						rollupContentOk: rollupState.rollupContentOk,
+						hadMemoryBox: rollupState.hasMemBox,
 						memorySavedOk,
 						memoryFilePersisted,
 					};
-				})()`);
 
-				reporter.record(
-					'Pro Daily Note Rollup: Custom Dates Unlocked & AI Memory Candidates Save',
-					Boolean(res?.success),
-					JSON.stringify(res),
-					Date.now() - tRollupMem,
-				);
+					reporter.record(
+						'Pro Daily Note Rollup: Custom Dates Unlocked & AI Memory Candidates Save',
+						Boolean(res?.success),
+						JSON.stringify(res),
+						Date.now() - tRollupMem,
+					);
+				}
 			} catch (err) {
 				reporter.record(
 					'Pro Daily Note Rollup: Custom Dates Unlocked & AI Memory Candidates Save',

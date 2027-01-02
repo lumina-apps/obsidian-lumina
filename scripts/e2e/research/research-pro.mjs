@@ -2,7 +2,7 @@
  * Pro 티어 Deep Research 전체 워크플로 E2E 검증 모듈입니다.
  */
 
-import { dismissObsidianNotices } from '../click-helpers.mjs';
+import { dismissObsidianNotices, physicalClick } from '../click-helpers.mjs';
 import {
 	RESEARCH_CUSTOM_TPL_DIR,
 	RESEARCH_FIXTURE_DIR,
@@ -18,7 +18,7 @@ import {
 /**
  * Pro 티어 Deep Research 전체 워크플로 E2E 검증.
  */
-export async function runResearchProSuite(client, _input, reporter, mockServer) {
+export async function runResearchProSuite(client, input, reporter, mockServer) {
 	reporter.startSuite('Deep Research (Pro)');
 	await cleanupResearchArtifacts(client);
 	await ensureMainWindowContext(client);
@@ -30,7 +30,7 @@ export async function runResearchProSuite(client, _input, reporter, mockServer) 
 			await dismissObsidianNotices(client);
 			mockServer.clearRequests();
 
-			const proPart1 = await client.evaluate(`(async () => {
+			const proSetup = await client.evaluate(`(async () => {
 				const lumina = app.plugins.plugins['lumina'];
 				const outDir = ${JSON.stringify(RESEARCH_OUT_DIR)};
 				const mocPath = ${JSON.stringify(RESEARCH_MOC_NOTE)};
@@ -48,7 +48,7 @@ export async function runResearchProSuite(client, _input, reporter, mockServer) 
 					await new Promise((r) => setTimeout(r, 80));
 				}
 				const panel = document.querySelector('.lumina-research-panel');
-				if (!panel) return { success: false, reason: 'DeepResearchPanel did not mount' };
+				if (!panel) return { ok: false, reason: 'DeepResearchPanel did not mount' };
 
 				// web 범위 + standard 깊이 + comparison 템플릿(Pro 전용)
 				const optionGroups = panel.querySelectorAll('.lumina-option-group');
@@ -61,84 +61,93 @@ export async function runResearchProSuite(client, _input, reporter, mockServer) 
 					tplSel.dispatchEvent(new Event('change', { bubbles: true }));
 				}
 				await new Promise((r) => setTimeout(r, 120));
-
-				// 플랜 생성 (Pro standard: 4~5개 하위 질문 허용)
-				panel.querySelector('.lumina-start-cta')?.click();
-				const pDead = Date.now() + 8000;
-				while (Date.now() < pDead) {
-					if (panel.querySelector('.lumina-plan-pane')) break;
-					await new Promise((r) => setTimeout(r, 100));
-				}
-				const initialPlanCards = panel.querySelectorAll('.lumina-plan-card').length;
-
-				// 실행 → 멀티 라운드 갭 분석 → 리뷰 화면 도달
-				panel.querySelector('.lumina-plan-cta-group button.mod-cta')?.click();
-				const rDead = Date.now() + 18000;
-				while (Date.now() < rDead) {
-					if (panel.querySelector('.lumina-report-pane') && panel.querySelector('.lumina-evidence-pane')) break;
-					await new Promise((r) => setTimeout(r, 120));
-				}
-
-				const evidenceCards = panel.querySelectorAll('.lumina-evidence-card').length;
-				const hasWarnPill = Boolean(panel.querySelector('.lumina-warn-pill'));
-				const hasInsightsBox = Boolean(panel.querySelector('.lumina-insights-box'));
-
-				// 근거 탭 전환(web/vault/all)
-				const evTabs = Array.from(panel.querySelectorAll('.lumina-evidence-tabs button'));
-				evTabs[1]?.click(); // vault (0건)
-				await new Promise((r) => setTimeout(r, 80));
-				const vaultTabEmpty = Boolean(panel.querySelector('.lumina-evidence-empty'));
-				evTabs[2]?.click(); // web
-				await new Promise((r) => setTimeout(r, 80));
-				const webTabCards = panel.querySelectorAll('.lumina-evidence-card').length;
-				evTabs[0]?.click(); // all
-				await new Promise((r) => setTimeout(r, 80));
-
-				// 실제 MarkdownRenderer가 렌더 후 변환한 [1] 웹 인용 버튼 클릭 → 근거 카드 하이라이트 검증
-				const citeDead = Date.now() + 2000;
-				let citeBtn = null;
-				while (Date.now() < citeDead) {
-					citeBtn = panel.querySelector('.lumina-report-preview .lumina-web-citation-ref[data-web-citation-num="1"]');
-					if (citeBtn) break;
-					await new Promise((r) => setTimeout(r, 60));
-				}
-				citeBtn?.click();
-				await new Promise((r) => setTimeout(r, 120));
-				const highlightedCard = Boolean(citeBtn) && Boolean(panel.querySelector('.lumina-evidence-card.is-highlighted'));
-
-				// Preview ↔ Edit 전환 및 수동 편집
-				const modeTabs = panel.querySelectorAll('.lumina-report-mode-tabs button');
-				modeTabs[1]?.click();
-				await new Promise((r) => setTimeout(r, 80));
-				const editor = panel.querySelector('.lumina-report-editor');
-				const editOk = Boolean(editor);
-				if (editor) {
-					editor.value = editor.value + '\\n\\n<!-- E2E_EDITED -->';
-					editor.dispatchEvent(new Event('input', { bubbles: true }));
-				}
-				modeTabs[0]?.click();
-				await new Promise((r) => setTimeout(r, 80));
-
-				// 근거 1건 체크 해제 후 재합성 버튼 활성화 검증
-				const firstCheckbox = panel.querySelector('.lumina-evidence-card input[type="checkbox"]');
-				if (firstCheckbox) firstCheckbox.click();
-				await new Promise((r) => setTimeout(r, 80));
-				const resynthBtn = panel.querySelector('.lumina-evidence-footer button');
-				const resynthHighlighted = Boolean(resynthBtn?.classList.contains('mod-cta'));
-
-				return {
-					ok: true,
-					initialPlanCards,
-					evidenceCards,
-					hasWarnPill,
-					hasInsightsBox,
-					vaultTabEmpty,
-					webTabCards,
-					highlightedCard,
-					editOk,
-					resynthHighlighted,
-				};
+				return { ok: true };
 			})()`);
+
+			let proPart1 = proSetup;
+			if (proSetup?.ok) {
+				// 플랜 생성 CTA 물리 클릭
+				await physicalClick(client, input, '.lumina-research-panel .lumina-start-cta');
+				const initialPlanCards = await client.evaluate(`(async () => {
+					const panel = document.querySelector('.lumina-research-panel');
+					const pDead = Date.now() + 8000;
+					while (Date.now() < pDead) {
+						if (panel?.querySelector('.lumina-plan-pane')) break;
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					return panel?.querySelectorAll('.lumina-plan-card').length || 0;
+				})()`);
+
+				// Plan 실행 CTA 물리 클릭 → 멀티 라운드 갭 분석 → 리뷰 화면 도달
+				await physicalClick(client, input, '.lumina-research-panel .lumina-plan-cta-group button.mod-cta');
+				const afterPlanRun = await client.evaluate(`(async () => {
+					const panel = document.querySelector('.lumina-research-panel');
+					const rDead = Date.now() + 18000;
+					while (Date.now() < rDead) {
+						if (panel?.querySelector('.lumina-report-pane') && panel?.querySelector('.lumina-evidence-pane')) break;
+						await new Promise((r) => setTimeout(r, 120));
+					}
+
+					const evidenceCards = panel.querySelectorAll('.lumina-evidence-card').length;
+					const hasWarnPill = Boolean(panel.querySelector('.lumina-warn-pill'));
+					const hasInsightsBox = Boolean(panel.querySelector('.lumina-insights-box'));
+
+					// 근거 탭 전환(web/vault/all)
+					const evTabs = Array.from(panel.querySelectorAll('.lumina-evidence-tabs button'));
+					evTabs[1]?.click(); // vault (0건)
+					await new Promise((r) => setTimeout(r, 80));
+					const vaultTabEmpty = Boolean(panel.querySelector('.lumina-evidence-empty'));
+					evTabs[2]?.click(); // web
+					await new Promise((r) => setTimeout(r, 80));
+					const webTabCards = panel.querySelectorAll('.lumina-evidence-card').length;
+					evTabs[0]?.click(); // all
+					await new Promise((r) => setTimeout(r, 80));
+
+					// 실제 MarkdownRenderer가 렌더 후 변환한 [1] 웹 인용 버튼 클릭 → 근거 카드 하이라이트 검증
+					const citeDead = Date.now() + 2000;
+					let citeBtn = null;
+					while (Date.now() < citeDead) {
+						citeBtn = panel.querySelector('.lumina-report-preview .lumina-web-citation-ref[data-web-citation-num="1"]');
+						if (citeBtn) break;
+						await new Promise((r) => setTimeout(r, 60));
+					}
+					citeBtn?.click();
+					await new Promise((r) => setTimeout(r, 120));
+					const highlightedCard = Boolean(citeBtn) && Boolean(panel.querySelector('.lumina-evidence-card.is-highlighted'));
+
+					// Preview ↔ Edit 전환 및 수동 편집
+					const modeTabs = panel.querySelectorAll('.lumina-report-mode-tabs button');
+					modeTabs[1]?.click();
+					await new Promise((r) => setTimeout(r, 80));
+					const editor = panel.querySelector('.lumina-report-editor');
+					const editOk = Boolean(editor);
+					if (editor) {
+						editor.value = editor.value + '\\n\\n<!-- E2E_EDITED -->';
+						editor.dispatchEvent(new Event('input', { bubbles: true }));
+					}
+					modeTabs[0]?.click();
+					await new Promise((r) => setTimeout(r, 80));
+
+					// 근거 1건 체크 해제 후 재합성 버튼 활성화 검증
+					const firstCheckbox = panel.querySelector('.lumina-evidence-card input[type="checkbox"]');
+					if (firstCheckbox) firstCheckbox.click();
+					await new Promise((r) => setTimeout(r, 80));
+					const resynthBtn = panel.querySelector('.lumina-evidence-footer button');
+					const resynthHighlighted = Boolean(resynthBtn?.classList.contains('mod-cta'));
+
+					return {
+						evidenceCards,
+						hasWarnPill,
+						hasInsightsBox,
+						vaultTabEmpty,
+						webTabCards,
+						highlightedCard,
+						editOk,
+						resynthHighlighted,
+					};
+				})()`);
+				proPart1 = { ok: true, initialPlanCards, ...afterPlanRun };
+			}
 
 			if (!proPart1?.ok) {
 				reporter.record(
@@ -154,7 +163,7 @@ export async function runResearchProSuite(client, _input, reporter, mockServer) 
 			const searchReqsBefore = mockServer.getSearchRequests();
 			const hasGapFollowUp = searchReqsBefore.some((r) => (r.query || '').includes('E2E_GAP_FOLLOWUP'));
 
-			const proPart2 = await client.evaluate(`(async () => {
+			const proPart2Pre = await client.evaluate(`(async () => {
 				const lumina = app.plugins.plugins['lumina'];
 				const outDir = ${JSON.stringify(RESEARCH_OUT_DIR)};
 				const targetSubDir = outDir + '/pro-sub';
@@ -208,7 +217,20 @@ export async function runResearchProSuite(client, _input, reporter, mockServer) 
 				}
 				ctrl.addMocTarget({ path: mocPath, basename: mocFile.basename, sectionHeading: '' });
 				await new Promise((r) => setTimeout(r, 80));
-				panel.querySelector('.lumina-save-fields button.mod-cta')?.click();
+				return { readyToSave: true, resynthClicked, resynthCompleted };
+			})()`);
+			if (proPart2Pre?.readyToSave) {
+				await physicalClick(client, input, '.lumina-research-panel .lumina-save-fields button.mod-cta');
+			}
+			const proPart2 = await client.evaluate(`(async () => {
+				const outDir = ${JSON.stringify(RESEARCH_OUT_DIR)};
+				const targetSubDir = outDir + '/pro-sub';
+				const mocPath = ${JSON.stringify(RESEARCH_MOC_NOTE)};
+				const mocFile = app.vault.getAbstractFileByPath(mocPath);
+				const panel = document.querySelector('.lumina-research-panel');
+				if (!panel || !mocFile) return { success: false, reason: 'Panel or MOC file missing after save' };
+				const resynthClicked = ${JSON.stringify(Boolean(proPart2Pre?.resynthClicked))};
+				const resynthCompleted = ${JSON.stringify(Boolean(proPart2Pre?.resynthCompleted))};
 
 				const sDead = Date.now() + 6000;
 				while (Date.now() < sDead) {

@@ -61,6 +61,10 @@ import {
 	cleanupSecurityCoverageArtifacts,
 	runSecurityAndCoverageSuite,
 } from './e2e/security-and-coverage-suite.mjs';
+import {
+	restoreVaultConfigSnapshot,
+	snapshotVaultConfig,
+} from './e2e/vault-config-snapshot.mjs';
 
 const CDP_PORT = 9222;
 const localManifest = JSON.parse(readFileSync('./manifest.json', 'utf8'));
@@ -405,6 +409,8 @@ async function run() {
 	await cleanupDailyArtifacts(client);
 	await cleanupProMcpArtifacts(client);
 	await cleanupExtendedArtifacts(client);
+	await cleanupSecurityCoverageArtifacts(client);
+	await snapshotVaultConfig(client);
 
 	const mobileOnly = process.argv.includes('--mobile-only');
 	const proOnly = process.argv.includes('--pro-only');
@@ -443,9 +449,16 @@ async function run() {
 			.slice(0, 5)
 			.map((e) => `[${e.suite || 'unknown'}] ${e.message.split('\n')[0]} (${e.url || e.source})`)
 			.join(' | ');
+		const externalSample = externalErrors
+			.slice(0, 2)
+			.map((e) => `[${e.suite || 'unknown'}] ${e.message.split('\n')[0]} (${e.url || e.source})`)
+			.join(' | ');
+		const externalSuffix = externalErrors.length > 0
+			? `External noise ignored: ${externalErrors.length} (samples: ${externalSample})`
+			: 'External noise ignored: 0';
 		const details = totalBlockingErrors === 0
-			? `Zero Lumina/unattributed runtime errors (External noise ignored: ${externalErrors.length})`
-			: `${luminaErrors.length} Lumina + ${unattributedErrors.length} unattributed runtime error(s): ${sampleErrors}`;
+			? `Zero Lumina/unattributed runtime errors (${externalSuffix})`
+			: `${luminaErrors.length} Lumina + ${unattributedErrors.length} unattributed runtime error(s): ${sampleErrors} (${externalSuffix})`;
 		reporter.record('Zero Uncaught Lumina Runtime Exceptions & Unhandled Rejections', totalBlockingErrors === 0, details, Date.now() - tAudit);
 		if (strictNoSkip) {
 			const skippedList = reporter.results.filter((r) => r.skipped);
@@ -883,7 +896,7 @@ async function run() {
 
 			reporter.record(
 				'Physical Mouse Click on Ribbon Icon',
-				leafCreated,
+				leafCreated && textareaMounted,
 				details,
 				Date.now() - t0
 			);
@@ -3069,6 +3082,7 @@ async function run() {
 		await cleanupDailyArtifacts(client).catch(() => {});
 		await cleanupProMcpArtifacts(client).catch(() => {});
 		await cleanupProArtifacts(client).catch(() => {});
+		await restoreVaultConfigSnapshot(client).catch(() => {});
 		if (mockServer) await mockServer.close().catch(() => {});
 		client.close();
 	}

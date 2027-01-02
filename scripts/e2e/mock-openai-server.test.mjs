@@ -981,3 +981,101 @@ test('summarization mock reply returns deterministic E2E_COMPRESSED_SUMMARY', as
 	}).then((r) => r.json());
 	assert.ok(res.choices[0].message.content.includes('E2E_COMPRESSED_SUMMARY:'));
 });
+
+test('mock server handles Anthropic, Google Gemini, Tavily, and Brave routes', async (t) => {
+	const mock = await startMockOpenAiServer();
+	t.after(() => mock.close());
+
+	// Anthropic non-stream & stream
+	const anthNonStream = await fetch(`${mock.baseUrl}/v1/messages`, {
+		method: 'POST',
+		headers: {
+			'Content-Type': 'application/json',
+			'x-api-key': 'anth-key',
+			'anthropic-version': '2023-06-01',
+		},
+		body: JSON.stringify({
+			model: 'claude-sonnet-4-6',
+			stream: false,
+			messages: [{ role: 'user', content: 'ANTH_TEST' }],
+		}),
+	}).then((r) => r.json());
+	assert.ok(anthNonStream.content[0].text.includes('Anthropic Mock Reply (claude-sonnet-4-6): ANTH_TEST'));
+
+	const anthStreamText = await fetch(`${mock.baseUrl}/v1/messages`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json', 'x-api-key': 'anth-key' },
+		body: JSON.stringify({
+			model: 'claude-sonnet-4-6',
+			stream: true,
+			messages: [{ role: 'user', content: 'ANTH_SSE' }],
+		}),
+	}).then((r) => r.text());
+	assert.ok(anthStreamText.includes('event: message_start'));
+	assert.ok(anthStreamText.includes('event: content_block_delta'));
+	assert.ok(anthStreamText.includes('event: message_stop'));
+	assert.equal(mock.getAnthropicRequests().length, 2);
+	assert.equal(mock.getAnthropicRequests()[1].stream, true);
+	assert.equal(mock.getAnthropicRequests()[1].hasApiKey, true);
+
+	// Google Gemini non-stream & stream
+	const gemNonStream = await fetch(`${mock.baseUrl}/v1beta/models/gemini-2.5-flash:generateContent`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json', 'x-goog-api-key': 'gem-key' },
+		body: JSON.stringify({
+			contents: [{ role: 'user', parts: [{ text: 'GEM_TEST' }] }],
+		}),
+	}).then((r) => r.json());
+	assert.ok(gemNonStream.candidates[0].content.parts[0].text.includes('Gemini Mock Reply (gemini-2.5-flash): GEM_TEST'));
+
+	const gemStreamJson = await fetch(`${mock.baseUrl}/v1beta/models/gemini-2.5-flash:streamGenerateContent`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json', 'x-goog-api-key': 'gem-key' },
+		body: JSON.stringify({
+			contents: [{ role: 'user', parts: [{ text: 'GEM_STREAM' }] }],
+		}),
+	}).then((r) => r.json());
+	assert.equal(Array.isArray(gemStreamJson), true);
+	assert.equal(gemStreamJson.length, 2);
+	const gemText = gemStreamJson.map((c) => c.candidates[0].content.parts[0].text).join('');
+	assert.ok(gemText.includes('Gemini Mock Reply (gemini-2.5-flash): GEM_STREAM'));
+	assert.equal(mock.getGoogleRequests().length, 2);
+	assert.equal(mock.getGoogleRequests()[1].method, 'streamGenerateContent');
+	assert.equal(mock.getGoogleRequests()[1].hasApiKey, true);
+
+	// Tavily search
+	const tavilyRes = await fetch(`${mock.baseUrl}/search`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json', Authorization: 'Bearer tav-key' },
+		body: JSON.stringify({ query: 'TavilyQuery', include_raw_content: true }),
+	}).then((r) => r.json());
+	assert.equal(tavilyRes.results[0].title, 'Tavily E2E Result: TavilyQuery');
+	assert.ok(tavilyRes.results[0].raw_content.includes('TavilyQuery'));
+
+	// Brave LLM Context search
+	const braveRes = await fetch(`${mock.baseUrl}/res/v1/llm/context?q=BraveQuery`, {
+		method: 'GET',
+		headers: { 'X-Subscription-Token': 'brave-key' },
+	}).then((r) => r.json());
+	assert.equal(braveRes.grounding.generic[0].title, 'Brave E2E Result: BraveQuery');
+
+	const sReqs = mock.getSearchRequests();
+	assert.equal(sReqs.some((r) => r.provider === 'tavily' && r.hasAuthHeader && r.query === 'TavilyQuery'), true);
+	assert.equal(sReqs.some((r) => r.provider === 'brave' && r.hasTokenHeader && r.query === 'BraveQuery'), true);
+
+	// Error mode for Tavily/Brave
+	mock.setSearchMode('error');
+	const tErr = await fetch(`${mock.baseUrl}/search`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ query: 'Fail' }),
+	});
+	const bErr = await fetch(`${mock.baseUrl}/res/v1/llm/context?q=Fail`);
+	assert.equal(tErr.status, 503);
+	assert.equal(bErr.status, 503);
+
+	mock.clearRequests();
+	assert.equal(mock.getAnthropicRequests().length, 0);
+	assert.equal(mock.getGoogleRequests().length, 0);
+	assert.equal(mock.getSearchRequests().length, 0);
+});

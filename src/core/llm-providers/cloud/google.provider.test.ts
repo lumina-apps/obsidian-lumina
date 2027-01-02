@@ -768,4 +768,59 @@ describe('GoogleProvider', () => {
 			expect(nonStreamRes.thoughtSignature).toBe('sig-nonstream');
 		});
 	});
+
+	describe('custom baseUrl override', () => {
+		it('커스텀 baseUrl로 generateContent 및 streamGenerateContent 요청을 라우팅한다', async () => {
+			const customProvider = new GoogleProvider('google-local', API_KEY, 'http://127.0.0.1:4001/');
+
+			mockRequestUrl.mockResolvedValueOnce({
+				text: '{}',
+				json: {
+					candidates: [{
+						content: { parts: [{ text: 'Local Gemini' }] },
+						finishReason: 'STOP',
+					}],
+				},
+			} as RequestUrlResponse);
+			const nonStreamRes = await customProvider.chat(
+				[{ role: 'user', content: 'hi' }],
+				{ model: 'gemini-2.5-flash' },
+			);
+			expect(nonStreamRes.content).toBe('Local Gemini');
+			expect(mockRequestUrl).toHaveBeenCalledWith(
+				expect.objectContaining({
+					url: 'http://127.0.0.1:4001/v1beta/models/gemini-2.5-flash:generateContent',
+					method: 'POST',
+				}),
+			);
+
+			const stream = new ReadableStream({
+				start(controller) {
+					controller.enqueue(new TextEncoder().encode('[{"candidates":[{"content":{"parts":[{"text":"Streamed"}]},"finishReason":"STOP"}]}]'));
+					controller.close();
+				},
+			});
+			const fetchMock = vi.fn().mockResolvedValue({ ok: true, body: stream });
+			window.fetch = fetchMock;
+			const streamRes = await customProvider.chat(
+				[{ role: 'user', content: 'hi' }],
+				{ model: 'gemini-2.5-flash' },
+				() => {},
+			);
+			expect(streamRes.content).toBe('Streamed');
+			expect(fetchMock).toHaveBeenCalledWith(
+				'http://127.0.0.1:4001/v1beta/models/gemini-2.5-flash:streamGenerateContent',
+				expect.objectContaining({ method: 'POST' }),
+			);
+		});
+
+		it('http/https가 아닌 baseUrl 스킴을 거부한다', () => {
+			expect(() => new GoogleProvider('google-bad', API_KEY, 'javascript:alert(1)')).toThrow(
+				'Google base URL must use http:// or https://.',
+			);
+			expect(() => new GoogleProvider('google-bad', API_KEY, 'file:///etc/passwd')).toThrow(
+				'Google base URL must use http:// or https://.',
+			);
+		});
+	});
 });

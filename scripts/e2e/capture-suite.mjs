@@ -12,7 +12,7 @@ import {
 	buildMinimalPdfBytes,
 	buildMinimalPptxBytes,
 } from './fixture-helpers.mjs';
-import { dismissObsidianNotices } from './click-helpers.mjs';
+import { dismissObsidianNotices, physicalClick } from './click-helpers.mjs';
 
 const CAPTURE_DIR = '__lumina_e2e_capture__';
 const CAPTURE_OUT_DIR = '__lumina_e2e_capture_out__';
@@ -584,7 +584,7 @@ export async function runCaptureFreemiumSuite(client, _input, reporter, mockServ
 /**
  * Pro 티어 Source-to-Note 전체 파이프라인 E2E 검증.
  */
-export async function runCaptureProSuite(client, _input, reporter, mockServer) {
+export async function runCaptureProSuite(client, input, reporter, mockServer) {
 	reporter.startSuite('Source-to-Note / Capture Studio (Pro)');
 	await cleanupCaptureArtifacts(client);
 	await ensureMainWindowContext(client);
@@ -695,62 +695,74 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 		// 1-B. PDF 뷰어 헤더 액션 버튼(.lumina-capture-pdf-action) 주입·중복 방지·클릭 연동 검증
 		const tPdfAction = Date.now();
 		try {
-			const pdfActionRes = await client.evaluate(`(async () => {
+			const pdfSetup = await client.evaluate(`(async () => {
 				const lumina = app.plugins.plugins['lumina'];
 				const folder = ${JSON.stringify(CAPTURE_DIR)};
 				const pdfFile = app.vault.getAbstractFileByPath(folder + '/pro_2p.pdf');
 				if (!pdfFile) return { success: false, reason: 'pro_2p.pdf missing' };
 
 				const pdfLeaf = app.workspace.getLeaf(true);
-				try {
-					await pdfLeaf.openFile(pdfFile);
-					const vDead = Date.now() + 4000;
-					while (Date.now() < vDead) {
-						if (pdfLeaf.view?.getViewType?.() === 'pdf' && pdfLeaf.view?.containerEl?.querySelector('.lumina-capture-pdf-action')) {
-							break;
-						}
-						await new Promise((r) => setTimeout(r, 100));
+				window.__luminaE2ECapturePdfLeaf = pdfLeaf;
+				await pdfLeaf.openFile(pdfFile);
+				const vDead = Date.now() + 4000;
+				while (Date.now() < vDead) {
+					if (pdfLeaf.view?.getViewType?.() === 'pdf' && pdfLeaf.view?.containerEl?.querySelector('.lumina-capture-pdf-action')) {
+						break;
 					}
-
-					const countBefore = pdfLeaf.view?.containerEl?.querySelectorAll('.lumina-capture-pdf-action')?.length || 0;
-					lumina.eventManager?.syncPdfViewActions?.();
-					app.workspace.trigger('layout-change');
-					await new Promise((r) => setTimeout(r, 150));
-					const countAfter = pdfLeaf.view?.containerEl?.querySelectorAll('.lumina-capture-pdf-action')?.length || 0;
-
-					app.workspace.getLeavesOfType('lumina-source-capture').forEach((l) => l.detach());
-					await new Promise((r) => setTimeout(r, 120));
-					const ctrl = lumina.sourceCaptureManager?.getController?.();
-					ctrl?.resetSession?.();
-
-					const actionBtn = pdfLeaf.view?.containerEl?.querySelector('.lumina-capture-pdf-action');
-					actionBtn?.click();
-
-					const sDead = Date.now() + 4000;
-					let studioMounted = false;
-					let queuedCards = 0;
-					while (Date.now() < sDead) {
-						const panel = document.querySelector('.lumina-capture-panel.is-studio');
-						if (panel) {
-							studioMounted = true;
-							queuedCards = panel.querySelectorAll('.lumina-capture-source-card').length;
-							if (queuedCards >= 1) break;
-						}
-						await new Promise((r) => setTimeout(r, 100));
-					}
-
-					return {
-						success: countBefore === 1 && countAfter === 1 && studioMounted && queuedCards >= 1,
-						countBefore,
-						countAfter,
-						studioMounted,
-						queuedCards,
-					};
-				} finally {
-					pdfLeaf.detach();
-					// 후속 Synthesize/Batch 테스트가 열린 Studio 패널을 기대하므로 닫지 않고 유지
+					await new Promise((r) => setTimeout(r, 100));
 				}
+
+				const countBefore = pdfLeaf.view?.containerEl?.querySelectorAll('.lumina-capture-pdf-action')?.length || 0;
+				lumina.eventManager?.syncPdfViewActions?.();
+				app.workspace.trigger('layout-change');
+				await new Promise((r) => setTimeout(r, 150));
+				const countAfter = pdfLeaf.view?.containerEl?.querySelectorAll('.lumina-capture-pdf-action')?.length || 0;
+
+				app.workspace.getLeavesOfType('lumina-source-capture').forEach((l) => l.detach());
+				await new Promise((r) => setTimeout(r, 120));
+				const ctrl = lumina.sourceCaptureManager?.getController?.();
+				ctrl?.resetSession?.();
+				return {
+					ready: Boolean(pdfLeaf.view?.containerEl?.querySelector('.lumina-capture-pdf-action')),
+					countBefore,
+					countAfter,
+				};
 			})()`);
+
+			let pdfActionRes = { success: false, reason: pdfSetup?.reason || 'PDF action button missing' };
+			try {
+				if (pdfSetup?.ready) {
+					await physicalClick(client, input, '.lumina-capture-pdf-action');
+					pdfActionRes = await client.evaluate(`(async () => {
+						const sDead = Date.now() + 4000;
+						let studioMounted = false;
+						let queuedCards = 0;
+						while (Date.now() < sDead) {
+							const panel = document.querySelector('.lumina-capture-panel.is-studio');
+							if (panel) {
+								studioMounted = true;
+								queuedCards = panel.querySelectorAll('.lumina-capture-source-card').length;
+								if (queuedCards >= 1) break;
+							}
+							await new Promise((r) => setTimeout(r, 100));
+						}
+						const countBefore = ${JSON.stringify(pdfSetup.countBefore)};
+						const countAfter = ${JSON.stringify(pdfSetup.countAfter)};
+						return {
+							success: countBefore === 1 && countAfter === 1 && studioMounted && queuedCards >= 1,
+							countBefore,
+							countAfter,
+							studioMounted,
+							queuedCards,
+						};
+					})()`);
+				}
+			} finally {
+				await client.evaluate(`(() => {
+					try { window.__luminaE2ECapturePdfLeaf?.detach?.(); } catch {}
+					delete window.__luminaE2ECapturePdfLeaf;
+				})()`).catch(() => {});
+			}
 
 			reporter.record(
 				'Source-to-Note PDF Header Action: Inject, Deduplicate & Open Studio',

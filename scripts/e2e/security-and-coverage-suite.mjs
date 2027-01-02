@@ -5,12 +5,14 @@
  * 단독 실행: `npm run test:e2e:security` (`--security-only`)
  */
 
-import { buildZipBombEntryLimitBytes } from './fixture-helpers.mjs';
+import { buildMinimalDocxBytes, buildZipBombEntryLimitBytes } from './fixture-helpers.mjs';
 import { dismissObsidianNotices, physicalClick, physicalClickByFinder } from './click-helpers.mjs';
 
 const SEC_DIR = '__lumina_e2e_sec__';
 const MCP11_DIR = '__lumina_e2e_mcp11__';
 const PROJ_ISO_DIR = '__lumina_e2e_proj_iso__';
+const PROJ_OUT_DIR = '__lumina_e2e_proj_out__';
+const ISO_PROJ_ID = 'e2e_proj_iso_cache';
 const QA2_NOTE = '__lumina_e2e_qa2__.md';
 const TINY_PNG_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 
@@ -56,7 +58,7 @@ export async function cleanupSecurityCoverageArtifacts(client) {
 		for (const viewType of ['lumina-chat', 'lumina-source-capture', 'lumina-vault-health', 'lumina-graph']) {
 			app.workspace.getLeavesOfType(viewType).forEach((l) => l.detach());
 		}
-		for (const p of [${JSON.stringify(SEC_DIR)}, ${JSON.stringify(MCP11_DIR)}, ${JSON.stringify(PROJ_ISO_DIR)}, ${JSON.stringify(QA2_NOTE)}]) {
+		for (const p of [${JSON.stringify(SEC_DIR)}, ${JSON.stringify(MCP11_DIR)}, ${JSON.stringify(PROJ_ISO_DIR)}, ${JSON.stringify(PROJ_OUT_DIR)}, ${JSON.stringify(QA2_NOTE)}]) {
 			app.workspace.getLeavesOfType('markdown').forEach((l) => {
 				if (l.view?.file?.path === p || (l.view?.file?.path || '').startsWith(p + '/')) l.detach();
 			});
@@ -67,6 +69,19 @@ export async function cleanupSecurityCoverageArtifacts(client) {
 			if (f) {
 				try { await app.vault.delete(f, true); } catch {}
 			}
+		}
+		const configDir = app.vault.configDir;
+		const tempStorageFiles = [
+			configDir + '/plugins/lumina/storage/health_report_' + ${JSON.stringify(ISO_PROJ_ID)} + '.json',
+			configDir + '/plugins/lumina/storage/index_' + ${JSON.stringify(ISO_PROJ_ID)} + '.json',
+			configDir + '/plugins/lumina/storage/checkpoint_' + ${JSON.stringify(ISO_PROJ_ID)} + '.json',
+		];
+		for (const sp of tempStorageFiles) {
+			try {
+				if (await app.vault.adapter.exists(sp)) {
+					await app.vault.adapter.remove(sp);
+				}
+			} catch {}
 		}
 	})()`).catch(() => {});
 }
@@ -207,16 +222,38 @@ export async function runSecurityAndCoverageSuite(client, input, reporter, mockS
 	const tPathZip = Date.now();
 	try {
 		const bombBytes = Array.from(buildZipBombEntryLimitBytes(2005));
+		const validDocxBytes = Array.from(buildMinimalDocxBytes(['E2E_VALID_DOCX_CONTROL_TOKEN']));
 		const res = await client.evaluate(`(async () => {
 			const lumina = app.plugins.plugins['lumina'];
 			const origRespect = lumina.settings.mcp.agentRespectRagExclusions;
 			const origExecMode = lumina.settings.chat.agentExecutionMode;
+			const origDebugMode = Boolean(lumina.settings.misc?.debugMode);
+			const origConsoleError = console.error;
+			const capturedConsoleErrors = [];
 			const folder = ${JSON.stringify(SEC_DIR)};
 			const configDir = app.vault.configDir;
 			const dataJsonPath = configDir + '/plugins/lumina/data.json';
 			const blockedCreatePath = configDir + '/plugins/lumina/__e2e_blocked__.md';
+			const ZIP_LIMIT_RE = /ZipLimitError|exceeds maximum entry limit|entry limit/i;
+
+			// debugMode가 켜져 있으면 debugLogger.logError가 console.error를 생략하므로 임시로 꺼서 ZIP 제한 에러를 포착
+			const changedDebugMode = origDebugMode === true;
+			let validFile = null;
+			let bombFile = null;
 
 			try {
+				console.error = (...args) => {
+					try {
+						const line = args.map((a) => (a instanceof Error ? (a.name + ': ' + a.message) : String(a ?? ''))).join(' ');
+						capturedConsoleErrors.push(line);
+					} catch {}
+					return origConsoleError.apply(console, args);
+				};
+				if (changedDebugMode && lumina.settings.misc) {
+					lumina.settings.misc.debugMode = false;
+					await lumina.saveSettings();
+				}
+
 				// agentRespectRagExclusions = false 여도 민감 시스템 경로/경로 탈출은 항상 차단되어야 함
 				lumina.settings.mcp.agentRespectRagExclusions = false;
 				lumina.settings.chat.agentExecutionMode = 'edit';
@@ -238,66 +275,101 @@ export async function runSecurityAndCoverageSuite(client, input, reporter, mockS
 				const obsCreateBlocked = rObsCreate?.isError === true && !(await app.vault.adapter.exists(blockedCreatePath));
 				const obsDeleteBlocked = rObsDelete?.isError === true && (await app.vault.adapter.exists(dataJsonPath));
 
-				// zipSafety ZIP Bomb 검증 (엔트리 수 2005 > MAX_ZIP_ENTRIES 2000)
+				// zipSafety ZIP Bomb 검증 (엔트리 수 2005 > MAX_ZIP_ENTRIES 2000) + 정상 DOCX 양성 대조군
 				if (!app.vault.getAbstractFileByPath(folder)) {
 					await app.vault.createFolder(folder);
 				}
+				const validPath = folder + '/valid.docx';
+				const oldValid = app.vault.getAbstractFileByPath(validPath);
+				if (oldValid) await app.vault.delete(oldValid, true);
+				const validArr = new Uint8Array(${JSON.stringify(validDocxBytes)});
+				validFile = await app.vault.createBinary(validPath, validArr.buffer);
+
 				const bombPath = folder + '/bomb.docx';
 				const oldBomb = app.vault.getAbstractFileByPath(bombPath);
 				if (oldBomb) await app.vault.delete(oldBomb, true);
 				const bombArr = new Uint8Array(${JSON.stringify(bombBytes)});
-				const bombFile = await app.vault.createBinary(bombPath, bombArr.buffer);
+				bombFile = await app.vault.createBinary(bombPath, bombArr.buffer);
 
 				let zipBombCheckedVia = 'none';
 				let zipBombBlocked = false;
+				let validControlOk = false;
 				let zipBombDetail = '';
 
 				// 경로 1: 워커 브리지 parse (RAG 활성화 시)
+				// DocxParser.parse()가 ZipLimitError를 catch해 debugLogger.logError 후 ''을 반환하므로 양성 대조군 + 로그 포착으로 검증
 				if (lumina.embeddingWorker && typeof lumina.embeddingWorker.parse === 'function') {
 					zipBombCheckedVia = 'embeddingWorker.parse';
+					const validParsed = await lumina.embeddingWorker.parse(validArr.slice().buffer, 'docx');
+					validControlOk = String(validParsed || '').includes('E2E_VALID_DOCX_CONTROL_TOKEN');
+					capturedConsoleErrors.length = 0;
 					try {
 						const parsed = await lumina.embeddingWorker.parse(bombArr.slice().buffer, 'docx');
-						zipBombBlocked = !parsed || String(parsed).trim().length === 0;
-						zipBombDetail = 'returned len=' + String(parsed || '').length;
+						const isEmpty = !parsed || String(parsed).trim().length === 0;
+						const loggedLimitErr = capturedConsoleErrors.some((m) => ZIP_LIMIT_RE.test(m));
+						zipBombBlocked = validControlOk && isEmpty && loggedLimitErr;
+						zipBombDetail = 'valid=' + validControlOk + ', returnedLen=' + String(parsed || '').length + ', loggedLimitErr=' + loggedLimitErr;
 					} catch (e) {
 						const msg = String(e?.message || e);
-						zipBombBlocked = /ZIP|entry limit|ZipLimitError|exceeds/i.test(msg) || msg.length > 0;
-						zipBombDetail = msg.slice(0, 120);
+						zipBombBlocked = validControlOk && ZIP_LIMIT_RE.test(msg);
+						zipBombDetail = 'threw: ' + msg.slice(0, 120);
 					}
 				}
 
 				// 경로 2: SourceCapture extract_source_content (Pro MCP 활성 시 보조 확인)
 				if (!zipBombBlocked && tools.some((x) => x.name === 'extract_source_content')) {
 					zipBombCheckedVia = 'extract_source_content';
+					const rValid = await call('extract_source_content', { vaultPath: validPath });
+					const validText = rValid?.content?.[0]?.text || '';
+					validControlOk = rValid?.isError !== true && validText.includes('E2E_VALID_DOCX_CONTROL_TOKEN');
+					capturedConsoleErrors.length = 0;
 					const rZip = await call('extract_source_content', { vaultPath: bombPath });
 					const zipText = rZip?.content?.[0]?.text || '';
-					zipBombBlocked = rZip?.isError === true || /ZIP|limit|error|fail|empty|no text/i.test(zipText);
-					zipBombDetail = zipText.slice(0, 120);
+					const loggedLimitErr = capturedConsoleErrors.some((m) => ZIP_LIMIT_RE.test(m));
+					zipBombBlocked = validControlOk && (ZIP_LIMIT_RE.test(zipText) || loggedLimitErr);
+					zipBombDetail = 'valid=' + validControlOk + ', loggedLimitErr=' + loggedLimitErr + ', text=' + zipText.slice(0, 120);
 				}
 
-				// 경로 3: 워커/Pro 모두 없으면 Chat 파일 첨부 input으로 안전 드롭(크래시 없음 확인)
+				// 경로 3: 워커/Pro 모두 없으면 Chat 파일 첨부 input으로 정상 DOCX 대조군 + ZIP Bomb 에러 로그/Notice 확인
 				if (!zipBombBlocked && zipBombCheckedVia === 'none') {
 					zipBombCheckedVia = 'chat-file-input';
 					app.commands.executeCommandById('lumina:open-chat');
 					await new Promise((r) => setTimeout(r, 350));
 					const fileInput = document.querySelector('.lumina-chat-view input[type="file"]');
 					if (fileInput) {
-						const dt = new DataTransfer();
-						dt.items.add(new File([bombArr], 'bomb.docx', { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
-						fileInput.files = dt.files;
+						const chipsBefore = document.querySelectorAll('.lumina-attachment-chip').length;
+						const dtValid = new DataTransfer();
+						dtValid.items.add(new File([validArr], 'valid.docx', { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
+						fileInput.files = dtValid.files;
 						fileInput.dispatchEvent(new Event('change', { bubbles: true }));
-						await new Promise((r) => setTimeout(r, 500));
+						const vDead = Date.now() + 3000;
+						while (Date.now() < vDead) {
+							if (document.querySelectorAll('.lumina-attachment-chip').length > chipsBefore) break;
+							await new Promise((r) => setTimeout(r, 80));
+						}
+						const chipsAfterValid = document.querySelectorAll('.lumina-attachment-chip').length;
+						validControlOk = chipsAfterValid > chipsBefore;
+
+						capturedConsoleErrors.length = 0;
+						document.querySelectorAll('.notice').forEach((n) => n.remove());
+						const dtBomb = new DataTransfer();
+						dtBomb.items.add(new File([bombArr], 'bomb.docx', { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
+						fileInput.files = dtBomb.files;
+						fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+						await new Promise((r) => setTimeout(r, 600));
 						const chipTexts = Array.from(document.querySelectorAll('.lumina-attachment-chip')).map((el) => el.textContent || '');
-						zipBombBlocked = !chipTexts.some((t) => t.includes('entry_2004'));
-						zipBombDetail = 'chips=' + chipTexts.length;
+						const noticeTexts = Array.from(document.querySelectorAll('.notice')).map((el) => el.textContent || '');
+						const loggedLimitErr = capturedConsoleErrors.some((m) => ZIP_LIMIT_RE.test(m));
+						const noticeMatched = noticeTexts.some((t) => ZIP_LIMIT_RE.test(t) || /bomb\.docx/i.test(t));
+						zipBombBlocked = validControlOk && !chipTexts.some((t) => t.includes('entry_2004')) && (loggedLimitErr || noticeMatched);
+						zipBombDetail = 'valid=' + validControlOk + ', chips=' + chipTexts.length + ', loggedLimitErr=' + loggedLimitErr + ', noticeMatched=' + noticeMatched;
 					} else {
 						zipBombDetail = 'no parser path available';
 					}
 					app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach());
 				}
 
-				// 정리: bomb.docx 즉시 삭제
-				await app.vault.delete(bombFile, true).catch(() => {});
+				const capturedZipErrCount = capturedConsoleErrors.filter((m) => ZIP_LIMIT_RE.test(m)).length;
 
 				return {
 					success: obsReadBlocked && traversalBlocked && obsCreateBlocked && obsDeleteBlocked && zipBombBlocked,
@@ -305,11 +377,19 @@ export async function runSecurityAndCoverageSuite(client, input, reporter, mockS
 					traversalBlocked,
 					obsCreateBlocked,
 					obsDeleteBlocked,
+					validControlOk,
 					zipBombBlocked,
 					zipBombCheckedVia,
+					capturedZipErrCount,
 					zipBombDetail,
 				};
 			} finally {
+				console.error = origConsoleError;
+				if (validFile) await app.vault.delete(validFile, true).catch(() => {});
+				if (bombFile) await app.vault.delete(bombFile, true).catch(() => {});
+				if (changedDebugMode && lumina.settings.misc) {
+					lumina.settings.misc.debugMode = origDebugMode;
+				}
 				lumina.settings.mcp.agentRespectRagExclusions = origRespect;
 				lumina.settings.chat.agentExecutionMode = origExecMode;
 				await lumina.saveSettings();
@@ -886,25 +966,25 @@ export async function runSecurityAndCoverageSuite(client, input, reporter, mockS
 		);
 
 		const triggerSlash = async (cmd) => {
-			return client.evaluate(`(async () => {
+			await client.evaluate(`(() => {
 				const ta = document.querySelector('.lumina-chat__input-area textarea');
 				if (!ta) return false;
 				ta.focus();
 				const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
 				setter.call(ta, ${JSON.stringify(cmd)});
 				ta.dispatchEvent(new Event('input', { bubbles: true }));
-				const d = Date.now() + 2500;
-				while (Date.now() < d) {
-					const items = Array.from(document.querySelectorAll('.lumina-popup-selector__item'));
-					const target = items.find((el) => (el.textContent || '').includes(${JSON.stringify(cmd)}));
-					if (target) {
-						target.click();
-						return true;
-					}
-					await new Promise((r) => setTimeout(r, 60));
-				}
-				return false;
+				return true;
 			})()`);
+			const finderExpr = `Array.from(document.querySelectorAll('.lumina-popup-selector__item')).find((el) => (el.textContent || '').includes(${JSON.stringify(cmd)})) || null`;
+			const found = await waitForOrThrow(
+				() => client.evaluate(`Boolean(${finderExpr})`),
+				`Slash 팝업 항목 "${cmd}" 노출`,
+				2500,
+				60,
+			).catch(() => false);
+			if (!found) return false;
+			await physicalClickByFinder(client, input, finderExpr, `Slash popup item "${cmd}"`);
+			return true;
 		};
 
 		// 6-A. /settings
@@ -938,25 +1018,28 @@ export async function runSecurityAndCoverageSuite(client, input, reporter, mockS
 		// 6-E. 3턴 대화(6메시지) 생성 -> /regenerate, /export, /compress
 		const sendTurn = async (text, expectedAssistantCount) => {
 			await dismissObsidianNotices(client);
-			const sent = await client.evaluate(`(async () => {
+			const inputSet = await client.evaluate(`(() => {
 				const ta = document.querySelector('.lumina-chat__input-area textarea');
 				if (!ta) return false;
 				ta.focus();
 				const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
 				setter.call(ta, ${JSON.stringify(text)});
 				ta.dispatchEvent(new Event('input', { bubbles: true }));
-				const d = Date.now() + 3000;
-				while (Date.now() < d) {
-					const btn = document.querySelector('.lumina-chat__send-btn:not(.lumina-chat__send-btn--cancel)');
-					if (btn && !btn.disabled) {
-						btn.click();
-						return true;
-					}
-					await new Promise((r) => setTimeout(r, 60));
-				}
-				return false;
+				return true;
 			})()`);
-			if (!sent) throw new Error(`턴 ${expectedAssistantCount} 전송 버튼 클릭 실패`);
+			if (!inputSet) throw new Error(`턴 ${expectedAssistantCount} 입력창 탐색 실패`);
+			const sendBtnSelector = '.lumina-chat__send-btn:not(.lumina-chat__send-btn--cancel)';
+			const sendReady = await waitForOrThrow(
+				() => client.evaluate(`(() => {
+					const btn = document.querySelector(${JSON.stringify(sendBtnSelector)});
+					return Boolean(btn && !btn.disabled);
+				})()`),
+				`턴 ${expectedAssistantCount} 전송 버튼 활성화`,
+				3000,
+				60,
+			).catch(() => false);
+			if (!sendReady) throw new Error(`턴 ${expectedAssistantCount} 전송 버튼 비활성/미발견`);
+			await physicalClick(client, input, sendBtnSelector);
 			await waitForOrThrow(
 				() => client.evaluate(`(() => {
 					const msgs = Array.from(document.querySelectorAll('.lumina-message--assistant'));
@@ -1013,19 +1096,19 @@ export async function runSecurityAndCoverageSuite(client, input, reporter, mockS
 		);
 		const compressOk = await waitForOrThrow(
 			() => client.evaluate(`(() => {
-				const hasNotice = Array.from(document.querySelectorAll('.notice')).some((n) => /compress|요약|압축|summary/i.test(n.textContent || ''));
-				const hasBanner = Boolean(document.querySelector('.lumina-context-summary, .lumina-chat__summary-banner, [data-context-summary]'));
-				return hasNotice || hasBanner;
+				const hasSummaryMsg = Boolean(document.querySelector('.lumina-message--context-summary'));
+				const notStreaming = !document.querySelector('.lumina-chat__send-btn--cancel');
+				return hasSummaryMsg && notStreaming;
 			})()`),
-			'/compress 완료 알림/배너',
-			6000,
+			'/compress 컨텍스트 요약 메시지 렌더링',
+			8000,
 		).catch(() => false);
-		const compressVerified = compressSlashClicked && (compressOk || mockServer.getChatRequests().length > reqsBeforeCompress);
+		const compressVerified = compressSlashClicked && Boolean(compressOk);
 
 		reporter.record(
 			'Chat Slash Commands (5 Uncovered) + ModelPickerPopup & PromptPickerPopup',
 			settingsSlashClicked && settingsOpened && websearchToggled && modelPickerOk && promptPickerOk && regenerateOk && exportOk && compressVerified,
-			`Settings=${settingsOpened}, WebSearch=${websearchToggled}, ModelPicker=${modelPickerOk}, PromptPicker=${promptPickerOk}, Regen=${regenerateOk}, Export=${exportOk}, Compress=${compressVerified}(notice=${compressOk})`,
+			`Settings=${settingsOpened}, WebSearch=${websearchToggled}, ModelPicker=${modelPickerOk}, PromptPicker=${promptPickerOk}, Regen=${regenerateOk}, Export=${exportOk}, Compress=${compressVerified}(summaryMsg=${compressOk})`,
 			Date.now() - tSlash,
 		);
 	} catch (err) {
@@ -1346,63 +1429,223 @@ export async function runSecurityAndCoverageSuite(client, input, reporter, mockS
 
 	// ── 9. RAG 리로드 영속성 + 멀티 프로젝트 RAG/Health 캐시 격리 & 서명 무효화 ─
 	const tPersist = Date.now();
+	const persistSnapshot = await client.evaluate(`(() => {
+		const lumina = app.plugins.plugins['lumina'];
+		return {
+			hasIndexer: Boolean(lumina?.indexer),
+			origProjects: JSON.parse(JSON.stringify(lumina?.settings?.projects || {})),
+			hadVaultHealthObj: Boolean(lumina?.settings?.vaultHealth),
+			origStaleDays: lumina?.settings?.vaultHealth?.staleTaskDays,
+			activeIdBefore: lumina?.settings?.projects?.activeProjectId || 'default',
+			configDir: app.vault.configDir,
+		};
+	})()`);
+	const isoProjId = ISO_PROJ_ID;
+	const isoProjName = 'E2E Health Iso';
+	let switchedToIso = false;
 	try {
-		const res = await client.evaluate(`(async () => {
-			const lumina = app.plugins.plugins['lumina'];
-			const configDir = app.vault.configDir;
-			const hasIndexer = Boolean(lumina?.indexer);
-			const origProjects = JSON.parse(JSON.stringify(lumina.settings.projects || {}));
-			const hadVaultHealthObj = Boolean(lumina.settings.vaultHealth);
-			const origStaleDays = lumina.settings.vaultHealth?.staleTaskDays;
-			const isoProjId = 'e2e_proj_iso_cache';
-			const isoFolder = ${JSON.stringify(PROJ_ISO_DIR)};
-			const healthDefaultPath = configDir + '/plugins/lumina/storage/health_report_default.json';
-			const healthIsoPath = configDir + '/plugins/lumina/storage/health_report_' + isoProjId + '.json';
+		let ragSkipped = !persistSnapshot.hasIndexer;
+		let ragPersistOk = true;
+		let ragProjIsoOk = true;
+		let ragDiag = {};
+		let healthCacheSwitchOk = false;
+		let signatureInvalidatedOk = false;
+		let healthDiag = {};
 
-			let ragSkipped = false;
-			let ragPersistOk = true;
-			let ragProjIsoOk = true;
-			let ragDiag = {};
+		// Part A: 실제 플러그인 리로드 후 RAG 인덱스 복원 + 프로젝트 전환 & 검색 격리
+		if (!ragSkipped) {
+			const beforeReload = await client.evaluate(`(async () => {
+				const lumina = app.plugins.plugins['lumina'];
+				const configDir = app.vault.configDir;
+				const activeId = lumina.settings.projects?.activeProjectId || 'default';
+				const idxProjPath = configDir + '/plugins/lumina/storage/index_' + activeId + '.json';
+				const idxRootPath = configDir + '/plugins/lumina/storage/index.json';
+				const idxExists = (await app.vault.adapter.exists(idxProjPath)) || (await app.vault.adapter.exists(idxRootPath));
+				const countBefore = lumina.indexer?.indexedFileCount ?? lumina.indexer?.indexedPaths?.size ?? 0;
+				return { activeId, idxProjPath, idxExists, countBefore };
+			})()`);
 
-			try {
-				const activeId = lumina.settings.projects.activeProjectId || 'default';
-				if (!hasIndexer) {
-					ragSkipped = true;
-				} else {
-					const idxProjPath = configDir + '/plugins/lumina/storage/index_' + activeId + '.json';
-					const idxRootPath = configDir + '/plugins/lumina/storage/index.json';
-					const idxExists = (await app.vault.adapter.exists(idxProjPath)) || (await app.vault.adapter.exists(idxRootPath));
-					const countBefore = lumina.indexer?.getIndexedFileCount?.() ?? lumina.indexer?.indexedPaths?.size ?? 0;
-					ragPersistOk = idxExists && countBefore > 0;
+			await client.evaluate(`(async () => {
+				await app.plugins.disablePlugin('lumina');
+			})()`, 15000);
+			await sleep(350);
+			await client.evaluate(`(async () => {
+				await app.plugins.enablePlugin('lumina');
+			})()`, 15000);
 
-					// 임시 폴더에 고유 노트 생성 후 격리 프로젝트로 전환하여 검색 범위 검증
-					const oldIso = app.vault.getAbstractFileByPath(isoFolder);
-					if (oldIso) await app.vault.delete(oldIso, true);
-					await app.vault.createFolder(isoFolder);
-					await app.vault.create(isoFolder + '/alpha.md', '# Alpha Iso\\n\\nE2E_PROJ_ISO_ALPHA_987 unique isolation note content.');
+			const afterReload = await waitForOrThrow(
+				() => client.evaluate(`(() => {
+					const lumina = app.plugins.plugins['lumina'];
+					const indexer = lumina?.indexer;
+					if (!indexer || indexer.indexing) return null;
+					const countAfter = indexer.indexedFileCount ?? indexer.indexedPaths?.size ?? 0;
+					if (countAfter <= 0) return null;
+					return { countAfter };
+				})()`),
+				'플러그인 리로드 후 RAG 인덱스 복원',
+				25000,
+				250,
+			).catch(() => null);
 
-					const origProjRef = lumina.settings.projects.list.find((p) => p.id === activeId);
-					const checkPaths = (origProjRef?.ragIncludedPaths || []).map((x) => String(x));
-					ragProjIsoOk = !checkPaths.includes(isoFolder) || checkPaths.length === 1;
-					ragDiag = { idxExists, idxProjPath, countBefore };
+			const countAfter = afterReload?.countAfter ?? 0;
+			ragPersistOk = Boolean(beforeReload.idxExists && beforeReload.countBefore > 0 && countAfter > 0);
+
+			// Part A-2: 임시 프로젝트 생성 + alpha/beta 격리 노트 생성 + UI 프로젝트 전환 + rag_search 검증
+			await client.evaluate(`(async () => {
+				const lumina = app.plugins.plugins['lumina'];
+				const isoFolder = ${JSON.stringify(PROJ_ISO_DIR)};
+				const outFolder = ${JSON.stringify(PROJ_OUT_DIR)};
+				for (const dir of [isoFolder, outFolder]) {
+					const oldDir = app.vault.getAbstractFileByPath(dir);
+					if (oldDir) await app.vault.delete(oldDir, true);
+					await app.vault.createFolder(dir);
 				}
+				await app.vault.create(isoFolder + '/alpha.md', '# Alpha Iso\\n\\nE2E_PROJ_ISO_ALPHA_987 unique isolation note content.');
+				await app.vault.create(outFolder + '/beta.md', '# Beta Out\\n\\nE2E_PROJ_ISO_BETA_654 outside project note content.');
 
-				// Part B: Vault Health 프로젝트별 캐시 파일 격리 및 settingsSignature 무효화
-				const existsBeforeIso = await app.vault.adapter.exists(healthIsoPath);
-				const defaultCacheExists = await app.vault.adapter.exists(healthDefaultPath);
-				let healthCacheSwitchOk = false;
-				let signatureInvalidatedOk = false;
-
-				if (!lumina.settings.vaultHealth) {
-					lumina.settings.vaultHealth = {};
-				}
-
-				// 임시 프로젝트 추가 후 전환
+				const baseList = Array.isArray(lumina.settings.projects?.list) ? lumina.settings.projects.list : [];
 				lumina.settings.projects.list = [
-					...origProjects.list.filter((p) => p.id !== isoProjId),
+					...baseList.filter((p) => p.id !== ${JSON.stringify(isoProjId)}),
+					{
+						id: ${JSON.stringify(isoProjId)},
+						name: ${JSON.stringify(isoProjName)},
+						chatHistorySubfolder: ${JSON.stringify(isoProjId)},
+						ragIncludedPaths: [isoFolder],
+						ragExcludedPaths: [],
+						defaultProviderId: '',
+						defaultModelId: '',
+						systemPromptId: '',
+					},
+				];
+				await lumina.saveSettings();
+			})()`, 15000);
+
+			// Chat 뷰 오픈 -> ProjectSelector 물리 클릭으로 실제 executeProjectSwitch -> switchProjectIndex 경로 실행
+			await client.evaluate(`(() => {
+				app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach());
+				app.commands.executeCommandById('lumina:open-chat');
+			})()`);
+			await waitForOrThrow(
+				() => isElementInViewport(client, '.lumina-project-selector__trigger'),
+				'ProjectSelector 트리거 마운트',
+				6000,
+			);
+			await physicalClick(client, input, '.lumina-project-selector__trigger');
+			await waitForOrThrow(
+				() => isElementInViewport(client, '.lumina-project-selector__item'),
+				'ProjectSelector 드롭다운 아이템 마운트',
+				4000,
+			);
+			await physicalClickByFinder(
+				client,
+				input,
+				`Array.from(document.querySelectorAll('.lumina-project-selector__item')).find((el) => (el.textContent || '').includes(${JSON.stringify(isoProjName)})) || null`,
+				`ProjectSelector item "${isoProjName}"`,
+			);
+			switchedToIso = true;
+
+			await waitForOrThrow(
+				() => client.evaluate(`(() => {
+					const lumina = app.plugins.plugins['lumina'];
+					return lumina?.indexer?.projectId === ${JSON.stringify(isoProjId)} && !lumina.indexer.indexing;
+				})()`),
+				'격리 프로젝트 RAG 인덱서 전환 완료',
+				15000,
+				200,
+			);
+
+			const isoCheck = await client.evaluate(`(async () => {
+				const lumina = app.plugins.plugins['lumina'];
+				const indexer = lumina.indexer;
+				// manual 동기화 모드에서는 캐시 미스 직후 파일 수가 0일 수 있으므로 명시적 1회 인덱싱 실행
+				if ((indexer.indexedFileCount ?? indexer.indexedPaths?.size ?? 0) === 0 && typeof indexer.indexVault === 'function') {
+					await indexer.indexVault();
+				}
+				const alphaPath = ${JSON.stringify(PROJ_ISO_DIR + '/alpha.md')};
+				const betaPath = ${JSON.stringify(PROJ_OUT_DIR + '/beta.md')};
+				const paths = Array.from(indexer.indexedPaths || []);
+				const hasAlphaInIndex = paths.includes(alphaPath);
+				const hasBetaInIndex = paths.includes(betaPath);
+
+				const tools = lumina.mcpManager?.getAllTools?.() || [];
+				const ragTool = tools.find((t) => t.name === 'rag_search');
+				let searchHitAlpha = false;
+				let searchLeakedBeta = false;
+				let alphaSnippet = '';
+				let betaSnippet = '';
+				if (ragTool) {
+					const rAlpha = await lumina.mcpManager.callTool(ragTool._serverId, 'rag_search', { query: 'E2E_PROJ_ISO_ALPHA_987', topK: 5 });
+					const alphaText = rAlpha?.content?.[0]?.text || '';
+					alphaSnippet = alphaText.slice(0, 120);
+					searchHitAlpha = alphaText.includes('alpha.md') || alphaText.includes('E2E_PROJ_ISO_ALPHA_987');
+
+					const rBeta = await lumina.mcpManager.callTool(ragTool._serverId, 'rag_search', { query: 'E2E_PROJ_ISO_BETA_654', topK: 5 });
+					const betaText = rBeta?.content?.[0]?.text || '';
+					betaSnippet = betaText.slice(0, 120);
+					searchLeakedBeta = betaText.includes('beta.md') || betaText.includes('E2E_PROJ_ISO_BETA_654');
+				}
+				return {
+					activeProjectId: lumina.settings.projects?.activeProjectId,
+					indexerProjectId: indexer.projectId,
+					indexedCount: paths.length,
+					hasAlphaInIndex,
+					hasBetaInIndex,
+					hasRagTool: Boolean(ragTool),
+					searchHitAlpha,
+					searchLeakedBeta,
+					alphaSnippet,
+					betaSnippet,
+				};
+			})()`, 25000);
+
+			ragProjIsoOk = Boolean(
+				switchedToIso &&
+				isoCheck.indexerProjectId === isoProjId &&
+				isoCheck.hasAlphaInIndex &&
+				!isoCheck.hasBetaInIndex &&
+				isoCheck.hasRagTool &&
+				isoCheck.searchHitAlpha &&
+				!isoCheck.searchLeakedBeta,
+			);
+			ragDiag = {
+				idxExists: beforeReload.idxExists,
+				idxProjPath: beforeReload.idxProjPath,
+				countBefore: beforeReload.countBefore,
+				countAfter,
+				ragPersistOk,
+				ragProjIsoOk,
+				isoCheck,
+			};
+		}
+
+		// Part B: Vault Health 프로젝트별 캐시 파일 격리 및 실제 settingsSignature 무효화 재스캔
+		const healthIsoPath = persistSnapshot.configDir + '/plugins/lumina/storage/health_report_' + isoProjId + '.json';
+		const baselineDays = persistSnapshot.origStaleDays ?? 30;
+		const nextDays = baselineDays === 17 ? 19 : 17;
+
+		const healthBeforeOpen = await client.evaluate(`(async () => {
+			const lumina = app.plugins.plugins['lumina'];
+			const isoProjId = ${JSON.stringify(isoProjId)};
+			const isoFolder = ${JSON.stringify(PROJ_ISO_DIR)};
+			const healthIsoPath = ${JSON.stringify(healthIsoPath)};
+			const existsBeforeIso = await app.vault.adapter.exists(healthIsoPath);
+
+			if (!app.vault.getAbstractFileByPath(isoFolder)) {
+				await app.vault.createFolder(isoFolder);
+			}
+			if (!app.vault.getAbstractFileByPath(isoFolder + '/alpha.md')) {
+				await app.vault.create(isoFolder + '/alpha.md', '# Alpha Iso\\n\\nE2E_PROJ_ISO_ALPHA_987 unique isolation note content.');
+			}
+			if (!lumina.settings.vaultHealth) {
+				lumina.settings.vaultHealth = {};
+			}
+			if (!${JSON.stringify(switchedToIso)}) {
+				const baseList = Array.isArray(lumina.settings.projects?.list) ? lumina.settings.projects.list : [];
+				lumina.settings.projects.list = [
+					...baseList.filter((p) => p.id !== isoProjId),
 					{
 						id: isoProjId,
-						name: 'E2E Health Iso',
+						name: ${JSON.stringify(isoProjName)},
 						chatHistorySubfolder: isoProjId,
 						ragIncludedPaths: [isoFolder],
 						ragExcludedPaths: [],
@@ -1414,69 +1657,109 @@ export async function runSecurityAndCoverageSuite(client, input, reporter, mockS
 				lumina.settings.projects.activeProjectId = isoProjId;
 				await lumina.saveSettings();
 				await new Promise((r) => setTimeout(r, 250));
-
-				// Vault Health 뷰 오픈 & 리스캔 -> health_report_<isoProjId>.json 생성 확인
-				app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
-				app.commands.executeCommandById('lumina:open-vault-health');
-				const d1 = Date.now() + 5000;
-				while (Date.now() < d1) {
-					if (document.querySelector('.lumina-vault-health')) break;
-					await new Promise((r) => setTimeout(r, 100));
-				}
-				const rescanBtn = document.querySelector('.lumina-vault-health .lumina-health-rescan-btn')
-					|| Array.from(document.querySelectorAll('.lumina-vault-health button')).find((b) => /rescan|재스캔|다시/i.test(b.textContent || ''));
-				rescanBtn?.click();
-
-				const d2 = Date.now() + 10000;
-				while (Date.now() < d2) {
-					if (await app.vault.adapter.exists(healthIsoPath)) break;
-					await new Promise((r) => setTimeout(r, 150));
-				}
-				const isoCreated = await app.vault.adapter.exists(healthIsoPath);
-				const isoRaw = isoCreated ? await app.vault.adapter.read(healthIsoPath) : '';
-				let parsedIso = null;
-				try { parsedIso = isoRaw ? JSON.parse(isoRaw) : null; } catch {}
-				healthCacheSwitchOk = isoCreated && typeof parsedIso?.settingsSignature === 'string' && parsedIso.settingsSignature.length > 0 && !existsBeforeIso;
-
-				// settingsSignature 무효화 검증: staleTaskDays 변경 -> 이전 서명과 불일치 확인
-				if (parsedIso?.settingsSignature) {
-					const baselineDays = origStaleDays ?? 30;
-					const nextDays = baselineDays === 17 ? 19 : 17;
-					lumina.settings.vaultHealth.staleTaskDays = nextDays;
-					await lumina.saveSettings();
-					signatureInvalidatedOk = parsedIso.settingsSignature.includes('"staleTaskDays":' + String(baselineDays));
-				}
-				app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
-
-				return {
-					success: (ragSkipped || (ragPersistOk && ragProjIsoOk)) && healthCacheSwitchOk && signatureInvalidatedOk,
-					ragSkipped,
-					ragPersistOk,
-					ragProjIsoOk,
-					ragDiag,
-					defaultCacheExists,
-					healthCacheSwitchOk,
-					signatureInvalidatedOk,
-				};
-			} finally {
-				lumina.settings.projects = origProjects;
-				if (!hadVaultHealthObj) {
-					delete lumina.settings.vaultHealth;
-				} else if (lumina.settings.vaultHealth) {
-					if (origStaleDays === undefined) delete lumina.settings.vaultHealth.staleTaskDays;
-					else lumina.settings.vaultHealth.staleTaskDays = origStaleDays;
-				}
-				await lumina.saveSettings();
-				app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
-				if (await app.vault.adapter.exists(healthIsoPath)) {
-					await app.vault.adapter.remove(healthIsoPath).catch(() => {});
-				}
-				const dIso = app.vault.getAbstractFileByPath(isoFolder);
-				if (dIso) await app.vault.delete(dIso, true).catch(() => {});
 			}
-		})()`, 25000);
 
-		if (res?.ragSkipped) {
+			app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
+			app.commands.executeCommandById('lumina:open-vault-health');
+			return { existsBeforeIso };
+		})()`, 20000);
+
+		await waitForOrThrow(
+			() => isElementInViewport(client, '.lumina-vault-health'),
+			'Vault Health 뷰 마운트 (Test 9)',
+			5000,
+		);
+		const rescanFinderExpr = `document.querySelector('.lumina-vault-health .lumina-health-rescan-btn') || Array.from(document.querySelectorAll('.lumina-vault-health button')).find((b) => /rescan|재스캔|다시/i.test(b.textContent || '')) || null`;
+		await waitForOrThrow(
+			() => client.evaluate(`(() => { const b = (${rescanFinderExpr}); return Boolean(b && !b.disabled); })()`),
+			'Vault Health Rescan 버튼 활성화 (Test 9)',
+			10000,
+			120,
+		);
+		await physicalClickByFinder(client, input, rescanFinderExpr, 'Vault Health Rescan button');
+
+		const healthInitial = await client.evaluate(`(async () => {
+			const healthIsoPath = ${JSON.stringify(healthIsoPath)};
+			let isoCreated = false;
+			let origSig = '';
+			const d2 = Date.now() + 10000;
+			while (Date.now() < d2) {
+				try {
+					if (await app.vault.adapter.exists(healthIsoPath)) {
+						const isoRaw = await app.vault.adapter.read(healthIsoPath);
+						const parsedIso = isoRaw ? JSON.parse(isoRaw) : null;
+						if (parsedIso) {
+							isoCreated = true;
+							origSig = typeof parsedIso.settingsSignature === 'string' ? parsedIso.settingsSignature : '';
+							break;
+						}
+					}
+				} catch {
+					// 원자적 저장(remove -> rename) 도중 ENOENT/부분 읽기는 다음 폴링에서 재시도
+				}
+				await new Promise((r) => setTimeout(r, 150));
+			}
+			return {
+				existsBeforeIso: ${JSON.stringify(Boolean(healthBeforeOpen?.existsBeforeIso))},
+				isoCreated,
+				origSig,
+			};
+		})()`, 20000);
+
+		const baselineToken = `"staleTaskDays":${baselineDays}`;
+		healthCacheSwitchOk = Boolean(
+			!healthInitial.existsBeforeIso &&
+			healthInitial.isoCreated &&
+			healthInitial.origSig.includes(baselineToken),
+		);
+
+		// settingsSignature 실제 무효화 & 재오픈 자동 재스캔 검증 (Rescan 버튼 클릭 없이)
+		let updatedSig = '';
+		if (healthInitial.origSig) {
+			await client.evaluate(`(async () => {
+				const lumina = app.plugins.plugins['lumina'];
+				app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
+				if (!lumina.settings.vaultHealth) lumina.settings.vaultHealth = {};
+				lumina.settings.vaultHealth.staleTaskDays = ${nextDays};
+				await lumina.saveSettings();
+				await new Promise((r) => setTimeout(r, 150));
+				app.commands.executeCommandById('lumina:open-vault-health');
+			})()`, 10000);
+
+			const nextToken = `"staleTaskDays":${nextDays}`;
+			const refreshed = await waitForOrThrow(
+				() => client.evaluate(`(async () => {
+					const path = ${JSON.stringify(healthIsoPath)};
+					try {
+						if (!(await app.vault.adapter.exists(path))) return null;
+						const raw = await app.vault.adapter.read(path);
+						const parsed = JSON.parse(raw);
+						const sig = typeof parsed?.settingsSignature === 'string' ? parsed.settingsSignature : '';
+						if (sig && sig !== ${JSON.stringify(healthInitial.origSig)} && sig.includes(${JSON.stringify(nextToken)})) {
+							return sig;
+						}
+					} catch {
+						// 원자적 저장(remove -> rename) 도중 ENOENT는 다음 폴링에서 재시도
+					}
+					return null;
+				})()`),
+				'Vault Health 재오픈 후 settingsSignature 무효화·재스캔',
+				12000,
+				200,
+			).catch(() => null);
+			updatedSig = refreshed || '';
+			signatureInvalidatedOk = Boolean(updatedSig && updatedSig !== healthInitial.origSig && updatedSig.includes(nextToken));
+		}
+		healthDiag = {
+			existsBeforeIso: healthInitial.existsBeforeIso,
+			isoCreated: healthInitial.isoCreated,
+			baselineDays,
+			nextDays,
+			hasOrigSig: Boolean(healthInitial.origSig),
+			hasUpdatedSig: Boolean(updatedSig),
+		};
+
+		if (ragSkipped) {
 			reporter.recordSkip(
 				'RAG Reload Persistence & Multi-Project RAG Isolation',
 				'Skipped: lumina.indexer is not active in vault settings',
@@ -1485,18 +1768,364 @@ export async function runSecurityAndCoverageSuite(client, input, reporter, mockS
 		} else {
 			reporter.record(
 				'RAG Reload Persistence & Multi-Project RAG Isolation',
-				Boolean(res?.ragPersistOk && res?.ragProjIsoOk),
-				JSON.stringify(res?.ragDiag || {}),
+				Boolean(ragPersistOk && ragProjIsoOk),
+				JSON.stringify(ragDiag),
 				Date.now() - tPersist,
 			);
 		}
 		reporter.record(
 			'Multi-Project Vault Health Cache Isolation & settingsSignature Invalidation',
-			Boolean(res?.healthCacheSwitchOk && res?.signatureInvalidatedOk),
-			`HealthSwitch=${Boolean(res?.healthCacheSwitchOk)}, SigInvalidated=${Boolean(res?.signatureInvalidatedOk)}`,
+			Boolean(healthCacheSwitchOk && signatureInvalidatedOk),
+			`HealthSwitch=${Boolean(healthCacheSwitchOk)}, SigInvalidated=${Boolean(signatureInvalidatedOk)}, diag=${JSON.stringify(healthDiag)}`,
 			Date.now() - tPersist,
 		);
 	} catch (err) {
+		if (persistSnapshot.hasIndexer) {
+			reporter.record('RAG Reload Persistence & Multi-Project RAG Isolation', false, err.message, Date.now() - tPersist);
+		}
 		reporter.record('Multi-Project Vault Health Cache Isolation & settingsSignature Invalidation', false, err.message, Date.now() - tPersist);
+	} finally {
+		await client.evaluate(`(async () => {
+			const lumina = app.plugins.plugins['lumina'];
+			if (!lumina) return;
+			lumina.settings.projects = ${JSON.stringify(persistSnapshot.origProjects)};
+			if (!${JSON.stringify(persistSnapshot.hadVaultHealthObj)}) {
+				delete lumina.settings.vaultHealth;
+			} else if (lumina.settings.vaultHealth) {
+				if (${JSON.stringify(persistSnapshot.origStaleDays === undefined)}) delete lumina.settings.vaultHealth.staleTaskDays;
+				else lumina.settings.vaultHealth.staleTaskDays = ${JSON.stringify(persistSnapshot.origStaleDays)};
+			}
+			await lumina.saveSettings();
+		})()`, 15000).catch(() => {});
+
+		// RAG 인덱서가 임시 격리 프로젝트에 남아 있으면 UI로 원래 프로젝트 복귀
+		const needsRestoreProject = await client.evaluate(`(() => {
+			const lumina = app.plugins.plugins['lumina'];
+			return Boolean(lumina?.indexer && lumina.indexer.projectId === ${JSON.stringify(isoProjId)});
+		})()`).catch(() => false);
+		if (needsRestoreProject) {
+			const origProjName = persistSnapshot.origProjects?.list?.find((p) => p.id === persistSnapshot.activeIdBefore)?.name || '';
+			if (origProjName) {
+				await client.evaluate(`(() => {
+					app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach());
+					app.commands.executeCommandById('lumina:open-chat');
+				})()`).catch(() => {});
+				await sleep(400);
+				try {
+					await waitForOrThrow(() => isElementInViewport(client, '.lumina-project-selector__trigger'), '원래 프로젝트 복귀 트리거', 4000);
+					await physicalClick(client, input, '.lumina-project-selector__trigger');
+					await sleep(150);
+					await physicalClickByFinder(
+						client,
+						input,
+						`Array.from(document.querySelectorAll('.lumina-project-selector__item')).find((el) => (el.textContent || '').includes(${JSON.stringify(origProjName)})) || null`,
+						`Restore project "${origProjName}"`,
+					);
+					await sleep(500);
+				} catch {
+					// 폴백: 플러그인 리로드로 원래 activeProjectId 기준 인덱서 복구
+					await client.evaluate(`(async () => {
+						await app.plugins.disablePlugin('lumina');
+						await new Promise((r) => setTimeout(r, 250));
+						await app.plugins.enablePlugin('lumina');
+					})()`, 20000).catch(() => {});
+				}
+			}
+		}
+
+		await cleanupSecurityCoverageArtifacts(client);
+	}
+
+	// ── 10. 비-OpenAI LLM 프로바이더 E2E (Anthropic & Google Gemini 실제 스트리밍) ─
+	const tCloudProviders = Date.now();
+	const cloudSnap = await client.evaluate(`(() => {
+		const lumina = app.plugins.plugins['lumina'];
+		return {
+			providers: JSON.parse(JSON.stringify(lumina.settings.connections.providers || [])),
+			projects: JSON.parse(JSON.stringify(lumina.settings.projects || {})),
+			autoSaveHistory: Boolean(lumina.settings.chat?.autoSaveHistory),
+			agentEnabled: Boolean(lumina.settings.chat?.agentEnabled),
+		};
+	})()`);
+	try {
+		mockServer.clearRequests();
+		await dismissObsidianNotices(client);
+
+		const runCloudChatTurn = async (providerId, modelId, promptText, expectedReplySubstr) => {
+			await client.evaluate(`(async () => {
+				const lumina = app.plugins.plugins['lumina'];
+				const baseProviders = ${JSON.stringify(cloudSnap.providers)}.filter(
+					(p) => p.id !== 'e2e_anthropic_prov' && p.id !== 'e2e_google_prov',
+				);
+				const anthProv = {
+					id: 'e2e_anthropic_prov',
+					type: 'anthropic',
+					name: 'E2E Anthropic Mock',
+					baseUrl: ${JSON.stringify(mockServer.baseUrl)},
+					credential: 'e2e-anthropic-key',
+					availableModels: ['claude-sonnet-4-6'],
+					selectedModel: 'claude-sonnet-4-6',
+					isVerified: true,
+					useNativeTools: false,
+				};
+				const googleProv = {
+					id: 'e2e_google_prov',
+					type: 'google',
+					name: 'E2E Google Mock',
+					baseUrl: ${JSON.stringify(mockServer.baseUrl)},
+					credential: 'e2e-google-key',
+					availableModels: ['gemini-2.5-flash'],
+					selectedModel: 'gemini-2.5-flash',
+					isVerified: true,
+					useNativeTools: false,
+				};
+				lumina.settings.connections.providers = [anthProv, googleProv, ...baseProviders];
+				lumina.settings.chat.autoSaveHistory = false;
+				lumina.settings.chat.agentEnabled = false;
+				if (Array.isArray(lumina.settings.projects?.list)) {
+					for (const p of lumina.settings.projects.list) {
+						p.defaultProviderId = ${JSON.stringify(providerId)};
+						p.defaultModelId = ${JSON.stringify(modelId)};
+					}
+				}
+				await lumina.saveSettings();
+				app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach());
+				app.commands.executeCommandById('lumina:open-chat');
+			})()`, 15000);
+
+			await waitForOrThrow(
+				() => isElementInViewport(client, '.lumina-chat__input-area textarea'),
+				`Chat 마운트 (${providerId})`,
+				6000,
+			);
+			await dismissObsidianNotices(client);
+			await client.evaluate(`(() => {
+				const ta = document.querySelector('.lumina-chat__input-area textarea');
+				if (!ta) return;
+				ta.focus();
+				const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+				setter.call(ta, ${JSON.stringify(promptText)});
+				ta.dispatchEvent(new Event('input', { bubbles: true }));
+			})()`);
+			const sendBtnSelector = '.lumina-chat__send-btn:not(.lumina-chat__send-btn--cancel)';
+			await waitForOrThrow(
+				() => client.evaluate(`(() => { const b = document.querySelector(${JSON.stringify(sendBtnSelector)}); return Boolean(b && !b.disabled); })()`),
+				`전송 버튼 활성화 (${providerId})`,
+				4000,
+				60,
+			);
+			await physicalClick(client, input, sendBtnSelector);
+			return await waitForOrThrow(
+				() => client.evaluate(`(() => {
+					const msgs = Array.from(document.querySelectorAll('.lumina-message--assistant'));
+					const busy = msgs.some((m) => m.classList.contains('is-streaming')) || Boolean(document.querySelector('.lumina-chat__send-btn--cancel'));
+					if (msgs.length === 0 || busy) return null;
+					const text = msgs[msgs.length - 1].textContent || '';
+					return text.includes(${JSON.stringify(expectedReplySubstr)}) ? text : null;
+				})()`),
+				`${providerId} 스트리밍 응답 렌더`,
+				12000,
+				120,
+			);
+		};
+
+		const anthText = await runCloudChatTurn(
+			'e2e_anthropic_prov',
+			'claude-sonnet-4-6',
+			'E2E_ANTHROPIC_STREAM_CHECK',
+			'Anthropic Mock Reply',
+		);
+		const anthReqs = mockServer.getAnthropicRequests();
+		const anthOk = Boolean(
+			anthText &&
+			anthReqs.some((r) => r.stream === true && r.hasApiKey === true && r.model === 'claude-sonnet-4-6'),
+		);
+
+		const googleText = await runCloudChatTurn(
+			'e2e_google_prov',
+			'gemini-2.5-flash',
+			'E2E_GOOGLE_STREAM_CHECK',
+			'Gemini Mock Reply',
+		);
+		const googleReqs = mockServer.getGoogleRequests();
+		const googleOk = Boolean(
+			googleText &&
+			googleReqs.some((r) => r.method === 'streamGenerateContent' && r.hasApiKey === true && r.model === 'gemini-2.5-flash'),
+		);
+
+		reporter.record(
+			'Cloud LLM Providers E2E (Anthropic Claude & Google Gemini Real Streaming)',
+			anthOk && googleOk,
+			`Anthropic=${anthOk}(reqs=${anthReqs.length}), Google=${googleOk}(reqs=${googleReqs.length})`,
+			Date.now() - tCloudProviders,
+		);
+	} catch (err) {
+		reporter.record(
+			'Cloud LLM Providers E2E (Anthropic Claude & Google Gemini Real Streaming)',
+			false,
+			err.message,
+			Date.now() - tCloudProviders,
+		);
+	} finally {
+		await client.evaluate(`(async () => {
+			const lumina = app.plugins.plugins['lumina'];
+			if (!lumina) return;
+			lumina.settings.connections.providers = ${JSON.stringify(cloudSnap.providers)};
+			lumina.settings.projects = ${JSON.stringify(cloudSnap.projects)};
+			if (lumina.settings.chat) {
+				lumina.settings.chat.autoSaveHistory = ${JSON.stringify(cloudSnap.autoSaveHistory)};
+				lumina.settings.chat.agentEnabled = ${JSON.stringify(cloudSnap.agentEnabled)};
+			}
+			await lumina.saveSettings();
+			try { app.secretStorage?.setSecret?.('lumina-provider-e2e_anthropic_prov', ''); } catch {}
+			try { app.secretStorage?.setSecret?.('lumina-provider-e2e_google_prov', ''); } catch {}
+			app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach());
+		})()`, 15000).catch(() => {});
+	}
+
+	// ── 11. 웹 검색 프로바이더 E2E (Tavily & Brave 실제 Chat 웹 검색 툴 경로) ──
+	const tSearchProviders = Date.now();
+	const wsSnap = await client.evaluate(`(() => {
+		const lumina = app.plugins.plugins['lumina'];
+		return {
+			providers: JSON.parse(JSON.stringify(lumina.settings.connections.providers || [])),
+			projects: JSON.parse(JSON.stringify(lumina.settings.projects || {})),
+			webSearch: JSON.parse(JSON.stringify(lumina.settings.webSearch || {})),
+			autoSaveHistory: Boolean(lumina.settings.chat?.autoSaveHistory),
+			agentEnabled: Boolean(lumina.settings.chat?.agentEnabled),
+			tavilySecret: app.secretStorage?.getSecret?.('lumina-websearch-apikey-tavily') ?? '',
+			braveSecret: app.secretStorage?.getSecret?.('lumina-websearch-apikey-brave') ?? '',
+		};
+	})()`);
+	try {
+		mockServer.clearRequests();
+		mockServer.setSearchMode('ok');
+		await dismissObsidianNotices(client);
+
+		const runWebSearchTurn = async (providerType, apiKey, probeToken) => {
+			await client.evaluate(`(async () => {
+				const lumina = app.plugins.plugins['lumina'];
+				const mockProv = {
+					id: 'e2e-ws-prov-mock',
+					type: 'custom',
+					name: 'E2E WebSearch Mock',
+					baseUrl: ${JSON.stringify(mockServer.url)},
+					credential: 'e2e-ws-key',
+					availableModels: ${JSON.stringify(mockServer.availableModels)},
+					selectedModel: 'mock-model-a',
+					isVerified: true,
+					useNativeTools: true,
+				};
+				lumina.settings.connections.providers = [
+					mockProv,
+					...${JSON.stringify(wsSnap.providers)}.filter((p) => p.id !== 'e2e-ws-prov-mock'),
+				];
+				lumina.settings.chat.autoSaveHistory = false;
+				lumina.settings.chat.agentEnabled = true;
+				if (Array.isArray(lumina.settings.projects?.list)) {
+					for (const p of lumina.settings.projects.list) {
+						p.defaultProviderId = 'e2e-ws-prov-mock';
+						p.defaultModelId = 'mock-model-a';
+					}
+				}
+				lumina.settings.webSearch = {
+					enabled: true,
+					activeProviderId: ${JSON.stringify(providerType)},
+					maxResults: 3,
+					maxContentLength: 2000,
+					providers: [
+						{
+							type: ${JSON.stringify(providerType)},
+							enabled: true,
+							apiKey: ${JSON.stringify(apiKey)},
+							baseUrl: ${JSON.stringify(mockServer.baseUrl)},
+						},
+					],
+				};
+				await lumina.saveSettings();
+				app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach());
+				app.commands.executeCommandById('lumina:open-chat');
+			})()`, 15000);
+
+			await waitForOrThrow(
+				() => isElementInViewport(client, '.lumina-chat__input-area textarea'),
+				`Chat 마운트 (${providerType})`,
+				6000,
+			);
+			await dismissObsidianNotices(client);
+			await client.evaluate(`(() => {
+				const ta = document.querySelector('.lumina-chat__input-area textarea');
+				if (!ta) return;
+				ta.focus();
+				const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+				setter.call(ta, ${JSON.stringify('E2E_WEB_SEARCH:' + probeToken)});
+				ta.dispatchEvent(new Event('input', { bubbles: true }));
+			})()`);
+			const sendBtnSelector = '.lumina-chat__send-btn:not(.lumina-chat__send-btn--cancel)';
+			await waitForOrThrow(
+				() => client.evaluate(`(() => { const b = document.querySelector(${JSON.stringify(sendBtnSelector)}); return Boolean(b && !b.disabled); })()`),
+				`전송 버튼 활성화 (${providerType})`,
+				4000,
+				60,
+			);
+			await physicalClick(client, input, sendBtnSelector);
+			return await waitForOrThrow(
+				() => client.evaluate(`(() => {
+					const msgs = Array.from(document.querySelectorAll('.lumina-message--assistant'));
+					const busy = msgs.some((m) => m.classList.contains('is-streaming')) || Boolean(document.querySelector('.lumina-chat__send-btn--cancel'));
+					if (msgs.length === 0 || busy) return null;
+					const text = msgs[msgs.length - 1].textContent || '';
+					return text.includes('Tool completed:') ? text : null;
+				})()`),
+				`${providerType} 웹 검색 응답 완료`,
+				12000,
+				120,
+			);
+		};
+
+		const tavilyReply = await runWebSearchTurn('tavily', 'e2e-tavily-key', 'TavilyProbe');
+		const tavilyReqs = mockServer.getSearchRequests().filter((r) => r.provider === 'tavily');
+		const tavilyOk = Boolean(
+			tavilyReply &&
+			tavilyReqs.some((r) => r.hasAuthHeader === true && r.query.includes('TavilyProbe')),
+		);
+
+		const braveReply = await runWebSearchTurn('brave', 'e2e-brave-key', 'BraveProbe');
+		const braveReqs = mockServer.getSearchRequests().filter((r) => r.provider === 'brave');
+		const braveOk = Boolean(
+			braveReply &&
+			braveReqs.some((r) => r.hasTokenHeader === true && r.query.includes('BraveProbe')),
+		);
+
+		reporter.record(
+			'Web Search Providers E2E (Tavily & Brave via Real Chat Tool)',
+			tavilyOk && braveOk,
+			`Tavily=${tavilyOk}(reqs=${tavilyReqs.length}), Brave=${braveOk}(reqs=${braveReqs.length})`,
+			Date.now() - tSearchProviders,
+		);
+	} catch (err) {
+		reporter.record(
+			'Web Search Providers E2E (Tavily & Brave via Real Chat Tool)',
+			false,
+			err.message,
+			Date.now() - tSearchProviders,
+		);
+	} finally {
+		mockServer.setSearchMode('ok');
+		await client.evaluate(`(async () => {
+			const lumina = app.plugins.plugins['lumina'];
+			if (!lumina) return;
+			lumina.settings.connections.providers = ${JSON.stringify(wsSnap.providers)};
+			lumina.settings.projects = ${JSON.stringify(wsSnap.projects)};
+			lumina.settings.webSearch = ${JSON.stringify(wsSnap.webSearch)};
+			if (lumina.settings.chat) {
+				lumina.settings.chat.autoSaveHistory = ${JSON.stringify(wsSnap.autoSaveHistory)};
+				lumina.settings.chat.agentEnabled = ${JSON.stringify(wsSnap.agentEnabled)};
+			}
+			await lumina.saveSettings();
+			try { app.secretStorage?.setSecret?.('lumina-websearch-apikey-tavily', ${JSON.stringify(wsSnap.tavilySecret)}); } catch {}
+			try { app.secretStorage?.setSecret?.('lumina-websearch-apikey-brave', ${JSON.stringify(wsSnap.braveSecret)}); } catch {}
+			app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach());
+		})()`, 15000).catch(() => {});
 	}
 }

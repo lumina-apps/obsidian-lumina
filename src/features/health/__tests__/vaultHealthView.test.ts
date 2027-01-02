@@ -18,6 +18,63 @@ import * as proUpgradeModal from '../../../shared/utils/proUpgradeModal';
 import { BATCH_STUDIO_VIEW_TYPE } from '../../../shared/constants/viewTypes';
 import { VaultHealthView } from '../vaultHealthView';
 
+/**
+ * VaultHealthView 테스트용 모의 LuminaPlugin 인스턴스를 생성합니다.
+ */
+function createMockHealthPlugin(options: {
+	files?: TFile[];
+	adapter?: Record<string, unknown>;
+	indexer?: unknown;
+	settings?: typeof DEFAULT_SETTINGS;
+	vaultOverrides?: Record<string, unknown>;
+	metadataOverrides?: Record<string, unknown>;
+	workspaceOverrides?: Record<string, unknown>;
+} = {}): LuminaPlugin {
+	const files = options.files ?? [];
+	const vault: Record<string, unknown> = {
+		getMarkdownFiles: () => files,
+		getAllLoadedFiles: () => files,
+		on: vi.fn(() => ({})),
+		offref: vi.fn(),
+		...(options.adapter ? { configDir: '.obsidian', adapter: options.adapter } : {}),
+		...options.vaultOverrides,
+	};
+	return {
+		app: {
+			vault,
+			metadataCache: {
+				resolvedLinks: {},
+				unresolvedLinks: {},
+				getFileCache: () => null,
+				on: vi.fn(() => ({})),
+				offref: vi.fn(),
+				...options.metadataOverrides,
+			},
+			workspace: {
+				openLinkText: vi.fn(),
+				...options.workspaceOverrides,
+			},
+		},
+		...(options.indexer !== undefined ? { indexer: options.indexer } : {}),
+		settings: options.settings ?? (JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS),
+	} as unknown as LuminaPlugin;
+}
+
+/**
+ * 테스트용 leaf 및 contentEl이 연결된 VaultHealthView 인스턴스를 생성합니다.
+ */
+function createMountedHealthView(plugin: LuminaPlugin) {
+	const detach = vi.fn();
+	const leaf = { detach } as unknown as WorkspaceLeaf;
+	const view = new VaultHealthView(leaf, plugin);
+	const contentEl = document.createElement('div');
+	Object.assign(view as unknown as { leaf: WorkspaceLeaf; contentEl: HTMLElement }, {
+		leaf,
+		contentEl,
+	});
+	return { view, leaf, detach, contentEl };
+}
+
 describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 	beforeEach(() => {
 		resetEntitlementState();
@@ -68,8 +125,6 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 			snapshots: [{ path: 'Orphan/old.md', originalRawContent: '원본' }],
 		});
 
-		const detach = vi.fn();
-		const leaf = { detach } as unknown as WorkspaceLeaf;
 		const sampleFile = Object.assign(new TFile(), {
 			path: 'Notes/demo.md',
 			name: 'demo.md',
@@ -77,34 +132,9 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 			extension: 'md',
 			stat: { ctime: 0, mtime: 0, size: 200 },
 		});
-		const plugin = {
-			app: {
-				vault: {
-					getMarkdownFiles: () => [sampleFile],
-					getAllLoadedFiles: () => [sampleFile],
-					on: vi.fn(() => ({})),
-					offref: vi.fn(),
-				},
-				metadataCache: {
-					resolvedLinks: {},
-					unresolvedLinks: {},
-					getFileCache: () => null,
-					on: vi.fn(() => ({})),
-					offref: vi.fn(),
-				},
-				workspace: {
-					openLinkText: vi.fn(),
-				},
-			},
-			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS,
-		} as unknown as LuminaPlugin;
+		const plugin = createMockHealthPlugin({ files: [sampleFile] });
 
-		const view = new VaultHealthView(leaf, plugin);
-		const contentEl = document.createElement('div');
-		Object.assign(view as unknown as { leaf: WorkspaceLeaf; contentEl: HTMLElement }, {
-			leaf,
-			contentEl,
-		});
+		const { view, detach, contentEl } = createMountedHealthView(plugin);
 
 		await view.onOpen();
 		flushSync();
@@ -162,31 +192,8 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 			}),
 		};
 
-		const plugin = {
-			app: {
-				vault: {
-					configDir: '.obsidian',
-					adapter,
-					getMarkdownFiles: () => [],
-					getAllLoadedFiles: () => [],
-					on: vi.fn(() => ({})),
-					offref: vi.fn(),
-				},
-				metadataCache: {
-					resolvedLinks: {},
-					unresolvedLinks: {},
-					getFileCache: () => null,
-					on: vi.fn(() => ({})),
-					offref: vi.fn(),
-				},
-				workspace: {
-					openLinkText: vi.fn(),
-				},
-			},
-			// 재시작 직후 RAG 인덱서가 아직 초기화되지 않은 상태 시뮬레이션
-			indexer: null,
-			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS,
-		} as unknown as LuminaPlugin;
+		// 재시작 직후 RAG 인덱서가 아직 초기화되지 않은 상태 시뮬레이션
+		const plugin = createMockHealthPlugin({ adapter, indexer: null });
 
 		await saveHealthReportCache(
 			plugin.app,
@@ -296,30 +303,10 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 			childChunks.push({ path, embedding: [1, 0, 0] });
 		}
 
-		const plugin = {
-			app: {
-				vault: {
-					getMarkdownFiles: () => files,
-					getAllLoadedFiles: () => files,
-					on: vi.fn(() => ({})),
-					offref: vi.fn(),
-				},
-				metadataCache: {
-					resolvedLinks: {},
-					unresolvedLinks: {},
-					getFileCache: () => null,
-					on: vi.fn(() => ({})),
-					offref: vi.fn(),
-				},
-				workspace: {
-					openLinkText: vi.fn(),
-				},
-			},
-			indexer: {
-				indexedChildChunks: childChunks,
-			},
-			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS,
-		} as unknown as LuminaPlugin;
+		const plugin = createMockHealthPlugin({
+			files,
+			indexer: { indexedChildChunks: childChunks },
+		});
 
 		const leaf = { detach: vi.fn() } as unknown as WorkspaceLeaf;
 		const view = new VaultHealthView(leaf, plugin);
@@ -409,30 +396,11 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 			list: projectList,
 		};
 
-		const plugin = {
-			app: {
-				vault: {
-					configDir: '.obsidian',
-					adapter,
-					getMarkdownFiles: () => [],
-					getAllLoadedFiles: () => [],
-					on: vi.fn(() => ({})),
-					offref: vi.fn(),
-				},
-				metadataCache: {
-					resolvedLinks: {},
-					unresolvedLinks: {},
-					getFileCache: () => null,
-					on: vi.fn(() => ({})),
-					offref: vi.fn(),
-				},
-				workspace: {
-					openLinkText: vi.fn(),
-				},
-			},
+		const plugin = createMockHealthPlugin({
+			adapter,
 			indexer: null,
 			settings,
-		} as unknown as LuminaPlugin;
+		});
 
 		const makeReport = (score: number) => ({
 			scannedAt: Date.now(),
@@ -522,30 +490,11 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 			requiredFrontmatterKeys: [],
 		};
 
-		const plugin = {
-			app: {
-				vault: {
-					configDir: '.obsidian',
-					adapter,
-					getMarkdownFiles: () => [],
-					getAllLoadedFiles: () => [],
-					on: vi.fn(() => ({})),
-					offref: vi.fn(),
-				},
-				metadataCache: {
-					resolvedLinks: {},
-					unresolvedLinks: {},
-					getFileCache: () => null,
-					on: vi.fn(() => ({})),
-					offref: vi.fn(),
-				},
-				workspace: {
-					openLinkText: vi.fn(),
-				},
-			},
+		const plugin = createMockHealthPlugin({
+			adapter,
 			indexer: null,
 			settings,
-		} as unknown as LuminaPlugin;
+		});
 
 		await saveHealthReportCache(
 			plugin.app,
@@ -686,33 +635,16 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 			[staleFile.path, staleFile],
 		]);
 
-		const plugin = {
-			app: {
-				vault: {
-					configDir: '.obsidian',
-					adapter,
-					getMarkdownFiles: () => [tagFile, staleFile],
-					getAllLoadedFiles: () => [tagFile, staleFile],
-					getAbstractFileByPath: (p: string) => fileMap.get(p) ?? null,
-					read: vi.fn(async (f: TFile) => vaultContents[f.path] ?? ''),
-					cachedRead: vi.fn(async (f: TFile) => vaultContents[f.path] ?? ''),
-					on: vi.fn(() => ({})),
-					offref: vi.fn(),
-				},
-				metadataCache: {
-					resolvedLinks: {},
-					unresolvedLinks: {},
-					getFileCache: () => null,
-					on: vi.fn(() => ({})),
-					offref: vi.fn(),
-				},
-				workspace: {
-					openLinkText: vi.fn(),
-				},
-			},
+		const plugin = createMockHealthPlugin({
+			files: [tagFile, staleFile],
+			adapter,
 			indexer: null,
-			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS,
-		} as unknown as LuminaPlugin;
+			vaultOverrides: {
+				getAbstractFileByPath: (p: string) => fileMap.get(p) ?? null,
+				read: vi.fn(async (f: TFile) => vaultContents[f.path] ?? ''),
+				cachedRead: vi.fn(async (f: TFile) => vaultContents[f.path] ?? ''),
+			},
+		});
 
 		await saveHealthReportCache(
 			plugin.app,
@@ -961,30 +893,11 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 			extension: 'md',
 			stat: { ctime: 0, mtime: 0, size: 120 },
 		});
-		const plugin = {
-			app: {
-				vault: {
-					configDir: '.obsidian',
-					adapter,
-					getMarkdownFiles: () => [inboxFile],
-					getAllLoadedFiles: () => [inboxFile],
-					on: vi.fn(() => ({})),
-					offref: vi.fn(),
-				},
-				metadataCache: {
-					resolvedLinks: {},
-					unresolvedLinks: {},
-					getFileCache: () => null,
-					on: vi.fn(() => ({})),
-					offref: vi.fn(),
-				},
-				workspace: {
-					openLinkText: vi.fn(),
-				},
-			},
+		const plugin = createMockHealthPlugin({
+			files: [inboxFile],
+			adapter,
 			indexer: null,
-			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS,
-		} as unknown as LuminaPlugin;
+		});
 
 		await saveHealthReportCache(
 			plugin.app,
@@ -1117,34 +1030,17 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 		};
 		const embedSpy = vi.fn();
 
-		const plugin = {
-			app: {
-				vault: {
-					configDir: '.obsidian',
-					adapter,
-					getMarkdownFiles: () => [srcFile, candFile],
-					getAllLoadedFiles: () => [srcFile, candFile],
-					getAbstractFileByPath: (p: string) => fileMap[p] ?? null,
-					read: vi.fn(async (f: TFile) =>
-						f.path === srcFile.path ? 'Broken [[MissingTarget]] link\n' : '',
-					),
-					on: vi.fn(() => ({})),
-					offref: vi.fn(),
-				},
-				metadataCache: {
-					resolvedLinks: {},
-					unresolvedLinks: {},
-					getFileCache: () => null,
-					on: vi.fn(() => ({})),
-					offref: vi.fn(),
-				},
-				workspace: {
-					openLinkText: vi.fn(),
-				},
-			},
+		const plugin = createMockHealthPlugin({
+			files: [srcFile, candFile],
+			adapter,
 			indexer: { embed: embedSpy },
-			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS,
-		} as unknown as LuminaPlugin;
+			vaultOverrides: {
+				getAbstractFileByPath: (p: string) => fileMap[p] ?? null,
+				read: vi.fn(async (f: TFile) =>
+					f.path === srcFile.path ? 'Broken [[MissingTarget]] link\n' : '',
+				),
+			},
+		});
 
 		await saveHealthReportCache(
 			plugin.app,
@@ -1287,28 +1183,11 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
 		settings.projects = { activeProjectId: 'proj-a', list: projectList };
 
-		const plugin = {
-			app: {
-				vault: {
-					configDir: '.obsidian',
-					adapter,
-					getMarkdownFiles: () => [],
-					getAllLoadedFiles: () => [],
-					on: vi.fn(() => ({})),
-					offref: vi.fn(),
-				},
-				metadataCache: {
-					resolvedLinks: {},
-					unresolvedLinks: {},
-					getFileCache: () => null,
-					on: vi.fn(() => ({})),
-					offref: vi.fn(),
-				},
-				workspace: { openLinkText: vi.fn() },
-			},
+		const plugin = createMockHealthPlugin({
+			adapter,
 			indexer: null,
 			settings,
-		} as unknown as LuminaPlugin;
+		});
 
 		const makeStaleReport = (inboxPath: string, inboxName: string) => ({
 			scannedAt: Date.now(),
@@ -1427,28 +1306,10 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 				files.delete(p);
 			}),
 		};
-		const plugin = {
-			app: {
-				vault: {
-					configDir: '.obsidian',
-					adapter,
-					getMarkdownFiles: () => [],
-					getAllLoadedFiles: () => [],
-					on: vi.fn(() => ({})),
-					offref: vi.fn(),
-				},
-				metadataCache: {
-					resolvedLinks: {},
-					unresolvedLinks: {},
-					getFileCache: () => null,
-					on: vi.fn(() => ({})),
-					offref: vi.fn(),
-				},
-				workspace: { openLinkText: vi.fn() },
-			},
+		const plugin = createMockHealthPlugin({
+			adapter,
 			indexer: null,
-			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS,
-		} as unknown as LuminaPlugin;
+		});
 
 		await saveHealthReportCache(
 			plugin.app,
@@ -1574,38 +1435,25 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 			}),
 		};
 		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
-		const plugin = {
-			app: {
-				vault: {
-					configDir: '.obsidian',
-					adapter,
-					getMarkdownFiles: () => [srcFile, candFile],
-					getAllLoadedFiles: () => [srcFile, candFile],
-					getAbstractFileByPath: (p: string) => {
-						if (p === srcFile.path) return srcFile;
-						if (p === candFile.path) return candFile;
-						return null;
-					},
-					read: vi.fn(async (f: TFile) => (f.path === srcFile.path ? srcContent : '')),
-					modify: vi.fn(async (f: TFile, next: string) => {
-						if (f.path === srcFile.path) srcContent = next;
-					}),
-					on: vi.fn(() => ({})),
-					offref: vi.fn(),
-				},
-				workspace: {
-					onLayoutReady: (cb: () => void) => cb(),
-				},
-				metadataCache: {
-					resolvedLinks: {},
-					unresolvedLinks: {},
-					getFileCache: () => null,
-					on: vi.fn(() => ({})),
-					offref: vi.fn(),
-				},
-			},
+		const plugin = createMockHealthPlugin({
+			files: [srcFile, candFile],
+			adapter,
 			settings,
-		} as unknown as LuminaPlugin;
+			vaultOverrides: {
+				getAbstractFileByPath: (p: string) => {
+					if (p === srcFile.path) return srcFile;
+					if (p === candFile.path) return candFile;
+					return null;
+				},
+				read: vi.fn(async (f: TFile) => (f.path === srcFile.path ? srcContent : '')),
+				modify: vi.fn(async (f: TFile, next: string) => {
+					if (f.path === srcFile.path) srcContent = next;
+				}),
+			},
+			workspaceOverrides: {
+				onLayoutReady: (cb: () => void) => cb(),
+			},
+		});
 
 		await saveHealthReportCache(
 			plugin.app,
@@ -1748,39 +1596,26 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 			}),
 		};
 		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
-		const plugin = {
-			app: {
-				vault: {
-					configDir: '.obsidian',
-					adapter,
-					getMarkdownFiles: () => [srcFile, candA, candB],
-					getAllLoadedFiles: () => [srcFile, candA, candB],
-					getAbstractFileByPath: (p: string) => {
-						if (p === srcFile.path) return srcFile;
-						if (p === candA.path) return candA;
-						if (p === candB.path) return candB;
-						return null;
-					},
-					read: vi.fn(async (f: TFile) => (f.path === srcFile.path ? srcContent : '')),
-					modify: vi.fn(async (f: TFile, next: string) => {
-						if (f.path === srcFile.path) srcContent = next;
-					}),
-					on: vi.fn(() => ({})),
-					offref: vi.fn(),
-				},
-				workspace: {
-					onLayoutReady: (cb: () => void) => cb(),
-				},
-				metadataCache: {
-					resolvedLinks: {},
-					unresolvedLinks: {},
-					getFileCache: () => null,
-					on: vi.fn(() => ({})),
-					offref: vi.fn(),
-				},
-			},
+		const plugin = createMockHealthPlugin({
+			files: [srcFile, candA, candB],
+			adapter,
 			settings,
-		} as unknown as LuminaPlugin;
+			vaultOverrides: {
+				getAbstractFileByPath: (p: string) => {
+					if (p === srcFile.path) return srcFile;
+					if (p === candA.path) return candA;
+					if (p === candB.path) return candB;
+					return null;
+				},
+				read: vi.fn(async (f: TFile) => (f.path === srcFile.path ? srcContent : '')),
+				modify: vi.fn(async (f: TFile, next: string) => {
+					if (f.path === srcFile.path) srcContent = next;
+				}),
+			},
+			workspaceOverrides: {
+				onLayoutReady: (cb: () => void) => cb(),
+			},
+		});
 
 		const { saveHealthReportCache } = await import('../healthReportPersistence');
 		await saveHealthReportCache(

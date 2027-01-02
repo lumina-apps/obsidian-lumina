@@ -42,20 +42,33 @@ import {
 	isStructuredOutputRetryableError,
 	structuredOutputFallbackCache,
 } from '../structured-output';
+import { isValidHttpUrl } from '../../../shared/utils/webSearchConfig';
+
+const DEFAULT_ANTHROPIC_BASE_URL = 'https://api.anthropic.com';
 
 export class AnthropicProvider implements ILLMProvider {
 	readonly providerId: string;
 	private apiKey: string;
+	private readonly baseUrl: string;
 
-	constructor(providerId: string, apiKey: string) {
+	constructor(providerId: string, apiKey: string, baseUrl?: string) {
 		this.providerId = providerId;
 		this.apiKey = apiKey.trim();
+		const trimmedBaseUrl = baseUrl?.trim();
+		if (trimmedBaseUrl) {
+			if (!isValidHttpUrl(trimmedBaseUrl)) {
+				throw new Error('Anthropic base URL must use http:// or https://.');
+			}
+			this.baseUrl = trimmedBaseUrl.replace(/\/+$/, '');
+		} else {
+			this.baseUrl = DEFAULT_ANTHROPIC_BASE_URL;
+		}
 	}
 
 	async listModels(): Promise<string[]> {
 		try {
 			const res = await requestUrl({
-				url: 'https://api.anthropic.com/v1/models',
+				url: `${this.baseUrl}/v1/models`,
 				method: 'GET',
 				headers: {
 					'x-api-key': this.apiKey,
@@ -107,7 +120,7 @@ export class AnthropicProvider implements ILLMProvider {
 		}
 
 		// Non-streaming
-		const url = 'https://api.anthropic.com/v1/messages';
+		const url = `${this.baseUrl}/v1/messages`;
 		const headers = this.buildHeaders();
 		const payload = this.buildPayload(options, messages, false);
 		const hasStructuredOutput = Boolean(
@@ -396,7 +409,7 @@ export class AnthropicProvider implements ILLMProvider {
 		usage?: TokenUsage;
 		finishReason?: string;
 	}> {
-		const url = 'https://api.anthropic.com/v1/messages';
+		const url = `${this.baseUrl}/v1/messages`;
 		// 모바일 WebView 등 브라우저 fetch 환경에서 Anthropic CORS 허용 헤더 포함
 		const headers: Record<string, string> = {
 			...this.buildHeaders(),

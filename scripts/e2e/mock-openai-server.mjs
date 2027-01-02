@@ -619,6 +619,8 @@ function parseMultipartSummary(rawBuffer, contentType) {
  */
 export async function startMockOpenAiServer() {
 	const chatRequests = [];
+	const anthropicRequests = [];
+	const googleRequests = [];
 	const sttRequests = [];
 	const searchRequests = [];
 	const failOnceModels = new Map();
@@ -987,6 +989,219 @@ export async function startMockOpenAiServer() {
 			return;
 		}
 
+		// 4. Anthropic Messages API (POST /v1/messages)
+		if (req.method === 'POST' && pathname === '/v1/messages') {
+			const rawBuffer = await readRequestBody(req);
+			let body = {};
+			try {
+				body = JSON.parse(rawBuffer.toString('utf8'));
+			} catch {
+				res.writeHead(400, { 'Content-Type': 'application/json' });
+				res.end(JSON.stringify({ error: { type: 'invalid_request_error', message: 'Invalid JSON body' } }));
+				return;
+			}
+			const model = body.model || 'claude-sonnet-4-6';
+			const stream = Boolean(body.stream);
+			const messages = Array.isArray(body.messages) ? body.messages : [];
+			anthropicRequests.push({
+				model,
+				stream,
+				hasApiKey: Boolean(req.headers['x-api-key']),
+				anthropicVersion: String(req.headers['anthropic-version'] || ''),
+				messages,
+				timestamp: Date.now(),
+			});
+			const userMsgs = messages.filter((m) => m.role === 'user');
+			const lastUser = userMsgs.length > 0 ? extractTextContent(userMsgs[userMsgs.length - 1].content) : '';
+			const replyText = `Anthropic Mock Reply (${model}): ${lastUser.slice(0, 60)}`;
+
+			if (stream) {
+				res.writeHead(200, {
+					'Content-Type': 'text/event-stream; charset=utf-8',
+					'Cache-Control': 'no-cache',
+					Connection: 'keep-alive',
+				});
+				const splitIdx = Math.max(1, Math.ceil(replyText.length / 2));
+				const parts = [replyText.slice(0, splitIdx), replyText.slice(splitIdx)].filter((p) => p.length > 0);
+				res.write(`event: message_start\ndata: ${JSON.stringify({
+					type: 'message_start',
+					message: {
+						id: 'msg_e2e',
+						type: 'message',
+						role: 'assistant',
+						model,
+						content: [],
+						usage: { input_tokens: 18, output_tokens: 0 },
+					},
+				})}\n\n`);
+				res.write(`event: content_block_start\ndata: ${JSON.stringify({
+					type: 'content_block_start',
+					index: 0,
+					content_block: { type: 'text', text: '' },
+				})}\n\n`);
+				for (const part of parts) {
+					res.write(`event: content_block_delta\ndata: ${JSON.stringify({
+						type: 'content_block_delta',
+						index: 0,
+						delta: { type: 'text_delta', text: part },
+					})}\n\n`);
+					await new Promise((r) => setTimeout(r, 15));
+				}
+				res.write(`event: content_block_stop\ndata: ${JSON.stringify({
+					type: 'content_block_stop',
+					index: 0,
+				})}\n\n`);
+				res.write(`event: message_delta\ndata: ${JSON.stringify({
+					type: 'message_delta',
+					delta: { stop_reason: 'end_turn' },
+					usage: { output_tokens: 12 },
+				})}\n\n`);
+				res.write(`event: message_stop\ndata: ${JSON.stringify({ type: 'message_stop' })}\n\n`);
+				res.end();
+				return;
+			}
+
+			res.writeHead(200, { 'Content-Type': 'application/json' });
+			res.end(JSON.stringify({
+				id: 'msg_e2e',
+				type: 'message',
+				role: 'assistant',
+				model,
+				content: [{ type: 'text', text: replyText }],
+				stop_reason: 'end_turn',
+				usage: { input_tokens: 18, output_tokens: 12 },
+			}));
+			return;
+		}
+
+		// 5. Google Gemini API (POST /v1beta/models/:model:(streamGenerateContent|generateContent))
+		const geminiMatch = pathname.match(/^\/v1beta\/models\/([^:]+):(streamGenerateContent|generateContent)$/);
+		if (req.method === 'POST' && geminiMatch) {
+			const rawBuffer = await readRequestBody(req);
+			let body = {};
+			try {
+				body = JSON.parse(rawBuffer.toString('utf8'));
+			} catch {
+				res.writeHead(400, { 'Content-Type': 'application/json' });
+				res.end(JSON.stringify({ error: { message: 'Invalid JSON body' } }));
+				return;
+			}
+			const model = decodeURIComponent(geminiMatch[1]);
+			const method = geminiMatch[2];
+			const contents = Array.isArray(body.contents) ? body.contents : [];
+			googleRequests.push({
+				model,
+				method,
+				hasApiKey: Boolean(req.headers['x-goog-api-key']),
+				contents,
+				timestamp: Date.now(),
+			});
+			const userContents = contents.filter((c) => c?.role === 'user');
+			const lastContent = userContents.length > 0 ? userContents[userContents.length - 1] : null;
+			const lastUser = Array.isArray(lastContent?.parts)
+				? lastContent.parts.map((p) => (typeof p?.text === 'string' ? p.text : '')).filter(Boolean).join('\n')
+				: '';
+			const replyText = `Gemini Mock Reply (${model}): ${lastUser.slice(0, 60)}`;
+
+			if (method === 'streamGenerateContent') {
+				res.writeHead(200, {
+					'Content-Type': 'application/json; charset=utf-8',
+					'Cache-Control': 'no-cache',
+				});
+				const splitIdx = Math.max(1, Math.ceil(replyText.length / 2));
+				const part1 = replyText.slice(0, splitIdx);
+				const part2 = replyText.slice(splitIdx);
+				res.write('[');
+				res.write(JSON.stringify({
+					candidates: [{ content: { role: 'model', parts: [{ text: part1 }] } }],
+				}));
+				await new Promise((r) => setTimeout(r, 15));
+				res.write(',\n');
+				res.write(JSON.stringify({
+					candidates: [{ content: { role: 'model', parts: [{ text: part2 }] }, finishReason: 'STOP' }],
+					usageMetadata: { promptTokenCount: 16, candidatesTokenCount: 10, totalTokenCount: 26 },
+				}));
+				res.write(']');
+				res.end();
+				return;
+			}
+
+			res.writeHead(200, { 'Content-Type': 'application/json' });
+			res.end(JSON.stringify({
+				candidates: [{ content: { role: 'model', parts: [{ text: replyText }] }, finishReason: 'STOP' }],
+				usageMetadata: { promptTokenCount: 16, candidatesTokenCount: 10, totalTokenCount: 26 },
+			}));
+			return;
+		}
+
+		// 6. Tavily Search API (POST /search)
+		if (req.method === 'POST' && pathname === '/search') {
+			const rawBuffer = await readRequestBody(req);
+			let body = {};
+			try {
+				body = JSON.parse(rawBuffer.toString('utf8'));
+			} catch {
+				res.writeHead(400, { 'Content-Type': 'application/json' });
+				res.end(JSON.stringify({ error: 'Invalid JSON body' }));
+				return;
+			}
+			const query = String(body.query || '').trim();
+			const includeRawContent = Boolean(body.include_raw_content);
+			searchRequests.push({
+				provider: 'tavily',
+				query,
+				hasAuthHeader: Boolean(req.headers.authorization),
+				includeRawContent,
+				timestamp: Date.now(),
+			});
+			if (searchMode === 'error') {
+				res.writeHead(503, { 'Content-Type': 'application/json' });
+				res.end(JSON.stringify({ error: 'Injected Tavily 503 error' }));
+				return;
+			}
+			res.writeHead(200, { 'Content-Type': 'application/json' });
+			res.end(JSON.stringify({
+				results: [
+					{
+						title: `Tavily E2E Result: ${query}`,
+						url: 'https://tavily.example.com/e2e',
+						content: `Tavily deterministic snippet for ${query}.`,
+						...(includeRawContent ? { raw_content: `Tavily raw body for ${query}.` } : {}),
+					},
+				],
+			}));
+			return;
+		}
+
+		// 7. Brave LLM Context API (GET /res/v1/llm/context)
+		if (req.method === 'GET' && pathname === '/res/v1/llm/context') {
+			const query = (reqUrl.searchParams.get('q') || '').trim();
+			searchRequests.push({
+				provider: 'brave',
+				query,
+				hasTokenHeader: Boolean(req.headers['x-subscription-token']),
+				timestamp: Date.now(),
+			});
+			if (searchMode === 'error') {
+				res.writeHead(503, { 'Content-Type': 'application/json' });
+				res.end(JSON.stringify({ error: 'Injected Brave 503 error' }));
+				return;
+			}
+			res.writeHead(200, { 'Content-Type': 'application/json' });
+			res.end(JSON.stringify({
+				grounding: {
+					generic: [
+						{
+							title: `Brave E2E Result: ${query}`,
+							url: 'https://brave.example.com/e2e',
+							snippets: [`Brave deterministic snippet for ${query}.`],
+						},
+					],
+				},
+			}));
+			return;
+		}
+
 		res.writeHead(404, { 'Content-Type': 'application/json' });
 		res.end(JSON.stringify({ error: { message: `Not found: ${pathname}` } }));
 	});
@@ -1007,10 +1222,14 @@ export async function startMockOpenAiServer() {
 		port,
 		availableModels: [...AVAILABLE_MODELS],
 		getChatRequests: () => chatRequests.map((r) => ({ ...r })),
+		getAnthropicRequests: () => anthropicRequests.map((r) => ({ ...r })),
+		getGoogleRequests: () => googleRequests.map((r) => ({ ...r })),
 		getSttRequests: () => sttRequests.map((r) => ({ ...r })),
 		getSearchRequests: () => searchRequests.map((r) => ({ ...r })),
 		clearRequests: () => {
 			chatRequests.length = 0;
+			anthropicRequests.length = 0;
+			googleRequests.length = 0;
 			sttRequests.length = 0;
 			searchRequests.length = 0;
 		},

@@ -2,6 +2,10 @@ import { requestUrl } from 'obsidian';
 import type { WebSearchProviderConfig } from '../../../shared/types/settings.types';
 import type { IWebSearchProvider, SearchResult } from '../webSearchService';
 import { formatSearchError } from './providerErrors';
+import { isValidHttpUrl } from '../../../shared/utils/webSearchConfig';
+
+/** Brave 기본 API 엔드포인트 */
+const DEFAULT_BRAVE_BASE_URL = 'https://api.search.brave.com';
 
 /** LLM Context 엔드포인트 요청당 최대 컨텍스트 토큰 상한 (공식 권장 기본값) */
 const BRAVE_LLM_CONTEXT_MAX_TOKENS = 8192;
@@ -23,12 +27,20 @@ export function createBraveProvider(config: WebSearchProviderConfig): IWebSearch
 	if (!apiKey) {
 		throw new Error('Brave API key is missing.');
 	}
+	const rawBaseUrl = config.baseUrl?.trim();
+	let baseUrl = DEFAULT_BRAVE_BASE_URL;
+	if (rawBaseUrl) {
+		if (!isValidHttpUrl(rawBaseUrl)) {
+			throw new Error('Brave base URL must use http:// or https://.');
+		}
+		baseUrl = rawBaseUrl.replace(/\/+$/, '');
+	}
 
 	return {
 		async search(query: string, maxResults: number): Promise<SearchResult[]> {
 			try {
 				const clampedCount = Math.min(Math.max(maxResults, 1), 50).toString();
-				const url = new URL('https://api.search.brave.com/res/v1/llm/context');
+				const url = new URL(`${baseUrl}/res/v1/llm/context`);
 				url.searchParams.append('q', query);
 				url.searchParams.append('count', clampedCount);
 				url.searchParams.append('maximum_number_of_urls', clampedCount);

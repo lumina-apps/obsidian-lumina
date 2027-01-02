@@ -91,9 +91,9 @@ export function createProvider(config: LLMProviderConfig): ILLMProvider {
 		case 'openai':
 			return new OpenAIProvider(id, credential);
 		case 'anthropic':
-			return new AnthropicProvider(id, credential);
+			return new AnthropicProvider(id, credential, baseUrl);
 		case 'google':
-			return new GoogleProvider(id, credential);
+			return new GoogleProvider(id, credential, baseUrl);
 
 		// OpenAI 호환 고정 URL 클라우드 서비스
 		case 'xai':

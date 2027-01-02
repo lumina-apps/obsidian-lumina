@@ -3,8 +3,40 @@ import { EventEmitter } from 'events';
 import * as http from 'http';
 import * as net from 'net';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { HttpTransport, MAX_MCP_BODY_BYTES, isAllowedCorsOrigin, isAllowedHostHeader } from './httpTransport';
+import { HttpTransport, MAX_MCP_BODY_BYTES, isAllowedCorsOrigin, isAllowedHostHeader, type McpServerOrFactory } from './httpTransport';
 import { authenticateRequest } from './auth';
+
+/** OS가 즉시 할당 가능한 임시 루프백 포트를 탐색해 반환합니다. */
+function allocateFreePort(): Promise<number> {
+	return new Promise((resolve, reject) => {
+		const probe = net.createServer();
+		probe.once('error', reject);
+		probe.listen(0, '127.0.0.1', () => {
+			const addr = probe.address() as net.AddressInfo | null;
+			probe.close((err) => {
+				if (err) {
+					reject(err);
+					return;
+				}
+				if (!addr) {
+					reject(new Error('Failed to allocate ephemeral port'));
+					return;
+				}
+				resolve(addr.port);
+			});
+		});
+	});
+}
+
+/** 소켓 바인딩 없이 handleRequest만 직접 검증하기 위한 HttpTransport를 생성합니다. */
+function createHandlerTransport(
+	authToken: string,
+	mcpServerOrFactory: McpServerOrFactory,
+): HttpTransport {
+	const transport = new HttpTransport(0, authToken);
+	(transport as unknown as { mcpServerOrFactory: McpServerOrFactory }).mcpServerOrFactory = mcpServerOrFactory;
+	return transport;
+}
 
 function dispatchRequest(
 	transport: HttpTransport,
@@ -16,7 +48,9 @@ function dispatchRequest(
 	},
 ): Promise<{ status: number; headers: Record<string, string>; body: string; resumed: boolean }> {
 	return new Promise((resolve) => {
-		const internal = transport as unknown as { httpServer: http.Server };
+		const internal = transport as unknown as {
+			handleRequest(req: http.IncomingMessage, res: http.ServerResponse): Promise<void>;
+		};
 		const reqEmitter = new EventEmitter() as http.IncomingMessage & { resumed: boolean };
 		reqEmitter.method = opts.method;
 		reqEmitter.url = opts.url;
@@ -62,7 +96,7 @@ function dispatchRequest(
 		};
 		const res = resObj as unknown as http.ServerResponse;
 
-		internal.httpServer.emit('request', reqEmitter, res);
+		void internal.handleRequest(reqEmitter, res);
 
 		queueMicrotask(() => {
 			for (const chunk of opts.chunks ?? []) {
@@ -91,7 +125,8 @@ describe('HttpTransport security & lifecycle', () => {
 	});
 
 	it('binds strictly to loopback (127.0.0.1 / ::1) and never 0.0.0.0 or ::', async () => {
-		const transport = new HttpTransport(19410, 'secret-token-123');
+		const freePort = await allocateFreePort();
+		const transport = new HttpTransport(freePort, 'secret-token-123');
 		activeTransports.push(transport);
 
 		await transport.start(mockMcpServer);
@@ -115,29 +150,31 @@ describe('HttpTransport security & lifecycle', () => {
 		activeBlockers.push(blocker);
 		await new Promise<void>((resolve, reject) => {
 			blocker.once('error', reject);
-			blocker.listen(19420, '127.0.0.1', () => {
+			blocker.listen(0, '127.0.0.1', () => {
 				blocker.off('error', reject);
 				resolve();
 			});
 		});
+		const busyPort = (blocker.address() as net.AddressInfo).port;
 
-		const transport = new HttpTransport(19420, 'secret-token-123');
+		const transport = new HttpTransport(busyPort, 'secret-token-123');
 		activeTransports.push(transport);
 
 		await transport.start(mockMcpServer);
-		expect(transport.port).toBeGreaterThan(19420);
+		expect(transport.port).toBeGreaterThan(busyPort);
 	});
 
 	it('falls back to the next port when binding fails with EACCES (Windows reserved port range)', async () => {
+		const startPort = await allocateFreePort();
 		const originalListen = http.Server.prototype.listen;
 		let blockedOnce = false;
 		const listenSpy = vi.spyOn(http.Server.prototype, 'listen').mockImplementation(function (
 			this: http.Server,
 			...args: unknown[]
 		) {
-			if (!blockedOnce && args[0] === 19425) {
+			if (!blockedOnce && args[0] === startPort) {
 				blockedOnce = true;
-				const err = Object.assign(new Error('listen EACCES: permission denied 127.0.0.1:19425'), {
+				const err = Object.assign(new Error(`listen EACCES: permission denied 127.0.0.1:${startPort}`), {
 					code: 'EACCES',
 				});
 				queueMicrotask(() => {
@@ -149,21 +186,20 @@ describe('HttpTransport security & lifecycle', () => {
 		});
 
 		try {
-			const transport = new HttpTransport(19425, 'secret-token-123');
+			const transport = new HttpTransport(startPort, 'secret-token-123');
 			activeTransports.push(transport);
 
 			await transport.start(mockMcpServer);
 			expect(blockedOnce).toBe(true);
-			expect(transport.port).toBe(19426);
+			expect(transport.port).toBe(startPort + 1);
 		} finally {
 			listenSpy.mockRestore();
 		}
 	});
 
 	it('rejects unauthenticated POST requests with 401 before parsing the body', async () => {
-		const transport = new HttpTransport(19430, 'secret-token-123');
+		const transport = createHandlerTransport('secret-token-123', mockMcpServer);
 		activeTransports.push(transport);
-		await transport.start(mockMcpServer);
 
 		// Invalid JSON without auth header must return 401 (auth runs before parseBody), not 400
 		const res = await dispatchRequest(transport, {
@@ -177,9 +213,8 @@ describe('HttpTransport security & lifecycle', () => {
 	});
 
 	it('returns 400 for authenticated POST with malformed JSON', async () => {
-		const transport = new HttpTransport(19440, 'secret-token-123');
+		const transport = createHandlerTransport('secret-token-123', mockMcpServer);
 		activeTransports.push(transport);
-		await transport.start(mockMcpServer);
 
 		const res = await dispatchRequest(transport, {
 			method: 'POST',
@@ -195,9 +230,8 @@ describe('HttpTransport security & lifecycle', () => {
 	});
 
 	it('returns 413 when Content-Length exceeds MAX_MCP_BODY_BYTES', async () => {
-		const transport = new HttpTransport(19450, 'secret-token-123');
+		const transport = createHandlerTransport('secret-token-123', mockMcpServer);
 		activeTransports.push(transport);
-		await transport.start(mockMcpServer);
 
 		const res = await dispatchRequest(transport, {
 			method: 'POST',
@@ -214,9 +248,8 @@ describe('HttpTransport security & lifecycle', () => {
 	});
 
 	it('allows OPTIONS preflight without authentication', async () => {
-		const transport = new HttpTransport(19460, 'secret-token-123');
+		const transport = createHandlerTransport('secret-token-123', mockMcpServer);
 		activeTransports.push(transport);
-		await transport.start(mockMcpServer);
 
 		const res = await dispatchRequest(transport, {
 			method: 'OPTIONS',
@@ -227,13 +260,11 @@ describe('HttpTransport security & lifecycle', () => {
 
 	it('supports McpServer factory function for multi-session support on /mcp and /sse', async () => {
 		let factoryCallCount = 0;
-		const transport = new HttpTransport(19470, 'secret-token-123');
-		activeTransports.push(transport);
-
-		await transport.start(() => {
+		const transport = createHandlerTransport('secret-token-123', () => {
 			factoryCallCount++;
 			return mockMcpServer;
 		});
+		activeTransports.push(transport);
 
 		expect(factoryCallCount).toBe(0);
 		// Simulate init Streamable HTTP request on /mcp
@@ -264,9 +295,8 @@ describe('HttpTransport security & lifecycle', () => {
 	});
 
 	it('handles /mcp initialize, session follow-up, and rejects unknown paths with 404', async () => {
-		const transport = new HttpTransport(19475, 'secret-token-123');
+		const transport = createHandlerTransport('secret-token-123', mockMcpServer);
 		activeTransports.push(transport);
-		await transport.start(mockMcpServer);
 
 		const notFound1 = await dispatchRequest(transport, {
 			method: 'POST',
@@ -321,9 +351,8 @@ describe('HttpTransport security & lifecycle', () => {
 	});
 
 	it('allows requests from whitelisted origins with matching CORS headers and blocks disallowed origins with 403', async () => {
-		const transport = new HttpTransport(19480, 'secret-token-123');
+		const transport = createHandlerTransport('secret-token-123', mockMcpServer);
 		activeTransports.push(transport);
-		await transport.start(mockMcpServer);
 
 		const allowedRes = await dispatchRequest(transport, {
 			method: 'OPTIONS',
@@ -378,9 +407,8 @@ describe('HttpTransport security & lifecycle', () => {
 	});
 
 	it('rejects requests with disallowed Host header with 403', async () => {
-		const transport = new HttpTransport(19490, 'secret-token-123');
+		const transport = createHandlerTransport('secret-token-123', mockMcpServer);
 		activeTransports.push(transport);
-		await transport.start(mockMcpServer);
 
 		const allowedRes = await dispatchRequest(transport, {
 			method: 'POST',

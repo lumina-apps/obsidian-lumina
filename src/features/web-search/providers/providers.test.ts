@@ -427,3 +427,44 @@ describe('exa includeRawContent option', () => {
 		expect(results[0].rawContent).toBe('Full Exa Text');
 	});
 });
+
+describe('tavily & brave custom baseUrl override', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mockRequestUrl.mockReset();
+	});
+
+	it('Tavily는 커스텀 baseUrl로 요청하고 잘못된 스킴을 거부한다', async () => {
+		respond({
+			results: [{ title: 'T', url: 'https://t.example', content: 'tc' }],
+		});
+		const results = await createTavilyProvider({
+			type: 'tavily',
+			apiKey: 'tav-k',
+			baseUrl: ' http://127.0.0.1:4100/ ',
+		}).search('q', 2);
+		expect(results).toHaveLength(1);
+		expect(lastCall().url).toBe('http://127.0.0.1:4100/search');
+		expect(() => createTavilyProvider({ type: 'tavily', apiKey: 'tav-k', baseUrl: 'javascript:alert(1)' })).toThrow(
+			'Tavily base URL must use http:// or https://.',
+		);
+	});
+
+	it('Brave는 커스텀 baseUrl로 요청하고 잘못된 스킴을 거부한다', async () => {
+		respond({
+			grounding: {
+				generic: [{ title: 'B', url: 'https://b.example', snippets: ['bc'] }],
+			},
+		});
+		const results = await createBraveProvider({
+			type: 'brave',
+			apiKey: 'brv-k',
+			baseUrl: ' http://127.0.0.1:4200/ ',
+		}).search('q', 2);
+		expect(results).toHaveLength(1);
+		expect(lastCall().url).toContain('http://127.0.0.1:4200/res/v1/llm/context?q=q');
+		expect(() => createBraveProvider({ type: 'brave', apiKey: 'brv-k', baseUrl: 'file:///etc/passwd' })).toThrow(
+			'Brave base URL must use http:// or https://.',
+		);
+	});
+});

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
 import { physicalClick, physicalClickByFinder } from './click-helpers.mjs';
 
 function createMockInput() {
@@ -275,4 +276,99 @@ test('physicalClickByFinder dismisses Obsidian notice and retries once when occl
 	assert.equal(noticeDismissed, true);
 	assert.equal(evaluated.length, 3);
 	assert.deepEqual(input.clicks, [{ x: 220, y: 55 }]);
+});
+
+test('physicalClick evaluates occlusion accurately against self, descendant, ancestor, and unrelated overlay', async () => {
+	function makeDomClient(resolveTopEl) {
+		const ancestor = {
+			tagName: 'DIV',
+			id: 'clip-wrapper',
+			className: 'overflow-clip',
+			contains(node) {
+				return node === ancestor || node === target || node === child;
+			},
+			closest: () => null,
+		};
+		const child = {
+			tagName: 'SVG',
+			id: '',
+			className: 'lucide-icon',
+			contains(node) {
+				return node === child;
+			},
+			closest: () => null,
+		};
+		const overlay = {
+			tagName: 'DIV',
+			id: '',
+			className: 'backdrop-overlay',
+			contains(node) {
+				return node === overlay;
+			},
+			closest: () => null,
+		};
+		const target = {
+			tagName: 'BUTTON',
+			id: 'target-btn',
+			className: 'mod-cta',
+			disabled: false,
+			scrollIntoView() {},
+			getBoundingClientRect() {
+				return { left: 100, top: 200, width: 80, height: 32 };
+			},
+			getAttribute() {
+				return null;
+			},
+			contains(node) {
+				return node === target || node === child;
+			},
+			closest: () => null,
+		};
+
+		const nodes = { target, child, ancestor, overlay };
+		return {
+			async evaluate(expr) {
+				const sandbox = {
+					window: { innerWidth: 1280, innerHeight: 800 },
+					document: {
+						querySelector: () => target,
+						elementFromPoint: () => resolveTopEl(nodes),
+					},
+					getComputedStyle: () => ({
+						visibility: 'visible',
+						display: 'block',
+						pointerEvents: 'auto',
+						zIndex: '10',
+					}),
+				};
+				return vm.runInNewContext(expr, sandbox);
+			},
+		};
+	}
+
+	// 1. 자기 자신(topEl === el) -> 성공
+	const inputSelf = createMockInput();
+	await physicalClick(makeDomClient((n) => n.target), inputSelf, '#target-btn');
+	assert.deepEqual(inputSelf.clicks, [{ x: 140, y: 216 }]);
+
+	// 2. 자식 요소(el.contains(topEl)) -> 성공
+	const inputChild = createMockInput();
+	await physicalClick(makeDomClient((n) => n.child), inputChild, '#target-btn');
+	assert.deepEqual(inputChild.clicks, [{ x: 140, y: 216 }]);
+
+	// 3. 조상 요소(topEl.contains(el), 예: overflow: hidden 클리핑/오버레이) -> 가림 에러
+	const inputAncestor = createMockInput();
+	await assert.rejects(
+		() => physicalClick(makeDomClient((n) => n.ancestor), inputAncestor, '#target-btn'),
+		/가려져 있습니다: #target-btn \(occluded by div#clip-wrapper\.overflow-clip \[z-index=10\]\)/,
+	);
+	assert.equal(inputAncestor.clicks.length, 0);
+
+	// 4. 무관한 형제/오버레이 요소 -> 가림 에러
+	const inputOverlay = createMockInput();
+	await assert.rejects(
+		() => physicalClick(makeDomClient((n) => n.overlay), inputOverlay, '#target-btn'),
+		/가려져 있습니다: #target-btn \(occluded by div\.backdrop-overlay \[z-index=10\]\)/,
+	);
+	assert.equal(inputOverlay.clicks.length, 0);
 });

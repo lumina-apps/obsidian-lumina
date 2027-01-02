@@ -37,6 +37,85 @@ function createView(leaf: WorkspaceLeaf, plugin: LuminaPlugin): VoiceStudioView 
 	return view;
 }
 
+/**
+ * VoiceStudioView 테스트용 모의 VoiceNoteManager를 생성합니다.
+ */
+function createMockVoiceManager(overrides: Record<string, unknown> = {}) {
+	return {
+		cancelRecording: vi.fn(),
+		syncStudioVisibility: vi.fn(),
+		syncInitialStudioPreferences: vi.fn(),
+		setStudioMemo: vi.fn(),
+		setCaptionsEnabled: vi.fn(),
+		setTemplateId: vi.fn(),
+		startRecording: vi.fn(),
+		pauseRecording: vi.fn(),
+		resumeRecording: vi.fn(),
+		stopAndProcess: vi.fn(),
+		openAudioFilePicker: vi.fn(),
+		transcribeVaultFile: vi.fn(),
+		transcribeUploadedFile: vi.fn(),
+		saveStudioDraft: vi.fn(),
+		discardStudioDraft: vi.fn(),
+		dismissError: vi.fn(),
+		dismissPendingBanner: vi.fn(),
+		recoverUnfinishedSession: vi.fn(),
+		saveUnfinishedSessionOnly: vi.fn(),
+		discardUnfinishedSession: vi.fn(),
+		processAllPendingItems: vi.fn(),
+		processPendingItem: vi.fn(),
+		reprocessWithTemplate: vi.fn(),
+		replaceWithRawTranscriptOnly: vi.fn(),
+		applyReview: vi.fn(),
+		undoReview: vi.fn(),
+		dismissWikiLinkHint: vi.fn(),
+		openProUpgradeForFreeLimit: vi.fn(),
+		openProUpgradeForWikiLinkHint: vi.fn(),
+		isCustomTemplateFilePath: vi.fn().mockReturnValue(false),
+		...overrides,
+	};
+}
+
+/**
+ * VoiceStudioView 테스트용 모의 LuminaPlugin을 생성합니다.
+ */
+function createMockVoicePlugin(options: {
+	leaf: WorkspaceLeaf;
+	manager?: Record<string, unknown> | null;
+	settings?: LuminaPlugin['settings'];
+	saveSettings?: ReturnType<typeof vi.fn>;
+	configDir?: string;
+	appOverrides?: Record<string, unknown>;
+	vaultOverrides?: Record<string, unknown>;
+	workspaceOverrides?: Record<string, unknown>;
+	ensureVoiceNoteManager?: ReturnType<typeof vi.fn>;
+}): LuminaPlugin {
+	const manager = options.manager === undefined ? createMockVoiceManager() : options.manager;
+	return {
+		manifest: { id: 'lumina' },
+		settings: options.settings ?? (JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings']),
+		...(options.saveSettings ? { saveSettings: options.saveSettings } : {}),
+		app: {
+			vault: {
+				configDir: options.configDir ?? '.obsidian',
+				getFiles: () => [],
+				getMarkdownFiles: () => [],
+				getAllLoadedFiles: () => [],
+				getAbstractFileByPath: () => null,
+				adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
+				...options.vaultOverrides,
+			},
+			workspace: {
+				getLeavesOfType: vi.fn(() => [options.leaf]),
+				...options.workspaceOverrides,
+			},
+			...options.appOverrides,
+		},
+		voiceNoteManager: manager,
+		ensureVoiceNoteManager: options.ensureVoiceNoteManager ?? vi.fn().mockResolvedValue(manager),
+	} as unknown as LuminaPlugin;
+}
+
 describe('VoiceStudioView', () => {
 	beforeEach(() => {
 		settingsStore.set(null);
@@ -89,48 +168,16 @@ describe('VoiceStudioView', () => {
 		const { leaf } = createMockLeaf();
 		const cancelRecording = vi.fn();
 		const syncStudioVisibility = vi.fn();
-		const mockManager = {
+		const mockManager = createMockVoiceManager({
 			cancelRecording,
 			syncStudioVisibility,
-			setStudioMemo: vi.fn(),
-			setCaptionsEnabled: vi.fn(),
-			setTemplateId: vi.fn(),
-			startRecording: vi.fn(),
-			pauseRecording: vi.fn(),
-			resumeRecording: vi.fn(),
-			stopAndProcess: vi.fn(),
-			openAudioFilePicker: vi.fn(),
-			transcribeVaultFile: vi.fn(),
-			transcribeUploadedFile: vi.fn(),
-			saveStudioDraft: vi.fn(),
-			discardStudioDraft: vi.fn(),
-			dismissError: vi.fn(),
-			dismissPendingBanner: vi.fn(),
-			recoverUnfinishedSession: vi.fn(),
-			saveUnfinishedSessionOnly: vi.fn(),
-			discardUnfinishedSession: vi.fn(),
-			processAllPendingItems: vi.fn(),
-			processPendingItem: vi.fn(),
-		};
+		});
 
-		const plugin = {
-			manifest: { id: 'lumina' },
-			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
-			app: {
-				vault: {
-					configDir: '',
-					getFiles: () => [],
-					getMarkdownFiles: () => [],
-					getAbstractFileByPath: () => null,
-					adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
-				},
-				workspace: {
-					getLeavesOfType: vi.fn(() => [leaf]),
-				},
-			},
-			voiceNoteManager: mockManager,
-			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
-		} as unknown as LuminaPlugin;
+		const plugin = createMockVoicePlugin({
+			leaf,
+			manager: mockManager,
+			configDir: '',
+		});
 
 		patchVoiceState({ status: 'recording', sessionMode: 'studio-draft' });
 		const view = createView(leaf, plugin);
@@ -145,29 +192,7 @@ describe('VoiceStudioView', () => {
 
 	it('저장 경로 미리보기가 노트 경로와 오디오 경로를 별도 행으로 모두 표시한다', async () => {
 		const { leaf } = createMockLeaf();
-		const mockManager = {
-			cancelRecording: vi.fn(),
-			syncStudioVisibility: vi.fn(),
-			setStudioMemo: vi.fn(),
-			setCaptionsEnabled: vi.fn(),
-			setTemplateId: vi.fn(),
-			startRecording: vi.fn(),
-			pauseRecording: vi.fn(),
-			resumeRecording: vi.fn(),
-			stopAndProcess: vi.fn(),
-			openAudioFilePicker: vi.fn(),
-			transcribeVaultFile: vi.fn(),
-			transcribeUploadedFile: vi.fn(),
-			saveStudioDraft: vi.fn(),
-			discardStudioDraft: vi.fn(),
-			dismissError: vi.fn(),
-			dismissPendingBanner: vi.fn(),
-			recoverUnfinishedSession: vi.fn(),
-			saveUnfinishedSessionOnly: vi.fn(),
-			discardUnfinishedSession: vi.fn(),
-			processAllPendingItems: vi.fn(),
-			processPendingItem: vi.fn(),
-		};
+		const mockManager = createMockVoiceManager();
 
 		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
 		settings.voiceNote = {
@@ -177,25 +202,12 @@ describe('VoiceStudioView', () => {
 			audioFolder: 'Attachments/Voice/Archive',
 		};
 
-		const plugin = {
-			manifest: { id: 'lumina' },
+		const plugin = createMockVoicePlugin({
+			leaf,
+			manager: mockManager,
 			settings,
-			app: {
-				vault: {
-					configDir: '',
-					getFiles: () => [],
-					getMarkdownFiles: () => [],
-					getAllLoadedFiles: () => [],
-					getAbstractFileByPath: () => null,
-					adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
-				},
-				workspace: {
-					getLeavesOfType: vi.fn(() => [leaf]),
-				},
-			},
-			voiceNoteManager: mockManager,
-			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
-		} as unknown as LuminaPlugin;
+			configDir: '',
+		});
 
 		patchVoiceState({
 			status: 'idle',
@@ -217,49 +229,13 @@ describe('VoiceStudioView', () => {
 	it('미저장 초안 검토 화면의 삭제 버튼은 삭제 -> 정말 삭제 2단계 확인 후 discardStudioDraft를 호출한다', async () => {
 		const { leaf } = createMockLeaf();
 		const discardStudioDraft = vi.fn().mockResolvedValue(undefined);
-		const mockManager = {
-			cancelRecording: vi.fn(),
-			syncStudioVisibility: vi.fn(),
-			setStudioMemo: vi.fn(),
-			setCaptionsEnabled: vi.fn(),
-			setTemplateId: vi.fn(),
-			startRecording: vi.fn(),
-			pauseRecording: vi.fn(),
-			resumeRecording: vi.fn(),
-			stopAndProcess: vi.fn(),
-			openAudioFilePicker: vi.fn(),
-			transcribeVaultFile: vi.fn(),
-			transcribeUploadedFile: vi.fn(),
-			saveStudioDraft: vi.fn(),
-			discardStudioDraft,
-			dismissError: vi.fn(),
-			dismissPendingBanner: vi.fn(),
-			recoverUnfinishedSession: vi.fn(),
-			saveUnfinishedSessionOnly: vi.fn(),
-			discardUnfinishedSession: vi.fn(),
-			processAllPendingItems: vi.fn(),
-			processPendingItem: vi.fn(),
-		};
+		const mockManager = createMockVoiceManager({ discardStudioDraft });
 
-		const plugin = {
-			manifest: { id: 'lumina' },
-			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
-			app: {
-				vault: {
-					configDir: '',
-					getFiles: () => [],
-					getMarkdownFiles: () => [],
-					getAllLoadedFiles: () => [],
-					getAbstractFileByPath: () => null,
-					adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
-				},
-				workspace: {
-					getLeavesOfType: vi.fn(() => [leaf]),
-				},
-			},
-			voiceNoteManager: mockManager,
-			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
-		} as unknown as LuminaPlugin;
+		const plugin = createMockVoicePlugin({
+			leaf,
+			manager: mockManager,
+			configDir: '',
+		});
 
 		patchVoiceState({
 			status: 'review',
@@ -303,49 +279,13 @@ describe('VoiceStudioView', () => {
 	it('녹음 중 실시간 자막 토글은 우측 자막 카드 헤더에 배치되며 토글 시 manager.setCaptionsEnabled를 호출한다', async () => {
 		const { leaf } = createMockLeaf();
 		const setCaptionsEnabled = vi.fn();
-		const mockManager = {
-			cancelRecording: vi.fn(),
-			syncStudioVisibility: vi.fn(),
-			setStudioMemo: vi.fn(),
-			setCaptionsEnabled,
-			setTemplateId: vi.fn(),
-			startRecording: vi.fn(),
-			pauseRecording: vi.fn(),
-			resumeRecording: vi.fn(),
-			stopAndProcess: vi.fn(),
-			openAudioFilePicker: vi.fn(),
-			transcribeVaultFile: vi.fn(),
-			transcribeUploadedFile: vi.fn(),
-			saveStudioDraft: vi.fn(),
-			discardStudioDraft: vi.fn(),
-			dismissError: vi.fn(),
-			dismissPendingBanner: vi.fn(),
-			recoverUnfinishedSession: vi.fn(),
-			saveUnfinishedSessionOnly: vi.fn(),
-			discardUnfinishedSession: vi.fn(),
-			processAllPendingItems: vi.fn(),
-			processPendingItem: vi.fn(),
-		};
+		const mockManager = createMockVoiceManager({ setCaptionsEnabled });
 
-		const plugin = {
-			manifest: { id: 'lumina' },
-			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
-			app: {
-				vault: {
-					configDir: '',
-					getFiles: () => [],
-					getMarkdownFiles: () => [],
-					getAllLoadedFiles: () => [],
-					getAbstractFileByPath: () => null,
-					adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
-				},
-				workspace: {
-					getLeavesOfType: vi.fn(() => [leaf]),
-				},
-			},
-			voiceNoteManager: mockManager,
-			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
-		} as unknown as LuminaPlugin;
+		const plugin = createMockVoicePlugin({
+			leaf,
+			manager: mockManager,
+			configDir: '',
+		});
 
 		patchVoiceState({
 			status: 'recording',
@@ -381,54 +321,22 @@ describe('VoiceStudioView', () => {
 	it('새 노트 저장 폴더는 BatchFolderSelect로 볼트 폴더를 선택·초기화·직접입력할 수 있고 설정과 경로 미리보기에 반영된다', async () => {
 		const { leaf } = createMockLeaf();
 		const saveSettings = vi.fn().mockResolvedValue(undefined);
-		const mockManager = {
-			cancelRecording: vi.fn(),
-			syncStudioVisibility: vi.fn(),
-			setStudioMemo: vi.fn(),
-			setCaptionsEnabled: vi.fn(),
-			setTemplateId: vi.fn(),
-			startRecording: vi.fn(),
-			pauseRecording: vi.fn(),
-			resumeRecording: vi.fn(),
-			stopAndProcess: vi.fn(),
-			openAudioFilePicker: vi.fn(),
-			transcribeVaultFile: vi.fn(),
-			transcribeUploadedFile: vi.fn(),
-			saveStudioDraft: vi.fn(),
-			discardStudioDraft: vi.fn(),
-			dismissError: vi.fn(),
-			dismissPendingBanner: vi.fn(),
-			recoverUnfinishedSession: vi.fn(),
-			saveUnfinishedSessionOnly: vi.fn(),
-			discardUnfinishedSession: vi.fn(),
-			processAllPendingItems: vi.fn(),
-			processPendingItem: vi.fn(),
-		};
+		const mockManager = createMockVoiceManager();
 
 		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
-		const plugin = {
-			manifest: { id: 'lumina' },
+		const plugin = createMockVoicePlugin({
+			leaf,
+			manager: mockManager,
 			settings,
 			saveSettings,
-			app: {
-				vault: {
-					configDir: '',
-					getFiles: () => [],
-					getMarkdownFiles: () => [],
-					getAllLoadedFiles: () => [
-						{ path: 'Inbox/Voice', children: [] },
-						{ path: 'Projects/Meetings', children: [] },
-					],
-					getAbstractFileByPath: () => null,
-					adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
-				},
-				workspace: {
-					getLeavesOfType: vi.fn(() => [leaf]),
-				},
+			configDir: '',
+			vaultOverrides: {
+				getAllLoadedFiles: () => [
+					{ path: 'Inbox/Voice', children: [] },
+					{ path: 'Projects/Meetings', children: [] },
+				],
 			},
-			voiceNoteManager: mockManager,
-			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
-		} as unknown as LuminaPlugin;
+		});
 
 		patchVoiceState({
 			status: 'idle',
@@ -492,63 +400,31 @@ describe('VoiceStudioView', () => {
 		const setTemplateId = vi.fn((tpl: 'clean' | 'meeting' | 'verbatim' | 'daily-journal' | 'custom') => {
 			patchVoiceState({ templateId: tpl });
 		});
-		const mockManager = {
-			cancelRecording: vi.fn(),
-			syncStudioVisibility: vi.fn(),
-			setStudioMemo: vi.fn(),
-			setCaptionsEnabled: vi.fn(),
-			setTemplateId,
-			startRecording: vi.fn(),
-			pauseRecording: vi.fn(),
-			resumeRecording: vi.fn(),
-			stopAndProcess: vi.fn(),
-			openAudioFilePicker: vi.fn(),
-			transcribeVaultFile: vi.fn(),
-			transcribeUploadedFile: vi.fn(),
-			saveStudioDraft: vi.fn(),
-			discardStudioDraft: vi.fn(),
-			dismissError: vi.fn(),
-			dismissPendingBanner: vi.fn(),
-			recoverUnfinishedSession: vi.fn(),
-			saveUnfinishedSessionOnly: vi.fn(),
-			discardUnfinishedSession: vi.fn(),
-			processAllPendingItems: vi.fn(),
-			processPendingItem: vi.fn(),
-		};
+		const mockManager = createMockVoiceManager({ setTemplateId });
 
 		const files = new Map<string, { file: TFile; content: string }>();
 		const openFile = vi.fn().mockResolvedValue(undefined);
 		const getLeaf = vi.fn(() => ({ openFile }));
-		const plugin = {
-			manifest: { id: 'lumina' },
-			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
+		const plugin = createMockVoicePlugin({
+			leaf,
+			manager: mockManager,
 			saveSettings,
-			app: {
-				vault: {
-					configDir: '.obsidian',
-					getFiles: () => Array.from(files.values()).map((x) => x.file),
-					getMarkdownFiles: () => Array.from(files.values()).map((x) => x.file),
-					getAllLoadedFiles: () => [],
-					getAbstractFileByPath: (p: string) => files.get(p)?.file ?? null,
-					read: vi.fn(async (f: TFile) => files.get(f.path)?.content ?? ''),
-					createFolder: vi.fn().mockResolvedValue(undefined),
-					create: vi.fn(async (p: string, content: string) => {
-						const f = new TFile();
-						f.path = p;
-						f.extension = 'md';
-						files.set(p, { file: f, content });
-						return f;
-					}),
-					adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
-				},
-				workspace: {
-					getLeavesOfType: vi.fn(() => [leaf]),
-					getLeaf,
-				},
+			vaultOverrides: {
+				getFiles: () => Array.from(files.values()).map((x) => x.file),
+				getMarkdownFiles: () => Array.from(files.values()).map((x) => x.file),
+				getAbstractFileByPath: (p: string) => files.get(p)?.file ?? null,
+				read: vi.fn(async (f: TFile) => files.get(f.path)?.content ?? ''),
+				createFolder: vi.fn().mockResolvedValue(undefined),
+				create: vi.fn(async (p: string, content: string) => {
+					const f = new TFile();
+					f.path = p;
+					f.extension = 'md';
+					files.set(p, { file: f, content });
+					return f;
+				}),
 			},
-			voiceNoteManager: mockManager,
-			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
-		} as unknown as LuminaPlugin;
+			workspaceOverrides: { getLeaf },
+		});
 
 		patchVoiceState({ status: 'idle', templateId: 'custom' });
 
@@ -626,49 +502,9 @@ describe('VoiceStudioView', () => {
 		setReleasedFeatures(['voice-note']);
 		const { leaf } = createMockLeaf();
 		const setTemplateId = vi.fn();
-		const mockManager = {
-			cancelRecording: vi.fn(),
-			syncStudioVisibility: vi.fn(),
-			setStudioMemo: vi.fn(),
-			setCaptionsEnabled: vi.fn(),
-			setTemplateId,
-			startRecording: vi.fn(),
-			pauseRecording: vi.fn(),
-			resumeRecording: vi.fn(),
-			stopAndProcess: vi.fn(),
-			openAudioFilePicker: vi.fn(),
-			transcribeVaultFile: vi.fn(),
-			transcribeUploadedFile: vi.fn(),
-			saveStudioDraft: vi.fn(),
-			discardStudioDraft: vi.fn(),
-			dismissError: vi.fn(),
-			dismissPendingBanner: vi.fn(),
-			recoverUnfinishedSession: vi.fn(),
-			saveUnfinishedSessionOnly: vi.fn(),
-			discardUnfinishedSession: vi.fn(),
-			processAllPendingItems: vi.fn(),
-			processPendingItem: vi.fn(),
-		};
+		const mockManager = createMockVoiceManager({ setTemplateId });
 
-		const plugin = {
-			manifest: { id: 'lumina' },
-			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
-			app: {
-				vault: {
-					configDir: '.obsidian',
-					getFiles: () => [],
-					getMarkdownFiles: () => [],
-					getAllLoadedFiles: () => [],
-					getAbstractFileByPath: () => null,
-					adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
-				},
-				workspace: {
-					getLeavesOfType: vi.fn(() => [leaf]),
-				},
-			},
-			voiceNoteManager: mockManager,
-			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
-		} as unknown as LuminaPlugin;
+		const plugin = createMockVoicePlugin({ leaf, manager: mockManager });
 
 		patchVoiceState({ status: 'idle', templateId: 'clean' });
 
@@ -737,26 +573,16 @@ describe('VoiceStudioView', () => {
 			openedModal = this;
 		});
 
-		const plugin = {
-			manifest: { id: 'lumina' },
-			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
+		const plugin = createMockVoicePlugin({
+			leaf,
+			manager: mockManager,
 			saveSettings,
-			app: {
-				vault: {
-					configDir: '.obsidian',
-					getFiles: () => [pickedFile],
-					getMarkdownFiles: () => [pickedFile],
-					getAllLoadedFiles: () => [],
-					getAbstractFileByPath: (p: string) => (p === pickedFile.path ? pickedFile : null),
-					adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
-				},
-				workspace: {
-					getLeavesOfType: vi.fn(() => [leaf]),
-				},
+			vaultOverrides: {
+				getFiles: () => [pickedFile],
+				getMarkdownFiles: () => [pickedFile],
+				getAbstractFileByPath: (p: string) => (p === pickedFile.path ? pickedFile : null),
 			},
-			voiceNoteManager: mockManager,
-			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
-		} as unknown as LuminaPlugin;
+		});
 
 		patchVoiceState({
 			status: 'review',
@@ -807,52 +633,16 @@ describe('VoiceStudioView', () => {
 	it('내장 Local Whisper 활성 시 스튜디오에 음성 언어 선택기를 노출하고 프리셋·직접입력은 localWhisperLanguage만 저장하며 클라우드 STT에서는 숨긴다', async () => {
 		const { leaf } = createMockLeaf();
 		const saveSettings = vi.fn().mockResolvedValue(undefined);
-		const mockManager = {
-			cancelRecording: vi.fn(),
-			syncStudioVisibility: vi.fn(),
-			setStudioMemo: vi.fn(),
-			setCaptionsEnabled: vi.fn(),
-			setTemplateId: vi.fn(),
-			startRecording: vi.fn(),
-			pauseRecording: vi.fn(),
-			resumeRecording: vi.fn(),
-			stopAndProcess: vi.fn(),
-			openAudioFilePicker: vi.fn(),
-			transcribeVaultFile: vi.fn(),
-			transcribeUploadedFile: vi.fn(),
-			saveStudioDraft: vi.fn(),
-			discardStudioDraft: vi.fn(),
-			dismissError: vi.fn(),
-			dismissPendingBanner: vi.fn(),
-			recoverUnfinishedSession: vi.fn(),
-			saveUnfinishedSessionOnly: vi.fn(),
-			discardUnfinishedSession: vi.fn(),
-			processAllPendingItems: vi.fn(),
-			processPendingItem: vi.fn(),
-		};
+		const mockManager = createMockVoiceManager();
 
 		// 1) Local Whisper 활성(클라우드 STT 없음) -> 드롭다운 노출 및 프리셋/직접입력 저장 확인
 		const localSettings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
-		const localPlugin = {
-			manifest: { id: 'lumina' },
+		const localPlugin = createMockVoicePlugin({
+			leaf,
+			manager: mockManager,
 			settings: localSettings,
 			saveSettings,
-			app: {
-				vault: {
-					configDir: '.obsidian',
-					getFiles: () => [],
-					getMarkdownFiles: () => [],
-					getAllLoadedFiles: () => [],
-					getAbstractFileByPath: () => null,
-					adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
-				},
-				workspace: {
-					getLeavesOfType: vi.fn(() => [leaf]),
-				},
-			},
-			voiceNoteManager: mockManager,
-			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
-		} as unknown as LuminaPlugin;
+		});
 
 		const view = createView(leaf, localPlugin);
 		document.body.appendChild(view.contentEl);
@@ -935,49 +725,9 @@ describe('VoiceStudioView', () => {
 
 	it('세션 상태(recording/paused/processing/review)에 따라 로컬 언어·템플릿·저장 위치 잠금 정책을 정확히 적용한다', async () => {
 		const { leaf } = createMockLeaf();
-		const mockManager = {
-			cancelRecording: vi.fn(),
-			syncStudioVisibility: vi.fn(),
-			setStudioMemo: vi.fn(),
-			setCaptionsEnabled: vi.fn(),
-			setTemplateId: vi.fn(),
-			startRecording: vi.fn(),
-			pauseRecording: vi.fn(),
-			resumeRecording: vi.fn(),
-			stopAndProcess: vi.fn(),
-			openAudioFilePicker: vi.fn(),
-			transcribeVaultFile: vi.fn(),
-			transcribeUploadedFile: vi.fn(),
-			saveStudioDraft: vi.fn(),
-			discardStudioDraft: vi.fn(),
-			dismissError: vi.fn(),
-			dismissPendingBanner: vi.fn(),
-			recoverUnfinishedSession: vi.fn(),
-			saveUnfinishedSessionOnly: vi.fn(),
-			discardUnfinishedSession: vi.fn(),
-			processAllPendingItems: vi.fn(),
-			processPendingItem: vi.fn(),
-		};
+		const mockManager = createMockVoiceManager();
 
-		const plugin = {
-			manifest: { id: 'lumina' },
-			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
-			app: {
-				vault: {
-					configDir: '.obsidian',
-					getFiles: () => [],
-					getMarkdownFiles: () => [],
-					getAllLoadedFiles: () => [],
-					getAbstractFileByPath: () => null,
-					adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
-				},
-				workspace: {
-					getLeavesOfType: vi.fn(() => [leaf]),
-				},
-			},
-			voiceNoteManager: mockManager,
-			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
-		} as unknown as LuminaPlugin;
+		const plugin = createMockVoicePlugin({ leaf, manager: mockManager });
 
 		const view = createView(leaf, plugin);
 		document.body.appendChild(view.contentEl);
@@ -1099,29 +849,20 @@ describe('VoiceStudioView', () => {
 			[webmFile.path, webmFile],
 			[mdFile.path, mdFile],
 		]);
-		const plugin = {
-			manifest: { id: 'lumina' },
-			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
-			app: {
+		const plugin = createMockVoicePlugin({
+			leaf,
+			manager: mockManager,
+			appOverrides: {
 				dragManager,
-				vault: {
-					configDir: '.obsidian',
-					getFiles: () => [webmFile, mdFile],
-					getMarkdownFiles: () => [mdFile],
-					getAllLoadedFiles: () => [webmFile, mdFile],
-					getAbstractFileByPath: (p: string) => byPath.get(p) ?? null,
-					adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
-				},
-				metadataCache: {
-					getFirstLinkpathDest: () => null,
-				},
-				workspace: {
-					getLeavesOfType: vi.fn(() => [leaf]),
-				},
+				metadataCache: { getFirstLinkpathDest: () => null },
 			},
-			voiceNoteManager: mockManager,
-			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
-		} as unknown as LuminaPlugin;
+			vaultOverrides: {
+				getFiles: () => [webmFile, mdFile],
+				getMarkdownFiles: () => [mdFile],
+				getAllLoadedFiles: () => [webmFile, mdFile],
+				getAbstractFileByPath: (p: string) => byPath.get(p) ?? null,
+			},
+		});
 
 		const view = createView(leaf, plugin);
 		document.body.appendChild(view.contentEl);
@@ -1203,27 +944,12 @@ describe('VoiceStudioView', () => {
 		);
 		const onSpy = vi.fn();
 		const offrefSpy = vi.fn();
-		const plugin = {
-			manifest: { id: 'lumina' },
-			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
-			app: {
-				vault: {
-					configDir: '.obsidian',
-					on: onSpy,
-					offref: offrefSpy,
-					getFiles: () => [],
-					getMarkdownFiles: () => [],
-					getAllLoadedFiles: () => [],
-					getAbstractFileByPath: () => null,
-					adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
-				},
-				workspace: {
-					getLeavesOfType: vi.fn(() => [leaf]),
-				},
-			},
-			voiceNoteManager: null,
+		const plugin = createMockVoicePlugin({
+			leaf,
+			manager: null,
+			vaultOverrides: { on: onSpy, offref: offrefSpy },
 			ensureVoiceNoteManager,
-		} as unknown as LuminaPlugin;
+		});
 
 		const view = createView(leaf, plugin);
 		const openPromise = view.onOpen();
@@ -1287,58 +1013,19 @@ describe('VoiceStudioView', () => {
 	it('onOpen은 syncInitialStudioPreferences를 마운트 전에 호출하고, 볼트 오디오 초안 중복 플레이어 및 무료 verbatim 원문만 남기기 버튼을 숨긴다', async () => {
 		const { leaf } = createMockLeaf();
 		const syncInitialStudioPreferences = vi.fn();
-		const mockManager = {
-			cancelRecording: vi.fn(),
-			syncStudioVisibility: vi.fn(),
-			syncInitialStudioPreferences,
-			setStudioMemo: vi.fn(),
-			setCaptionsEnabled: vi.fn(),
-			setTemplateId: vi.fn(),
-			startRecording: vi.fn(),
-			pauseRecording: vi.fn(),
-			resumeRecording: vi.fn(),
-			stopAndProcess: vi.fn(),
-			openAudioFilePicker: vi.fn(),
-			transcribeVaultFile: vi.fn(),
-			transcribeUploadedFile: vi.fn(),
-			saveStudioDraft: vi.fn(),
-			discardStudioDraft: vi.fn(),
-			dismissError: vi.fn(),
-			dismissPendingBanner: vi.fn(),
-			recoverUnfinishedSession: vi.fn(),
-			saveUnfinishedSessionOnly: vi.fn(),
-			discardUnfinishedSession: vi.fn(),
-			processAllPendingItems: vi.fn(),
-			processPendingItem: vi.fn(),
-			replaceWithRawTranscriptOnly: vi.fn(),
-			applyReview: vi.fn(),
-			undoReview: vi.fn(),
-			reprocessWithTemplate: vi.fn(),
-		};
+		const mockManager = createMockVoiceManager({ syncInitialStudioPreferences });
 
-		const plugin = {
-			manifest: { id: 'lumina' },
-			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
-			app: {
-				vault: {
-					configDir: '.obsidian',
-					getFiles: () => [],
-					getMarkdownFiles: () => [],
-					getAllLoadedFiles: () => [],
-					getAbstractFileByPath: () => null,
-					adapter: {
-						exists: vi.fn().mockResolvedValue(false),
-						read: vi.fn().mockResolvedValue(''),
-						getResourcePath: vi.fn((p: string) => `app://vault/${p}`),
-					},
-				},
-				workspace: {
-					getLeavesOfType: vi.fn(() => [leaf]),
+		const plugin = createMockVoicePlugin({
+			leaf,
+			manager: mockManager,
+			vaultOverrides: {
+				adapter: {
+					exists: vi.fn().mockResolvedValue(false),
+					read: vi.fn().mockResolvedValue(''),
+					getResourcePath: vi.fn((p: string) => `app://vault/${p}`),
 				},
 			},
-			voiceNoteManager: mockManager,
-			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
-		} as unknown as LuminaPlugin;
+		});
 
 		const view = createView(leaf, plugin);
 		document.body.appendChild(view.contentEl);
@@ -1421,55 +1108,13 @@ describe('VoiceStudioView', () => {
 	it('quick-insert 녹음 중 좌측 저장 대상 UI를 잠그고 실제 대상 경로를 표시하며 일반 텍스트 dragover 하이라이트를 막는다', async () => {
 		const { leaf } = createMockLeaf();
 		const saveUnfinishedSessionOnly = vi.fn().mockResolvedValue(undefined);
-		const mockManager = {
-			cancelRecording: vi.fn(),
-			syncStudioVisibility: vi.fn(),
-			syncInitialStudioPreferences: vi.fn(),
-			setStudioMemo: vi.fn(),
-			setCaptionsEnabled: vi.fn(),
-			setTemplateId: vi.fn(),
-			startRecording: vi.fn(),
-			pauseRecording: vi.fn(),
-			resumeRecording: vi.fn(),
-			stopAndProcess: vi.fn(),
-			openAudioFilePicker: vi.fn(),
-			transcribeVaultFile: vi.fn(),
-			transcribeUploadedFile: vi.fn(),
-			saveStudioDraft: vi.fn(),
-			discardStudioDraft: vi.fn(),
-			dismissError: vi.fn(),
-			dismissPendingBanner: vi.fn(),
-			recoverUnfinishedSession: vi.fn(),
-			saveUnfinishedSessionOnly,
-			discardUnfinishedSession: vi.fn(),
-			processAllPendingItems: vi.fn(),
-			processPendingItem: vi.fn(),
-			replaceWithRawTranscriptOnly: vi.fn(),
-			applyReview: vi.fn(),
-			undoReview: vi.fn(),
-			reprocessWithTemplate: vi.fn(),
-		};
+		const mockManager = createMockVoiceManager({ saveUnfinishedSessionOnly });
 
-		const plugin = {
-			manifest: { id: 'lumina' },
-			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
-			app: {
-				dragManager: { draggable: null },
-				vault: {
-					configDir: '.obsidian',
-					getFiles: () => [],
-					getMarkdownFiles: () => [],
-					getAllLoadedFiles: () => [],
-					getAbstractFileByPath: () => null,
-					adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
-				},
-				workspace: {
-					getLeavesOfType: vi.fn(() => [leaf]),
-				},
-			},
-			voiceNoteManager: mockManager,
-			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
-		} as unknown as LuminaPlugin;
+		const plugin = createMockVoicePlugin({
+			leaf,
+			manager: mockManager,
+			appOverrides: { dragManager: { draggable: null } },
+		});
 
 		const view = createView(leaf, plugin);
 		document.body.appendChild(view.contentEl);
@@ -1754,58 +1399,22 @@ describe('VoiceStudioView', () => {
 		settingsStore.set(settings);
 
 		const leaf = { view: { containerEl: document.createElement('div') } } as unknown as WorkspaceLeaf;
-		const mockManager = {
-			syncStudioVisibility: vi.fn(),
-			syncInitialStudioPreferences: vi.fn(),
+		const mockManager = createMockVoiceManager({
 			setTemplateId: vi.fn((templateId) => patchVoiceState({ templateId })),
-			setCaptionsEnabled: vi.fn(),
-			setStudioMemo: vi.fn(),
-			startRecording: vi.fn(),
-			stopAndProcess: vi.fn(),
-			pauseRecording: vi.fn(),
-			resumeRecording: vi.fn(),
-			cancelRecording: vi.fn(),
-			openAudioFilePicker: vi.fn(),
-			transcribeVaultFile: vi.fn(),
-			transcribeUploadedFile: vi.fn(),
-			saveStudioDraft: vi.fn(),
-			discardStudioDraft: vi.fn(),
-			reprocessWithTemplate: vi.fn(),
-			replaceWithRawTranscriptOnly: vi.fn(),
-			applyReview: vi.fn(),
-			undoReview: vi.fn(),
-			dismissError: vi.fn(),
-			dismissPendingBanner: vi.fn(),
-			recoverUnfinishedSession: vi.fn(),
-			saveUnfinishedSessionOnly: vi.fn(),
-			discardUnfinishedSession: vi.fn(),
-			processAllPendingItems: vi.fn(),
-			processPendingItem: vi.fn(),
-			openProUpgradeForFreeLimit: vi.fn(),
-			openProUpgradeForWikiLinkHint: vi.fn(),
-			dismissWikiLinkHint: vi.fn(),
-		};
+		});
 
-		const plugin = {
+		const plugin = createMockVoicePlugin({
+			leaf,
+			manager: mockManager,
 			settings,
 			saveSettings: vi.fn().mockResolvedValue(undefined),
-			manifest: { id: 'lumina' },
-			app: {
-				vault: {
-					configDir: '.obsidian',
-					getAllLoadedFiles: vi.fn(() => [tplFile]),
-					getMarkdownFiles: vi.fn(() => [tplFile]),
-					getAbstractFileByPath: vi.fn((p: string) => (p === tplPath ? tplFile : null)),
-					read: vi.fn().mockResolvedValue('{{audio}}\n## 요약\n{{summary}}'),
-					adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
-				},
-				workspace: {
-					getLeavesOfType: vi.fn(() => [leaf]),
-				},
+			vaultOverrides: {
+				getAllLoadedFiles: vi.fn(() => [tplFile]),
+				getMarkdownFiles: vi.fn(() => [tplFile]),
+				getAbstractFileByPath: vi.fn((p: string) => (p === tplPath ? tplFile : null)),
+				read: vi.fn().mockResolvedValue('{{audio}}\n## 요약\n{{summary}}'),
 			},
-			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
-			voiceNoteManager: mockManager,
-		} as unknown as LuminaPlugin;
+		});
 
 		// 직전에 커스텀 템플릿 파일이 열려있던 상황 시뮬레이션
 		patchVoiceState({
@@ -1874,59 +1483,23 @@ describe('VoiceStudioView', () => {
 		const modifySpy = vi.fn(async (_f: TFile, next: string) => {
 			diskContent = next;
 		});
-		const mockManager = {
-			syncStudioVisibility: vi.fn(),
-			syncInitialStudioPreferences: vi.fn(),
+		const mockManager = createMockVoiceManager({
 			setTemplateId: vi.fn((templateId) => patchVoiceState({ templateId })),
-			setCaptionsEnabled: vi.fn(),
-			setStudioMemo: vi.fn(),
-			startRecording: vi.fn(),
-			stopAndProcess: vi.fn(),
-			pauseRecording: vi.fn(),
-			resumeRecording: vi.fn(),
-			cancelRecording: vi.fn(),
-			openAudioFilePicker: vi.fn(),
-			transcribeVaultFile: vi.fn(),
-			transcribeUploadedFile: vi.fn(),
-			saveStudioDraft: vi.fn(),
-			discardStudioDraft: vi.fn(),
-			reprocessWithTemplate: vi.fn(),
-			replaceWithRawTranscriptOnly: vi.fn(),
-			applyReview: vi.fn(),
-			undoReview: vi.fn(),
-			dismissError: vi.fn(),
-			dismissPendingBanner: vi.fn(),
-			recoverUnfinishedSession: vi.fn(),
-			saveUnfinishedSessionOnly: vi.fn(),
-			discardUnfinishedSession: vi.fn(),
-			processAllPendingItems: vi.fn(),
-			processPendingItem: vi.fn(),
-			openProUpgradeForFreeLimit: vi.fn(),
-			openProUpgradeForWikiLinkHint: vi.fn(),
-			dismissWikiLinkHint: vi.fn(),
-		};
+		});
 
-		const plugin = {
+		const plugin = createMockVoicePlugin({
+			leaf,
+			manager: mockManager,
 			settings,
 			saveSettings: vi.fn().mockResolvedValue(undefined),
-			manifest: { id: 'lumina' },
-			app: {
-				vault: {
-					configDir: '.obsidian',
-					getAllLoadedFiles: vi.fn(() => [tplFile]),
-					getMarkdownFiles: vi.fn(() => [tplFile]),
-					getAbstractFileByPath: vi.fn((p: string) => (p === tplPath ? tplFile : null)),
-					read: vi.fn(async () => diskContent),
-					modify: modifySpy,
-					adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
-				},
-				workspace: {
-					getLeavesOfType: vi.fn(() => [leaf]),
-				},
+			vaultOverrides: {
+				getAllLoadedFiles: vi.fn(() => [tplFile]),
+				getMarkdownFiles: vi.fn(() => [tplFile]),
+				getAbstractFileByPath: vi.fn((p: string) => (p === tplPath ? tplFile : null)),
+				read: vi.fn(async () => diskContent),
+				modify: modifySpy,
 			},
-			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
-			voiceNoteManager: mockManager,
-		} as unknown as LuminaPlugin;
+		});
 
 		patchVoiceState({
 			status: 'idle',
@@ -2024,29 +1597,7 @@ describe('VoiceStudioView', () => {
 	it('기존 노트에 추가 모드에서 대상 노트 미선택 시 좌측 선택기를 시각적으로 구분하고, 저장 클릭 시 빨간 에러 강조 및 포커스로 안내한다', async () => {
 		const { leaf } = createMockLeaf();
 		const saveStudioDraft = vi.fn().mockResolvedValue(true);
-		const mockManager = {
-			cancelRecording: vi.fn(),
-			syncStudioVisibility: vi.fn(),
-			setStudioMemo: vi.fn(),
-			setCaptionsEnabled: vi.fn(),
-			setTemplateId: vi.fn(),
-			startRecording: vi.fn(),
-			pauseRecording: vi.fn(),
-			resumeRecording: vi.fn(),
-			stopAndProcess: vi.fn(),
-			openAudioFilePicker: vi.fn(),
-			transcribeVaultFile: vi.fn(),
-			transcribeUploadedFile: vi.fn(),
-			saveStudioDraft,
-			discardStudioDraft: vi.fn(),
-			dismissError: vi.fn(),
-			dismissPendingBanner: vi.fn(),
-			recoverUnfinishedSession: vi.fn(),
-			saveUnfinishedSessionOnly: vi.fn(),
-			discardUnfinishedSession: vi.fn(),
-			processAllPendingItems: vi.fn(),
-			processPendingItem: vi.fn(),
-		};
+		const mockManager = createMockVoiceManager({ saveStudioDraft });
 
 		const existingFile = new TFile();
 		existingFile.path = 'Notes/Meeting.md';
@@ -2059,25 +1610,16 @@ describe('VoiceStudioView', () => {
 			openedModal = this;
 		});
 
-		const plugin = {
-			manifest: { id: 'lumina' },
-			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
-			app: {
-				vault: {
-					configDir: '.obsidian',
-					getFiles: () => [existingFile],
-					getMarkdownFiles: () => [existingFile],
-					getAllLoadedFiles: () => [existingFile],
-					getAbstractFileByPath: (p: string) => (p === existingFile.path ? existingFile : null),
-					adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
-				},
-				workspace: {
-					getLeavesOfType: vi.fn(() => [leaf]),
-				},
+		const plugin = createMockVoicePlugin({
+			leaf,
+			manager: mockManager,
+			vaultOverrides: {
+				getFiles: () => [existingFile],
+				getMarkdownFiles: () => [existingFile],
+				getAllLoadedFiles: () => [existingFile],
+				getAbstractFileByPath: (p: string) => (p === existingFile.path ? existingFile : null),
 			},
-			voiceNoteManager: mockManager,
-			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
-		} as unknown as LuminaPlugin;
+		});
 
 		patchVoiceState({
 			status: 'review',
@@ -2163,49 +1705,11 @@ describe('VoiceStudioView', () => {
 			.mockReturnValue('blob:voice-draft-edit-test');
 		const revokeObjectUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
 
-		const mockManager = {
-			cancelRecording: vi.fn(),
-			syncStudioVisibility: vi.fn(),
-			setStudioMemo: vi.fn(),
-			setCaptionsEnabled: vi.fn(),
-			setTemplateId: vi.fn(),
-			startRecording: vi.fn(),
-			pauseRecording: vi.fn(),
-			resumeRecording: vi.fn(),
-			stopAndProcess: vi.fn(),
-			openAudioFilePicker: vi.fn(),
-			transcribeVaultFile: vi.fn(),
-			transcribeUploadedFile: vi.fn(),
+		const mockManager = createMockVoiceManager({
 			saveStudioDraft: vi.fn().mockResolvedValue(true),
-			discardStudioDraft: vi.fn(),
-			dismissError: vi.fn(),
-			dismissPendingBanner: vi.fn(),
-			recoverUnfinishedSession: vi.fn(),
-			saveUnfinishedSessionOnly: vi.fn(),
-			discardUnfinishedSession: vi.fn(),
-			processAllPendingItems: vi.fn(),
-			processPendingItem: vi.fn(),
-		};
+		});
 
-		const plugin = {
-			manifest: { id: 'lumina' },
-			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
-			app: {
-				vault: {
-					configDir: '.obsidian',
-					getFiles: () => [],
-					getMarkdownFiles: () => [],
-					getAllLoadedFiles: () => [],
-					getAbstractFileByPath: () => null,
-					adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
-				},
-				workspace: {
-					getLeavesOfType: vi.fn(() => [leaf]),
-				},
-			},
-			voiceNoteManager: mockManager,
-			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
-		} as unknown as LuminaPlugin;
+		const plugin = createMockVoicePlugin({ leaf, manager: mockManager });
 
 		const audioBlob = new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/webm' });
 		patchVoiceState({
@@ -2292,53 +1796,25 @@ describe('VoiceStudioView', () => {
 		const getLeaf = vi.fn(() => ({ openFile: openFileNewTab }));
 		let markdownLeaves: WorkspaceLeaf[] = [existingOpenLeaf];
 
-		const mockManager = {
-			cancelRecording: vi.fn(),
-			syncStudioVisibility: vi.fn(),
-			setStudioMemo: vi.fn(),
-			setCaptionsEnabled: vi.fn(),
-			setTemplateId: vi.fn(),
-			startRecording: vi.fn(),
-			pauseRecording: vi.fn(),
-			resumeRecording: vi.fn(),
-			stopAndProcess: vi.fn(),
-			openAudioFilePicker: vi.fn(),
-			transcribeVaultFile: vi.fn(),
-			transcribeUploadedFile: vi.fn(),
-			saveStudioDraft: vi.fn(),
-			discardStudioDraft: vi.fn(),
-			dismissError: vi.fn(),
-			dismissPendingBanner: vi.fn(),
-			recoverUnfinishedSession: vi.fn(),
-			saveUnfinishedSessionOnly: vi.fn(),
-			discardUnfinishedSession: vi.fn(),
-			processAllPendingItems: vi.fn(),
-			processPendingItem: vi.fn(),
-		};
+		const mockManager = createMockVoiceManager();
 
-		const plugin = {
-			manifest: { id: 'lumina' },
-			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
-			app: {
-				vault: {
-					configDir: '.obsidian',
-					getFiles: () => [savedFile],
-					getMarkdownFiles: () => [savedFile],
-					getAllLoadedFiles: () => [savedFile],
-					getAbstractFileByPath: (p: string) => (p === savedFile.path ? savedFile : null),
-					adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
-				},
-				workspace: {
-					getLeavesOfType: vi.fn((type: string) =>
-						type === 'markdown' ? markdownLeaves : [leaf],
-					),
-					setActiveLeaf,
-					getLeaf,
-				},
+		const plugin = createMockVoicePlugin({
+			leaf,
+			manager: mockManager,
+			vaultOverrides: {
+				getFiles: () => [savedFile],
+				getMarkdownFiles: () => [savedFile],
+				getAllLoadedFiles: () => [savedFile],
+				getAbstractFileByPath: (p: string) => (p === savedFile.path ? savedFile : null),
 			},
-			voiceNoteManager: mockManager,
-			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
-		} as unknown as LuminaPlugin;
+			workspaceOverrides: {
+				getLeavesOfType: vi.fn((type: string) =>
+					type === 'markdown' ? markdownLeaves : [leaf],
+				),
+				setActiveLeaf,
+				getLeaf,
+			},
+		});
 
 		patchVoiceState({
 			status: 'idle',
@@ -2391,48 +1867,22 @@ describe('VoiceStudioView', () => {
 	});
 
 	it('paused + recordingInterrupted 상태에서는 재개 버튼을 숨기고 중단 안내 배너와 완료/취소 버튼만 표시한다', async () => {
-		const mockManager = {
-			syncStudioVisibility: vi.fn(),
-			syncInitialStudioPreferences: vi.fn(),
-			startRecording: vi.fn(),
-			pauseRecording: vi.fn(),
-			resumeRecording: vi.fn(),
-			stopAndProcess: vi.fn(),
-			cancelRecording: vi.fn(),
-			setCaptionsEnabled: vi.fn(),
-			setStudioMemo: vi.fn(),
-			setTemplateId: vi.fn(),
-			openAudioFilePicker: vi.fn(),
-			transcribeVaultFile: vi.fn(),
-			transcribeUploadedFile: vi.fn(),
-			saveStudioDraft: vi.fn(),
-			discardStudioDraft: vi.fn(),
-			recoverUnfinishedSession: vi.fn(),
-			saveUnfinishedSessionOnly: vi.fn(),
-			discardUnfinishedSession: vi.fn(),
-			dismissError: vi.fn(),
+		const mockManager = createMockVoiceManager({
 			isCustomTemplateFilePath: vi.fn().mockReturnValue(false),
-		};
+		});
 
 		const leaf = { view: null } as unknown as WorkspaceLeaf;
-		const plugin = {
+		const plugin = createMockVoicePlugin({
+			leaf,
+			manager: mockManager,
 			settings: structuredClone(DEFAULT_SETTINGS),
-			app: {
-				vault: {
-					getFiles: () => [],
-					getMarkdownFiles: () => [],
-					getAbstractFileByPath: () => null,
-				},
-				workspace: {
-					getActiveFile: () => null,
-					getLeavesOfType: () => [leaf],
-					setActiveLeaf: vi.fn(),
-					getLeaf: vi.fn(),
-				},
+			workspaceOverrides: {
+				getActiveFile: () => null,
+				getLeavesOfType: () => [leaf],
+				setActiveLeaf: vi.fn(),
+				getLeaf: vi.fn(),
 			},
-			voiceNoteManager: mockManager,
-			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
-		} as unknown as LuminaPlugin;
+		});
 
 		patchVoiceState({
 			status: 'paused',
